@@ -46,10 +46,9 @@ entries = [
     "hook SessionStart cardinal run workspace-lock start",
 ]
 
-# The scratch directory of a session (specs/session-scratch.md): its two hooks and the rule that asks for it, for a
-# user who removes the scratch files some other way; rule `scratch-outside-tmpdir` of `rule-breaches` goes too.
+# The scratch directory of a session (specs/session-scratch.md): its two hooks, for a user who removes the scratch
+# files some other way; rule `scratch-outside-tmpdir` of `rule-breaches` goes too.
 [session-scratch]
-files = [".claude/rules/scratch-files.md"]
 entries = [
     "hook SessionEnd cardinal run session-scratch end",
     "hook SessionStart cardinal run session-scratch start",

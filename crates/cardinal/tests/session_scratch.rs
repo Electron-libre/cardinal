@@ -480,17 +480,15 @@ fn the_shipped_settings_entries_declare_the_two_hooks() {
 
 // spec: SCR-9
 #[test]
-fn the_rule_asks_for_the_scratch_directory() {
-    let rule =
-        std::fs::read_to_string(repo_root().join("files/.claude/rules/scratch-files.md")).unwrap();
-    for needed in ["$TMPDIR", "mktemp", "/tmp/<name>", "cardinal-keep"] {
-        assert!(rule.contains(needed), "{needed}");
-    }
+fn the_rule_is_gone_the_system_prompt_names_the_scratchpad() {
+    assert!(!repo_root()
+        .join("files/.claude/rules/scratch-files.md")
+        .exists());
 }
 
 // spec: SCR-10
 #[test]
-fn the_feature_is_the_two_hooks_and_the_rule() {
+fn the_feature_is_the_two_hooks() {
     let features: toml::Table = std::fs::read_to_string(repo_root().join("features.toml"))
         .unwrap()
         .parse()
@@ -504,7 +502,9 @@ fn the_feature_is_the_two_hooks_and_the_rule() {
             .map(|v| v.as_str().unwrap())
             .collect()
     };
-    assert_eq!(strings("files"), [".claude/rules/scratch-files.md"]);
+    assert!(feature
+        .get("files")
+        .is_none_or(|f| f.as_array().is_some_and(Vec::is_empty)));
     assert_eq!(
         strings("entries"),
         [

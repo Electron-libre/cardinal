@@ -1,6 +1,6 @@
 ---
 id: SCR
-status: draft
+status: accepted
 adrs: [0005, 0025, 0036]
 ---
 

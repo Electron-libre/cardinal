@@ -1,6 +1,6 @@
 ---
 id: BIN
-status: accepted
+status: draft
 adrs: [0002, 0010]
 ---
 
@@ -25,7 +25,7 @@ from before the rename keep that name (BIN-3, BIN-5).
 
 ### Contract
 
-- **BIN-2** (deterministic) With a git source, `run` must execute the binary cached for the pinned commit and the current platform (`<cache>/cardinal/bin/<commit>/<target>/cardinal`, `<cache>` being `XDG_CACHE_HOME`, else `~/.cache`) without starting any download or build when that binary is present.
+- **BIN-2** (deterministic) With a git source, `run` must execute the binary cached for the pinned commit and the current platform (`<cache>/cardinal/bin/<commit>/<target>/cardinal`, `<cache>` being the value of `XDG_CACHE_HOME` when it is an absolute path, else `$HOME/.cache`, as STU-18 reads it) without starting any download or build when that binary is present.
 - **BIN-3** (deterministic) When that binary is missing, `run`, `sync` and `update` must download with `curl` the asset `cardinal-<target>` of the release `cardinal-<commit>` of a GitHub source and its digest `cardinal-<target>.sha256`, else, when that release has no such asset (a commit from before the rename), the asset `harness-<target>` of the release `harness-<commit>` and its digest `harness-<target>.sha256`, and install the binary only when its SHA-256 matches the digest.
 - **BIN-4** (deterministic) The binary must appear in the cache by a rename of a complete file, so that a tool run concurrently never executes a partly written binary.
 - **BIN-5** (deterministic) When the download fails (no release, no asset for the platform, a source not on GitHub, no network) and `cargo` is on the path, the fetch must build the binary with `cargo install --git <source> --rev <commit> --locked cardinal`, naming the package since the source holds others, then with the package `harness` when that fails (a commit from before the rename) (a scp-like `[user@]host:path` source written `ssh://[user@]host/path`, the form cargo reads) into a temporary root and install as BIN-4 says the `cardinal` it built, else its `harness` (a commit from before the rename).
@@ -55,6 +55,8 @@ from before the rename keep that name (BIN-3, BIN-5).
 
 - (BIN-2) Given a project pinned to commit C whose binary is cached, when a hook runs `cardinal run review-gate check`
   with no network, then the cached binary runs and its exit code is the hook's.
+- (BIN-2) Given `XDG_CACHE_HOME` set to a relative path, when a hook runs a tool, then the binary is looked up under
+  `$HOME/.cache/cardinal/bin/`, never under the working directory.
 - (BIN-10) Given a published digest that does not match the downloaded asset, when `sync` fetches it, then `sync` fails
   naming the commit and the cache holds no binary for C.
 - (BIN-4) Given two hooks that start at once with no cached binary, when both fetch, then each runs a complete binary.

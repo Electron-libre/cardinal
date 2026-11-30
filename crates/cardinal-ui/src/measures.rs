@@ -55,14 +55,8 @@ fn main_worktree(root: &Path) -> PathBuf {
     let Some(common) = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) else {
         return root.to_path_buf();
     };
-    // a separate git directory or a submodule is its own project, as EVA-7 reads it
-    if common.file_name().is_some_and(|n| n == ".git") {
-        common
-            .parent()
-            .map_or_else(|| root.to_path_buf(), Path::to_path_buf)
-    } else {
-        git(&["rev-parse", "--show-toplevel"]).unwrap_or_else(|| root.to_path_buf())
-    }
+    cardinal_state::worktree::repository(&common, || git(&["rev-parse", "--show-toplevel"]))
+        .unwrap_or_else(|| root.to_path_buf())
 }
 
 /// The name of the project at `root`, as EVA-7 names it: the last component of its main worktree (STU-16).

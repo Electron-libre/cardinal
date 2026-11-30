@@ -1,7 +1,8 @@
-//! The worktrees of `git worktree list --porcelain` and its main one, read alike by `cardinal` and `cardinal-ui`
-//! (ADR 0033): each binary runs git through its own runner and hands the output here.
+//! The worktrees of `git worktree list --porcelain`, its main one, the worktree of a branch and the repository a
+//! worktree resolves to, read alike by `cardinal` and `cardinal-ui` (ADR 0033): each binary runs git through its own
+//! runner and hands the output here.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// A worktree of `git worktree list`.
 #[derive(Clone, Debug, PartialEq)]
@@ -36,17 +37,44 @@ pub fn parse(porcelain: &str) -> Vec<Worktree> {
         .collect()
 }
 
-/// The main worktree of `list` and the branch it has checked out (`None` when detached); why there is none (RBI-4,
-/// SUA-11).
+/// The record of the main worktree of `list`, the first one; why there is none (RBI-4, SUA-11).
 ///
 /// # Errors
 /// `no main worktree: the repository is bare`, or `git worktree list: no main worktree` for an empty list.
-pub fn main(list: &[Worktree]) -> Result<(PathBuf, Option<String>), String> {
+pub fn main_record(list: &[Worktree]) -> Result<&Worktree, String> {
     let main = list.first().ok_or("git worktree list: no main worktree")?;
     if main.bare {
         return Err("no main worktree: the repository is bare".to_string());
     }
-    Ok((main.path.clone(), main.branch.clone()))
+    Ok(main)
+}
+
+/// The main worktree of `list` and the branch it has checked out (`None` when detached); why there is none (RBI-4,
+/// SUA-11).
+///
+/// # Errors
+/// Those of [`main_record`].
+pub fn main(list: &[Worktree]) -> Result<(PathBuf, Option<String>), String> {
+    main_record(list).map(|m| (m.path.clone(), m.branch.clone()))
+}
+
+/// The path of the worktree of `list` that has `branch` checked out.
+#[must_use]
+pub fn worktree_of(list: &[Worktree], branch: &str) -> Option<PathBuf> {
+    list.iter()
+        .find(|w| w.branch.as_deref() == Some(branch))
+        .map(|w| w.path.clone())
+}
+
+/// The repository a worktree resolves to (EVA-7): the directory that holds its git common directory `common` when
+/// that is a `.git`, else its top level, which `toplevel` reads (a separate git directory or a submodule is its own
+/// project).
+pub fn repository(common: &Path, toplevel: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+    if common.file_name().is_some_and(|n| n == ".git") {
+        common.parent().map(Path::to_path_buf)
+    } else {
+        toplevel()
+    }
 }
 
 #[cfg(test)]
@@ -71,6 +99,43 @@ mod tests {
             "locked with or without a reason"
         );
         assert_eq!(parse(""), Vec::new());
+    }
+
+    #[test]
+    fn the_main_record_is_the_first_unless_the_repository_is_bare() {
+        let all = parse(LIST);
+        assert_eq!(main_record(&all), Ok(&all[0]));
+        let detached = parse("worktree /r\nHEAD aaa\ndetached\n");
+        assert_eq!(main_record(&detached).unwrap().head.as_deref(), Some("aaa"));
+        let bare = parse("worktree /r.git\nbare\n");
+        assert_eq!(
+            main_record(&bare),
+            Err("no main worktree: the repository is bare".into())
+        );
+    }
+
+    #[test]
+    fn the_worktree_of_a_branch_is_the_one_that_has_it_checked_out() {
+        let all = parse(LIST);
+        assert_eq!(worktree_of(&all, "y"), Some(PathBuf::from("/r-y")));
+        assert_eq!(worktree_of(&all, "main"), Some(PathBuf::from("/r")));
+        assert_eq!(worktree_of(&all, "none"), None);
+    }
+
+    #[test]
+    fn the_repository_is_the_parent_of_a_dot_git_common_directory_else_the_top_level() {
+        let top = || Some(PathBuf::from("/top"));
+        assert_eq!(
+            repository(Path::new("/r/.git"), top),
+            Some(PathBuf::from("/r")),
+            "a linked worktree resolves to its main one"
+        );
+        assert_eq!(
+            repository(Path::new("/r/.git/modules/sub"), top),
+            Some(PathBuf::from("/top")),
+            "a submodule is its own project"
+        );
+        assert_eq!(repository(Path::new("/r.git"), || None), None);
     }
 
     #[test]

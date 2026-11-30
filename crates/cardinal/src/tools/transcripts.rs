@@ -349,11 +349,7 @@ pub fn repository(cwd: &str, branches: &[String]) -> Option<PathBuf> {
         dir,
         &["rev-parse", "--path-format=absolute", "--git-common-dir"],
     )?);
-    if common.file_name().is_some_and(|n| n == ".git") {
-        common.parent().map(Path::to_path_buf)
-    } else {
-        crate::git::toplevel(dir)
-    }
+    cardinal_state::worktree::repository(&common, || crate::git::toplevel(dir))
 }
 
 /// The repository of a removed `<repo>-<x>`: `<repo>` when it is the top level of a git work tree, `<x>` a branch of

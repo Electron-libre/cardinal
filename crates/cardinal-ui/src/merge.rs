@@ -59,10 +59,7 @@ fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {
 /// The worktree of the repository of `dir` that has `branch` checked out.
 fn worktree_of(dir: &Path, branch: &str) -> Result<PathBuf, String> {
     let list = git(dir, &["worktree", "list", "--porcelain"])?;
-    cardinal_state::worktree::parse(&list)
-        .into_iter()
-        .find(|w| w.branch.as_deref() == Some(branch))
-        .map(|w| w.path)
+    cardinal_state::worktree::worktree_of(&cardinal_state::worktree::parse(&list), branch)
         .ok_or_else(|| format!("{branch} is checked out in no worktree"))
 }
 

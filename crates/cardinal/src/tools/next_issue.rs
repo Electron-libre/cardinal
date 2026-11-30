@@ -133,8 +133,8 @@ fn branches(dir: &Path, stems: &[&str]) -> (Vec<Branch>, String) {
     .map(|b| (b, None))
     .collect();
     let all = super::worktree::worktrees(dir).unwrap_or_default();
-    let trunk = match all.first() {
-        Some(main) => match &main.branch {
+    let trunk = match cardinal_state::worktree::main_record(&all) {
+        Ok(main) => match &main.branch {
             Some(b) => {
                 out.retain(|(name, _)| name != b);
                 b.clone()
@@ -142,7 +142,7 @@ fn branches(dir: &Path, stems: &[&str]) -> (Vec<Branch>, String) {
             // a detached main worktree: its commit stands for the trunk
             None => main.head.clone().unwrap_or_default(),
         },
-        None => String::new(),
+        Err(_) => String::new(),
     };
     for linked in all.iter().skip(1) {
         let entry = out

@@ -30,12 +30,7 @@ pub(super) fn worktrees(cwd: &Path) -> Result<Vec<Worktree>, String> {
     Ok(cardinal_state::worktree::parse(&list))
 }
 
-/// The path of the worktree that has `branch` checked out.
-pub(super) fn worktree_of(all: &[Worktree], branch: &str) -> Option<PathBuf> {
-    all.iter()
-        .find(|w| w.branch.as_deref() == Some(branch))
-        .map(|w| w.path.clone())
-}
+pub(super) use cardinal_state::worktree::worktree_of;
 
 /// Where the former `start-issue` put the worktree of an issue (ADR 0008), still accepted by `close`.
 fn nested(main: &Path, stem: &str) -> PathBuf {

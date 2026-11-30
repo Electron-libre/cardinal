@@ -51,3 +51,48 @@ One implementation per rule
 
 # Hints
 * `cardinal-ui` must not depend on the `cardinal` crate (ADR 0030): what both share goes to `cardinal-state`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+Each worktree-state rule both binaries apply gets one implementation in `cardinal-state`, its copies removed. The
+only change of behaviour: an empty or relative `XDG_CACHE_HOME` is ignored by `cardinal` (clones, binaries, update
+notice) and the zellij reader as STU-18 already ignores it (BIN-2, UPN-10, SUZ-3 amended). A bare repository already
+gives an empty trunk in both callers of `list.first()`: no behaviour change there, only one rule.
+
+## Plan
+1. [x] Worktree rules: `worktree::main_record` (the main record, refusing a bare repository; `main` built on it)
+   used by `next-issue` (detached: its head) and the UI's `worktrees`; `worktree::worktree_of` used by
+   `rebase-issue`, `worktree` and the UI's merge; a pure `repository(common, toplevel)` used by `transcripts` and
+   the UI's measures; verified by unit tests of `cardinal-state` and the existing tests of both crates (refactor). (autonomous)
+2. [ ] Cache base: `cache::base()` (absolute `XDG_CACHE_HOME`, else `$HOME/.cache`) used by `cardinal`'s
+   `cache_dir`, the UI's zellij reader and `ui_dir`; verified by a binary test of `update-notice` with a relative
+   `XDG_CACHE_HOME`, a unit test of the pure rule; makes true BIN-2, UPN-10, SUZ-3.
+3. [ ] Wait mark and file names: `Wait` (`parse`/`text`) and the constants `LOCK_FILE`, `WAIT_FILE` used by
+   `session-wait`, `workspace-lock`, `rebase-issue` and the UI's `session_of`; verified by a round-trip unit test
+   and the existing tests of SWT and STU-13 (refactor).
+
+## Decisions
+- Mode: autonomous
+- Base commit: ac25fc31ab4191319749a41ace05cfd048091e54
+- Cache migration: none. Only an empty or relative `XDG_CACHE_HOME` moves, a value the XDG base directory
+  specification calls invalid; the moved caches (clones, binaries, update record) are rebuilt on demand.
+
+## Summary of deliverable 1
+done: `main_record`, `worktree_of` and `repository` in `cardinal_state::worktree`, the copies of `next-issue`,
+`transcripts`, `worktree` and of the UI's `source`, `merge` and `measures` removed; the amended specs (`draft`) ride along.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` passes |
+| lint | clippy `-D warnings` clean |
+| specs | `check-specs` passes (warnings on untouched BIN-8, BIN-22) |
+| docs | `docs/architecture.md`, `CLAUDE.md` (cardinal-state list) |
+| code review | low: no findings |
+
+red: none (refactor: the unit tests of `cardinal-state` failed to compile before the code, `cannot find function main_record`)
+Code review: no findings
+not verified: a bare repository by a binary test (same empty trunk as before, read from the code)
+decisions needed: none

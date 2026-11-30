@@ -3,6 +3,15 @@
 The reference the [README](../README.md) leaves out. `cardinal help <command>` and `cardinal run` (the list of the
 tools) say the same from the binary.
 
+| Section | Holds |
+|---|---|
+| [Commands](#commands) | `init`, `sync`, `update`, `check`, `upgrade`, `run`; the seeded files, the roadmap and the queue, personal settings; [features a project turns off](#features-a-project-turns-off), [the installed launcher](#the-installed-launcher), [formats and migrations](#formats-and-migrations) |
+| [Parallel issues in worktrees](#parallel-issues-in-worktrees) | `worktree open`, `worktree close`, `rebase-issue` |
+| [Steering UI](#steering-ui) | where `cardinal-ui` is documented |
+| [Size of a deliverable](#size-of-a-deliverable), [of the touched files](#size-of-the-touched-files), [target of a code review](#target-of-a-code-review) | the checks `issue-workflow` runs on each deliverable |
+| [Releases](#releases) | `cardinal run release` and `/release` |
+| [Evaluating Cardinal](#evaluating-cardinal) | the transcript readers and `cardinal-report` |
+
 ## Commands
 
 ```sh
@@ -21,6 +30,8 @@ cardinal upgrade <source> <commit>
 | `check` | fails when a managed file was modified or deleted, the git review gate is missing (or cannot be installed over a `pre-commit.user` of yours: merge it by hand), or a hook runs a `cardinal` subcommand the installed one refuses. It warns when `.claude/settings.json` lacks a deny rule of the review waiver, runs a missing hook or leaves the attribution on (unless the project turns off `no-ai-attribution`), and when Claude Code keeps the transcripts less than a year (`sync` and `update` warn too; unless the project turns off `harness-measure`). |
 | `upgrade` | replaces the first `cardinal` of the `PATH` (a symlink, not its target) with the one of a full commit hash of a git source, fetched as `run` fetches it (the release asset checked against its SHA-256, else a `cargo` build), with no configuration needed; it refuses a short hash or a local source and then leaves the installed one as it is. |
 | `run` | runs a tool of Cardinal with the binary of the pinned revision, fetched (release asset) or built once into the cache; `cardinal run` alone lists the tools. |
+
+### Seeded files
 
 The seeded `.claude/settings.json` allows no command of a stack: `just` and the read-only `git` commands, next to
 the rules `sync` manages (`cardinal run`, the deny rules of the review waiver). The project adds the rules of its own
@@ -42,6 +53,8 @@ without the key keeps them where they are. Every `## <name>` heading of these do
 session loads, never listed in `roadmap`. A project seeded before keeps the comment that
 described the key as the context of the project, and rewords it by hand.
 
+### Roadmap and queue
+
 `cardinal run roadmap` (alias `just roadmap`, [specs/roadmap.md](../specs/roadmap.md)) prints the milestones of the `roadmap`
 documents as a table, in order: state (`(none)` or `(unknown)` when the line is missing or not a seeded state, `(on
 hold)` after it for a milestone with a `- On hold: <reason>` line), the
@@ -58,6 +71,8 @@ place. A project seeded before adds the line about it to its `ROADMAP.md` by han
 offered, then each open issue in order with its title, goal, priority, milestone, dependencies, state, hold and what takes it
 (a claim or a branch), under a `version` the program checks; the problems stay on stderr and in the exit code
 ([specs/next-issue.md](../specs/next-issue.md), NXT-19).
+
+### Personal settings and local sources
 
 The seeded `user_language` is the default language of the conversation. Each person may set their own in a
 `[project]` table of `.claude/cardinal.local.toml`, which the managed `.claude/.gitignore` keeps out of git: the
@@ -162,6 +177,31 @@ format (SYN-52); one that cannot be read fails them, writing nothing.
   <a>, this cardinal reads the format <m>: run `cardinal update` …` when its lock is below the format the installed
   `cardinal` reads (SYN-55).
 
+## Parallel issues in worktrees
+
+For an issue run in parallel, the user opens a worktree (with `git worktree add`, or the recipe below) and hands it
+issues; the agent never creates, enters or leaves one (ADR 0011, ADR 0022,
+[specs/parallel-issues.md](../specs/parallel-issues.md)). The agent claims each issue with `cardinal run issue-claim`,
+and the `workspace-lock` hooks keep one session per worktree:
+
+| Recipe | What it does |
+|---|---|
+| `cardinal run worktree open <name> [--path <dir>] [--branch <branch>]` | creates the worktree `../<repo>-<name>` next to the main one (or `<dir>`, relative to the current directory), on a new branch `<name>` (or `<branch>`) cut from the branch of the main worktree, or on that branch as it is when it exists and no worktree has it; refuses a path inside the main worktree; copies `.claude/cardinal.local.toml` into it. It takes no issue: the worktree serves issues in turn and keeps its build. Launch a plain `claude` in it. |
+| `cardinal run worktree close <name\|path> [--force]` | from outside the worktree, removes it and deletes the branch it has checked out once that branch is merged (fast-forward, rebase or squash); `--force` also drops work not on the main branch, never uncommitted changes nor the main worktree. A name designates `../<repo>-<name>`, then a worktree left under `.claude/worktrees/<name>`, then the worktree of the branch `<name>`, then that branch alone (a `Stale:` branch of `next-issue`); a name that designates both a worktree on another branch and a branch is refused: pass the path; a worktree locked by `git worktree lock` is refused until `git worktree unlock`; one whose directory is gone is removed alone |
+| `cardinal run rebase-issue <stem>` | from any worktree, rebases the branch of an issue closed on its branch (`merge pending`) onto the trunk, in the worktree that has it checked out, so its fast-forward can run; a conflict whose hunks only add lines on both sides (two issues added to one list of `ROADMAP.md`) is settled, the trunk's lines first; any other conflict aborts the rebase and names its files. It refuses a dirty worktree, one another running session holds (a `pid` another process took since the lock was written counts as ended), and a pushed branch ([specs/rebase-issue.md](../specs/rebase-issue.md)) |
+
+The steps around them (merge, close) are in [workflow.md](workflow.md#parallel-issues). Once an issue is closed on
+its branch, the agent pushes it and opens its pull request; `merge_back = "local"` in the `[project]` table of
+`.claude/cardinal.toml` makes it stop instead on the `git merge --ff-only <branch>` the user runs in the main worktree.
+
+A worktree the former `start-issue` left under `.claude/worktrees/` is still inside the main one: remove it with
+`close-worktree <stem>` once its branch is merged.
+
+## Steering UI
+
+`cardinal-ui`, the terminal screen of the queue, the worktrees and their sessions, has its own guide, tutorial and
+reference: [steering-ui.md](steering-ui.md).
+
 ## Size of a deliverable
 
 `cardinal run deliverable-size [<rev> | <a>..<b>]` ([specs/deliverable-size.md](../specs/deliverable-size.md)) counts
@@ -265,235 +305,3 @@ projects directory given, they read the `projects/` of the configuration directo
   `--min-issues` (5) (only those of known tokens count for the tokens) or, for the findings per review, also held
   fewer reviews whose findings are known (`counted_reviews`) than it; for a ratio per spec (`bytes_per_spec`,
   `happy_paths_per_spec`…), a group measured fewer specs than it.
-
-## Steering UI
-
-`cardinal-ui` (crate `crates/cardinal-ui`, ADR 0030 and 0031, [specs/steering-ui.md](../specs/steering-ui.md), its queue in
-[specs/steering-ui-queue.md](../specs/steering-ui-queue.md), its actions in
-[specs/steering-ui-actions.md](../specs/steering-ui-actions.md), the merge of a closed issue in
-[specs/steering-ui-merge.md](../specs/steering-ui-merge.md), the end of a merged worktree in
-[specs/steering-ui-end.md](../specs/steering-ui-end.md), its theme and status line in
-[specs/steering-ui-screen.md](../specs/steering-ui-screen.md), its command palette in
-[specs/steering-ui-palette.md](../specs/steering-ui-palette.md), the documents it opens in
-[specs/steering-ui-documents.md](../specs/steering-ui-documents.md)) shows the
-project of the current directory (the root of its work tree) in one terminal screen, in two panels (the measures have a screen of their own, below):
-
-| Panel | Read from | Each line |
-|---|---|---|
-| Queue | `cardinal run next-issue --json`; `cardinal run roadmap --open --json`, the released milestones left out; `cardinal run release --json` when one of them is `done`, again only once `HEAD`, a tag or the roadmap changed | a section per milestone, in the order of the roadmap, then the milestones it does not list, then `No milestone`: a heading after `■ `, an empty line above it but the first, in `accent` and bold on the screen (name, state, `(on hold)` after it, then `awaits release v<version>` when `release` would list it, the version it proposes, bare when it proposes none, open issues over the listed ones), then its open issues as a tree, each under the first open issue of its milestone it depends on (`├─ `, `└─ `); per issue, in aligned columns, `>` before the issue offered, a spinner before the stem while the session of its claim works (`⠿` in `--print`) or `‖` while its worktree waits for the user, stem, priority, state, what takes it (`claimed in <worktree>`, `, session ended`, `merge pending`, a branch), `tab` when a tab of the current zellij session bears its stem, `also after <stems>` for its other open dependencies; the errors of the tools above the sections, the problems of the issue files under them, after `!` |
-| Worktrees | `git worktree list` and the lock of each (`workspace-lock`) | path, branch (`merged` after it when the trunk holds the close of the issue of that name), the session holding the lock (`ended` when its process is gone) or `free`, then `waiting since <HH:MM>: <reason>` (its date before it when not today) while that session waits for the user (the mark of the `session-wait` hooks) |
-
-The top border of the queue ends with the mark ` ✦ Cardinal ` in `accent`, on the screen and in `--print`, left out when
-the panel is too narrow to hold it next to its title.
-
-The usage limits of the Claude plan (the 5-hour and the weekly one) come from Claude Code alone, which hands them to
-its status line command ([specs/status-line.md](../specs/status-line.md)): name `cardinal tool status-line` (the
-installed binary, which runs in any directory, a project of Cardinal or not) as the `statusLine` of your user
-settings (`~/.claude/settings.json`), once for every project:
-
-```json
-"statusLine": { "type": "command", "command": "cardinal tool status-line" }
-```
-
-After each answer of a session, it prints `5h 42% · 7d 13%` in Claude Code and records both limits in `~/.cache/cardinal-ui/usage.json` (under `XDG_CACHE_HOME` when it is absolute), one file for every
-project since the limits belong to the account, never moving a limit back to the older answer of another session; an
-input with no limit (no subscription, no answer yet) leaves the file as it was. It reads no credential and reaches no network. The top border of the worktrees panel ends with them,
-read again with the project, on the screen and in `--print`:
-`5h used 42% · resets 14:30 · 7d used 13% · resets Mon 09:00 · read 12:40` (local time, the weekday before a reset
-that is not today, `read` the time the file was written, its date before it when not today); a limit the file lacks
-or whose reset has passed reads `5h unknown`, a missing or unreadable file `limits unknown`; a border too narrow for
-them leaves out the `read` time, then shows its title alone, and `--print` widens to hold them.
-
-It reads the project again every 2 seconds and on `r`, on a thread of its own so a slow `cardinal run` (a build of
-a local source) never keeps a key from being answered, and quits on `q`, `Esc` (from the panels) or `Ctrl+C`. `i` unfolds, between the queue and the worktrees, a panel titled
-with the title of the selected issue that holds its goal (the `# Goal` section of the issue file of this work tree,
-its code blocks left out, a row per paragraph and list item, wrapped, at most a third of the screen), or, on the heading
-of a milestone, titled with its name and holding its state (with the reason of its hold), its `Goal:` and its `Why:`,
-and folds it again; folded when the screen starts, it follows the selection and waits while the selection is in the
-worktrees. `o` on an issue or the heading of a milestone hands the terminal to a viewer of its Markdown document (the
-issue file, in the worktree of the session that takes it when it holds one, or the `roadmap` document of the
-milestone), and `O` to an editor, the screen drawn again once the program exits, a task running meanwhile ([ADR
-0034](adr/0034-the-steering-ui-hands-its-terminal-to-the-viewer-and-the-editor.md)): the viewer is the command of
-`CARDINAL_UI_VIEWER`, else `glow -p`, else `$PAGER`, else `less`; the editor `$VISUAL`, else `$EDITOR`, else
-`xdg-open`; one that exits non-zero leaves `<program>: exit <n>` on the status line, and a `Ctrl+C` typed in it stays
-its own. `cardinal-ui --print`
-prints the screen once as text, the table of the measures under the worktrees (exit 1 when a panel could not be read). A tool that fails, prints no JSON or a
-`version` other than 1 (a project pinned to a revision without `--json`) shows its error in its panel. The `cardinal`
-it runs is the one on the `PATH`, or the program `CARDINAL_UI_CARDINAL` names; `next-issue` still drops the claims of
-the issues the trunk closed, as it does for the agent.
-
-While the screen runs, a worktree that starts to wait for the user (a new mark, or one of another session or time)
-sends one desktop notification, `<branch> waits` with the reason as its body, through `notify-send` or the program
-`CARDINAL_UI_NOTIFY` names, run with these two arguments; the waits found by the first read send nothing, and a
-program that fails, or a notification that panics (`notify: the notification panicked: <message>`), shows
-`notify: <cause>` on the status line the first time only. `--print` notifies nothing.
-
-A measure runs `cardinal run session-metrics` and `delivered-quality <main worktree> --summary` (the repository its sessions resolve to), its rows per issue kept in `issues.tsv`, into
-`$XDG_CACHE_HOME/cardinal-ui/<project>-<hash of its path>` (under `~/.cache` when unset), outside the project since the
-rows name projects and issues, then `cardinal-report --project <project> --last 4 --json`, the same with `--last 12`
-for the charts (`revisions.json`) and `cardinal-report --by milestone --json` beside them. The readers take about a minute each on a long history of
-transcripts, so the screen shows the last measure at once and measures again, on a thread of its own, when it starts
-and the last one is over an hour old, and on `m` of the charts and the measures screens: `measuring…` heads the table meanwhile, and a failed step shows its
-error above the last measure, whose files stay as they were, a measure that panics `the measure panicked:
-<message>`, `m` measuring again. `--print` measures first when the measure is over an
-hour old. `g` switches the screen to four bar charts of the last measure, then to the table of the measures, then back
-to the panels ([specs/steering-ui-charts.md](../specs/steering-ui-charts.md)): the charts draw the median input per session and the cached share over
-the last twelve groups of revisions, the fixes after per issue and the findings per review per milestone (the issues
-of no milestone left out), each bar from zero with its number and its sample, a group `too few` unbarred, a chart
-too tall for the terminal showing its newest rows; under them, the band `by issue` draws from `issues.tsv` the time,
-input tokens, tool calls, fixes after and findings of each done issue, one column per issue in the order of the closes,
-the newest on the right, with the largest and the last value of each series and the days of the first and last issue
-drawn, an empty cell (no session, or no counted review for the findings) a `·`, as many series as the terminal holds (at least one) from the one `t` picks;
-the table reads `measured <HH:MM>`, then per group of the last four
-groups of revisions of the project its sessions and the medians of input tokens (with the share read from cache),
-output tokens, peak context (with the sessions it rests on) and validations, or `too few`, and per milestone its done
-issues, the fixes after per issue, the findings per review (with the reviews counted) and the input tokens per issue
-(with the issues of known tokens). On both, `Esc` goes back to the panels, `q`, `r` and `m` work, `t` on the charts, and
-the other keys wait; on the panels, `m` does nothing. The numbers are trends with their sample, never a pass or a fail:
-`skill:evaluate-harness` reads the rest of the report.
-
-What an action did or why it refused, a failed notification and an ignored theme line go on the status line, rows
-of its own above the help line, drawn only while it holds a message and kept until a task, or a key that starts one,
-replaces it (a failed notification until the screen quits): an error in `fail`, a task done in `pass`, a task that
-runs and `quitting once the task ends…` in `text`; a task that panics shows `the task panicked: <message>` as
-an error and frees the keys, the screen going on. On a narrow terminal it wraps: a message that does not fit
-after the one before it goes to the row below, up to a third of the screen, the errors first when even that is too
-few rows.
-
-It draws in the colors of a theme file, read once when it starts and never written: the file
-`CARDINAL_UI_THEME` names, else `$XDG_CONFIG_HOME/cardinal-ui/theme.toml` (`~/.config/...` when unset or relative),
-one `<role> = "#rrggbb"` line per role, blank lines and `#` comments allowed, so a theme generator can write it:
-
-```toml
-background = "#1e1e2e"
-accent = "#89b4fa"   # titles, the mark, the issue offered
-```
-
-| Role | Default | Drawn on |
-|---|---|---|
-| `background`, `text` | the terminal's | the screen, the lines of the panels, a message of the status line that is neither an error nor a success |
-| `surface` | the terminal's | the help line and the status line above it |
-| `border` | the terminal's | the borders of the panels |
-| `muted` | dark gray | the help, `free`, `ended` |
-| `accent` | cyan | the titles, the `>` of the issue offered |
-| `selection` | reversed video | the selected line, across its panel (its background when set) |
-| `pass`, `fail`, `warn`, `info` | green, red, yellow, blue | `ready`, `merged` and a task done on the status line; `blocked` and the errors, those of the status line included; `on hold` and the waits; `awaits release`, `merge pending`, `measuring…` |
-
-A role the file does not set keeps its default, an ANSI color that follows the palette of the terminal; with no
-file, it draws in those. A line it cannot read (not such a line, an unknown role, a color other than `#rrggbb`) is
-ignored, its role left as the lines before it set it, and named `theme: line <n> ignored: <cause>`; a file it cannot
-read, or a missing one `CARDINAL_UI_THEME` names, is named `theme: <path>: <error>`, every role at its default;
-both go on the status line of the screen (the first one, with `(+<k> more)`) and on the stderr of `--print`, which prints no color and whose exit code it leaves as it is.
-
-Run in a zellij session, it starts the work of an issue (ADR 0031): select it in the queue (arrows, `j`, `k`) and
-press `s` (the selection follows its issue across the reads, and `q` during a start quits once it ended; it also
-rests on the heading of a milestone `roadmap` lists, where `s` and `f` act on nothing). The screen opens on the issue
-`next-issue` offers, and `n` selects it again from anywhere, the worktrees panel included (`n: no issue is ready to
-start` when it offers none). A ready issue nothing takes gets its worktree (`cardinal run worktree open <stem>`, at
-`<main worktree>-<stem>` on a branch `<stem>`) and a zellij tab named after it, running
-`claude "/issue-workflow issues/<stem>.md"`; the session claims the issue at step 0 of `issue-workflow` and its
-validation stops stay in Claude Code. A ready issue whose claim names a session that ended (quit, crashed) is resumed
-instead: the tab opens in the worktree of the claim, with no `worktree open`, and the new session takes the claim back;
-when `git worktree list` no longer lists that worktree, nothing starts and the status line names `cardinal run
-issue-claim --release <stem>`, which frees the claim; nor does it start while a live session holds the lock of that
-worktree. The status line says what started or why nothing did (outside zellij, an issue
-taken or not ready, the failed step). `cardinal-ui --start <stem>` does the same from a shell of the zellij session
-(exit 1 when nothing started). It lists the tabs with `zellij action list-tabs --json`, through the `zellij` on the
-`PATH` or the program `CARDINAL_UI_ZELLIJ` names, each call addressed to the session the UI runs in by the name zellij
-records for it now (its `session-metadata.kdl`, found from the `zellij --server` the UI descends from), so a session
-renamed since its pane opened still answers; the `ZELLIJ_SESSION_NAME` of the pane when that record cannot be
-found. A `zellij` call that has not answered within 5 seconds is killed and
-fails with `<command>: no answer after 5 s (zellij session renamed?)`: the read shows no `tab`, a key says it on the
-status line.
-
-An issue closed on its branch with `merge_back = "local"` waits `merge pending` until the trunk holds the close.
-`f` on it in the queue, or `cardinal-ui --merge <stem>`, merges it, from any worktree of the project: in the main worktree, `git merge --ff-only
-<branch>` (the branch of its claim), then `cardinal check`, whose failure keeps the merge and prints the line naming
-the install it needs (exit 1). It merges nothing (exit 1, saying why) when the issue is not `merge pending`, its
-branch does not hold the commit of its close yet (`issues/done/<stem>.md`), the repository is bare, the main
-worktree is detached, has uncommitted changes or untracked files, or a live session holds its lock. When the trunk
-is not an ancestor of the branch (another issue was merged since), it first runs `cardinal run rebase-issue <stem>`,
-then `cardinal run project-check` in the worktree of the branch, and merges only once both pass (`rebased and merged
-...`); a conflict `rebase-issue` cannot settle, a live session in that worktree or a pushed branch merges nothing,
-the rebase aborted, and a failing project check keeps the rebase but merges nothing. The status line says what was merged or
-why nothing was; `s`, `f`, `e`, `c`, `E`, `v`, `p` and `a` start nothing, and show no refusal, while a start, a merge, an end, a release start, a review start, an audit start or a cut start runs, and `q` then quits once it
-ended, printing the result of that task. The next
-read drops the claim (CLM-6). The help line under the panels offers `: commands`, the arrows, `Tab` and `q`, then `i` on an issue or a milestone of the queue, `n` while the issue `next-issue` offers is not selected, and only
-the keys of the tasks that would act on what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge
-pending`, `e` on a merged worktree, `c` on a milestone it would cut (in zellij), none of them while a task runs; a key it leaves out still refuses with its reason when pressed, and `--print` shows the line of the issue
-the screen opens on. The keys that act whatever the selection (`E` while a worktree is merged, `v` while a milestone
-awaits its release in zellij, `p` while the queue lists an open issue in zellij, `a` in zellij, `r` and `g`) are listed in the palette.
-`:` opens over the panels the command palette: the commands of the help line, `o open` and `O edit` after `i summary` on a row whose document is found, then `E`, `v`, `p` and `a` under the
-same conditions, then `r refresh`, `g charts` and `q quit`, each with its key; typing filters them by name (whatever the case, `Backspace`
-widens again), the arrows move the highlight (the list scrolls on a short screen), `Enter` runs the highlighted one as its key would, `Esc` closes it; while
-it is open, the letters go to the filter and only `Ctrl+C` quits.
-
-Once the trunk holds the close of an issue, the UI ends what the issue left: `f` does it right after a merge whose
-`cardinal check` passed; for an issue merged by hand, `e` on its worktree (`Tab` moves the selection to the worktrees
-panel, the arrows within it; `s` and `f` act on the queue), or `cardinal-ui --end <stem>`, does it alone. From any
-other worktree of the project, it ends the session of the linked worktree on the branch `<stem>` and its tab, then the worktree and the branch
-(`cardinal run worktree close <path>`, run in the main worktree); after `f`, the worktree of the branch of the claim. In a zellij session, the tab named `<stem>` whose
-pane runs `claude /issue-workflow issues/<stem>.md` (the one `s` opened, found with `zellij action list-panes --json
---all`) is closed, or that pane alone when the tab holds others; a session with no such pane (its command exited, or a
-zellij without `list-panes`) gets `SIGHUP`, unless its process started after the lock was written: that number was
-taken by another process, which gets no signal. Either
-way `claude` runs its `SessionEnd` hooks before it exits; the end waits at most 10 seconds for it. It ends nothing
-(exit 1, saying why) when no linked worktree is on that branch, the main worktree is detached, the trunk lacks
-`issues/done/<stem>.md`, the branch has commits the trunk lacks (made after its close was merged), the worktree is locked by `git worktree lock` (its directory gone or not), has uncommitted changes or untracked files, holds another worktree (one under an ignored directory, which `git status` does not list), the UI runs inside it, or its
-session is at work (it runs and does not wait for the user). A worktree whose directory was removed by hand skips
-the checks that run in it (its session is still read from the lock its git directory keeps), and `worktree close`
-removes it and its branch, leaving the other worktrees whose directory is gone. A step that fails stops the end and names what the steps
-before it did.
-`E`, whatever is selected, or `cardinal-ui --end-merged`, runs that end on every linked worktree marked `merged`
-(the trunk holds the close of its branch), one after the other, going on after one it refuses: it says `ended
-<branch>` or `kept <branch>: <why>` for each (on the status line, parted by ` | `, or one line each on stdout, exit 1 when it kept
-one), or `no merged worktree`. A worktree that now serves another, open issue is not `merged` and stays.
-Once a milestone awaits its release (`awaits release` on its heading in the queue), `v`, or `cardinal-ui --release`,
-(or once a release committed but not tagged waits for its tag) starts the release from any worktree of the project: a zellij tab named `release` in the main worktree running
-`claude /release`, so `skill:release` keeps the version, its reread, its review and the tag, its stops included. One
-release covers every milestone awaiting it: `v` needs no selection. It opens nothing (exit 1, saying why) outside
-zellij, when the repository is bare, the main worktree is detached, has uncommitted changes or untracked files or a
-live session holds its lock, the project turned the skill `release` off (run the steps `cardinal run release`
-prints), a tab `release` still runs `claude /release` (`zellij action list-panes`), or `cardinal run release --json`,
-run in the main worktree, lists no milestone and is not `prepared`, or fails.
-`p`, whatever is selected, or `cardinal-ui --prioritize`, starts the review of the order of the queue the same way: a
-zellij tab named `prioritize` in the main worktree running `claude /prioritize-issues`, so `skill:prioritize-issues`
-proposes the changes of `priority` and `depends_on`, waits for the user and commits them; the UI writes no front
-matter itself. It opens nothing (exit 1, saying why) outside zellij, from a bare, detached, dirty or locked main
-worktree (as the release), when `cardinal run next-issue --json`, run there, lists no open issue or fails, the
-project turned the skill `prioritize-issues` off, or a tab `prioritize` still runs `claude /prioritize-issues`.
-`a`, whatever is selected, or `cardinal-ui --audit`, starts the audit of the code the same way: a zellij tab named
-`audit` in the main worktree running `claude /audit-code`, so `skill:audit-code` audits the repository, proposes its
-findings, waits for the user and writes the issues they validate. It opens nothing (exit 1, saying why) outside
-zellij, from a bare, detached, dirty or locked main worktree (as the release), when the main worktree has no
-`skill:audit-code` (`run cardinal sync`), or a tab `audit` still runs `claude /audit-code`.
-`c` on the heading of a milestone `shaped` or `idea`, or `cardinal-ui --cut <milestone>`, starts its cut into issues
-the same way: a zellij tab named after the milestone in the main worktree running `claude "/create-issue cut the
-milestone <milestone> into issues"`, so `skill:create-issue` proposes the issues, agrees the goal of an `idea` one
-with the user, waits for their agreement and commits them. It opens nothing (exit 1, saying why) outside zellij, from
-a bare, detached, dirty or locked main worktree (as the release), when `cardinal run roadmap --open --json`, run
-there, lists no milestone of that name or fails, its state is neither `shaped` nor `idea`, the project turned the
-skill `create-issue` off, or a tab of that milestone still runs that `claude`.
-Apart from a start (of an issue, a release, a review, an audit or a cut), a merge, an end and its cache of measures, it writes nothing (it reads its theme file, never creates it).
-
-Install it with `cargo install` (`just install-ui` in a clone): no release binary is published for it.
-
-## Parallel issues in worktrees
-
-For an issue run in parallel, the user opens a worktree (with `git worktree add`, or the recipe below) and hands it
-issues; the agent never creates, enters or leaves one (ADR 0011, ADR 0022,
-[specs/parallel-issues.md](../specs/parallel-issues.md)). The agent claims each issue with `cardinal run issue-claim`,
-and the `workspace-lock` hooks keep one session per worktree:
-
-| Recipe | What it does |
-|---|---|
-| `cardinal run worktree open <name> [--path <dir>] [--branch <branch>]` | creates the worktree `../<repo>-<name>` next to the main one (or `<dir>`, relative to the current directory), on a new branch `<name>` (or `<branch>`) cut from the branch of the main worktree, or on that branch as it is when it exists and no worktree has it; refuses a path inside the main worktree; copies `.claude/cardinal.local.toml` into it. It takes no issue: the worktree serves issues in turn and keeps its build. Launch a plain `claude` in it. |
-| `cardinal run worktree close <name\|path> [--force]` | from outside the worktree, removes it and deletes the branch it has checked out once that branch is merged (fast-forward, rebase or squash); `--force` also drops work not on the main branch, never uncommitted changes nor the main worktree. A name designates `../<repo>-<name>`, then a worktree left under `.claude/worktrees/<name>`, then the worktree of the branch `<name>`, then that branch alone (a `Stale:` branch of `next-issue`); a name that designates both a worktree on another branch and a branch is refused: pass the path; a worktree locked by `git worktree lock` is refused until `git worktree unlock`; one whose directory is gone is removed alone |
-| `cardinal run rebase-issue <stem>` | from any worktree, rebases the branch of an issue closed on its branch (`merge pending`) onto the trunk, in the worktree that has it checked out, so its fast-forward can run; a conflict whose hunks only add lines on both sides (two issues added to one list of `ROADMAP.md`) is settled, the trunk's lines first; any other conflict aborts the rebase and names its files. It refuses a dirty worktree, one another running session holds (a `pid` another process took since the lock was written counts as ended), and a pushed branch ([specs/rebase-issue.md](../specs/rebase-issue.md)) |
-
-The steps around them (merge, close) are in [workflow.md](workflow.md#parallel-issues). Once an issue is closed on
-its branch, the agent pushes it and opens its pull request; `merge_back = "local"` in the `[project]` table of
-`.claude/cardinal.toml` makes it stop instead on the `git merge --ff-only <branch>` the user runs in the main worktree.
-
-A worktree the former `start-issue` left under `.claude/worktrees/` is still inside the main one: remove it with
-`close-worktree <stem>` once its branch is merged.

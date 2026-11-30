@@ -14,6 +14,45 @@ This README has two parts: [Use Cardinal](#use-cardinal) in a project (the `card
 
 # Use Cardinal
 
+## Install
+
+Download the `cardinal` binary of the latest release (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` or
+`aarch64-apple-darwin`) into a directory of your `PATH`, then adopt Cardinal in a git repository:
+
+```sh
+target=x86_64-unknown-linux-musl
+curl -fsSL -o ~/.local/bin/cardinal \
+  "https://github.com/Electron-libre/cardinal/releases/latest/download/cardinal-$target"
+chmod +x ~/.local/bin/cardinal
+cd my-project
+cardinal init https://github.com/Electron-libre/cardinal.git   # writes .claude/cardinal.toml
+cardinal update                                                # pins the latest commit, then syncs
+```
+
+No clone of this repository and no `just` needed: [`just`](https://github.com/casey/just#installation) is optional, its
+recipes are aliases of `cardinal run …`. The checksum, the other platforms and what `sync` prints:
+[docs/tutorial.md](docs/tutorial.md#1-install-the-tools).
+
+Then keep the Claude Code transcripts a year, the evaluation reads them:
+`{ "cleanupPeriodDays": 365 }` in `~/.claude/settings.json`.
+
+## Daily flow
+
+```mermaid
+flowchart LR
+  create["create-issue"] --> queue["priority of each<br/>issues/NAME.md"]
+  queue -->|cardinal run next-issue| work["issue-workflow"]
+  work -->|plan validated| deliver["test, code, docs,<br/>review, commit"]
+  deliver -->|each deliverable| deliver
+  deliver --> close["cardinal run close-issue"]
+```
+
+Tell the agent `issues/<name>.md` (or "the next issue"); it prepares a plan, stops once for your validation, then
+delivers. Details: [docs/workflow.md](docs/workflow.md).
+
+Two issues at once: open a worktree per issue (`cardinal run worktree open <name>`) and run `claude` in each; each
+session claims its issue, so the others skip it.
+
 ## What a project gets
 
 | | |
@@ -49,28 +88,6 @@ flowchart LR
   sync -->|"installed, in each clone"| gate
 ```
 
-## Install
-
-Download the `cardinal` binary of the latest release (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` or
-`aarch64-apple-darwin`) into a directory of your `PATH`, then adopt Cardinal in a git repository:
-
-```sh
-target=x86_64-unknown-linux-musl
-curl -fsSL -o ~/.local/bin/cardinal \
-  "https://github.com/Electron-libre/cardinal/releases/latest/download/cardinal-$target"
-chmod +x ~/.local/bin/cardinal
-cd my-project
-cardinal init https://github.com/Electron-libre/cardinal.git   # writes .claude/cardinal.toml
-cardinal update                                                # pins the latest commit, then syncs
-```
-
-No clone of this repository and no `just` needed: [`just`](https://github.com/casey/just#installation) is optional, its
-recipes are aliases of `cardinal run …`. The checksum, the other platforms and what `sync` prints:
-[docs/tutorial.md](docs/tutorial.md#1-install-the-tools).
-
-Then keep the Claude Code transcripts a year, the evaluation reads them:
-`{ "cleanupPeriodDays": 365 }` in `~/.claude/settings.json`.
-
 ## Commands
 
 | Command | Does |
@@ -84,42 +101,30 @@ Then keep the Claude Code transcripts a year, the evaluation reads them:
 
 ## Steering UI
 
-`cardinal-ui`, run in a project, shows its queue of issues under their milestones, each issue under the one it depends on (a spinner on the issue whose session works, a still mark on one that waits), its worktrees with the session that
-holds each (and whether it waits for the user, with a desktop notification when one starts to wait) and the trend of its measures (per group of revisions and per milestone, charted then tabled on `g`, off the main screen), refreshed every 2 seconds (`r` now, `q` or `Ctrl+C` to quit), `i` unfolding under the queue the goal of the selected issue or the state, goal and why of the selected milestone, `o` reading in `glow` (or a pager) the file of the selected issue or the `roadmap` document of the selected milestone and `O` editing it in `$VISUAL` or `$EDITOR`, `n` selecting the issue `next-issue` offers, which the screen opens on; `--print`
-prints the screen once; it draws in the colors of a theme file a theme generator can write (`~/.config/cardinal-ui/theme.toml`). It reads the project through `cardinal run next-issue --json`, `roadmap --json` and `release --json`, marking a milestone `release` would list `awaits release v<version>` (bare when it proposes none). In a zellij
-session, `s` on a ready issue opens its worktree and a tab running `claude` on it (or resumes one whose session ended, in its worktree); `f` on an issue `merge pending`
-fast-forwards the trunk of the main worktree to its branch (rebased first with `rebase-issue` and checked when another issue was merged since, its session ended before when it only waits), then ends its waiting session, closes its tab and removes
-its worktree and branch (`e` on its worktree, after `Tab`, for an issue merged by hand, `E` for every merged worktree); `v`, once a milestone awaits
-its release, opens a tab `release` in the main worktree running `claude /release`; `p` opens a tab `prioritize` there
-running `claude /prioritize-issues`, the review of the order of the queue; `a` a tab `audit` there running
-`claude /audit-code`, the audit of the whole repository; `c`, on the heading of a milestone `shaped`
-or `idea`, opens a tab named after it there running `claude "/create-issue cut the milestone <name> into issues"`; the help line offers only the keys
-that would act on the selection, and `:` opens a palette of every command that would act, filtered by typing its name. No release binary yet:
-`cargo install --git https://github.com/Electron-libre/cardinal.git cardinal-ui` (or `just install-ui` in a clone).
-`cardinal tool status-line`, named as the `statusLine` of the user settings of Claude Code, records the usage limits of
-the Claude plan, which it shows on the border of the worktrees. Details: [docs/usage.md](docs/usage.md#steering-ui).
+![cardinal-ui: the queue of issues by milestone, the worktrees and their sessions](docs/images/steering-ui/screen.svg)
 
-## Daily flow
+`cardinal-ui`, an optional terminal screen, shows the queue of issues under their milestones, the worktrees with the
+session at work or waiting for you in each, the usage limits of the Claude plan and the trend of the measures. In a
+[zellij](https://zellij.dev) session it also starts the session of an issue in a worktree and a tab of its own, merges
+and cleans up a closed issue, and opens the release, the review of the priorities, the audit or the cut of a milestone.
+No release binary yet:
 
-```mermaid
-flowchart LR
-  create["create-issue"] --> queue["priority of each<br/>issues/NAME.md"]
-  queue -->|cardinal run next-issue| work["issue-workflow"]
-  work -->|plan validated| deliver["test, code, docs,<br/>review, commit"]
-  deliver -->|each deliverable| deliver
-  deliver --> close["cardinal run close-issue"]
+```sh
+cargo install --git https://github.com/Electron-libre/cardinal.git cardinal-ui
 ```
 
-Tell the agent `issues/<name>.md` (or "the next issue"); it prepares a plan, stops once for your validation, then
-delivers. Details: [docs/workflow.md](docs/workflow.md).
+Tutorial, keys and reference: [docs/steering-ui.md](docs/steering-ui.md).
 
 ## Read next
 
-- [docs/tutorial.md](docs/tutorial.md): a first walk through, from an empty project to a first issue delivered.
-- [docs/usage.md](docs/usage.md): every command in detail, the evaluation, parallel worktrees.
-- [docs/workflow.md](docs/workflow.md): how an issue goes from idea to merge, alone or in parallel.
-- [docs/gates.md](docs/gates.md) and [docs/evaluation.md](docs/evaluation.md): the detail of the hooks and of the
-  evaluation.
+| Page | For |
+|---|---|
+| [docs/tutorial.md](docs/tutorial.md) | a first walk through, from an empty project to a first issue delivered |
+| [docs/workflow.md](docs/workflow.md) | how an issue goes from idea to merge, alone or in parallel |
+| [docs/steering-ui.md](docs/steering-ui.md) | `cardinal-ui`: tutorial with captures, keys, reference |
+| [docs/usage.md](docs/usage.md) | every command and tool in detail: features, releases, sizes, evaluation, worktrees |
+| [docs/gates.md](docs/gates.md) | what each hook stops, and why |
+| [docs/evaluation.md](docs/evaluation.md) | did a Cardinal revision make the agent better? |
 
 # Develop Cardinal
 

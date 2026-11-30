@@ -172,8 +172,25 @@ cd ../<repo>-login && claude # hand it an issue there
 
 Each session claims its issue, so `cardinal run next-issue` skips it in the other worktrees. Once its branch is merged,
 `cardinal run worktree close login` removes the worktree and the branch ([workflow.md](workflow.md#parallel-issues)).
+Step 10 does the same from one screen.
 
-## 10. Release
+## 10. Steer from one screen
+
+With several worktrees, `cardinal-ui` gathers them on one screen: the queue by milestone, each session at work or
+waiting for you, and, in a [zellij](https://zellij.dev) session, `s` on a ready issue opens its worktree and a tab
+running `claude` on it, the steps of step 9 in one key.
+
+```sh
+cargo install --git https://github.com/Electron-libre/cardinal.git cardinal-ui
+zellij              # then, in the main worktree:
+cardinal-ui
+```
+
+![cardinal-ui](images/steering-ui/screen.svg)
+
+Its tutorial, keys and reference: [steering-ui.md](steering-ui.md).
+
+## 11. Release
 
 When `close-issue` marks a milestone `done`:
 

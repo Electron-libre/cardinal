@@ -1,4 +1,4 @@
-//! The helpers of the tests of the native review gate (`gate_cli`, `gate_cli_check`): the fakes
+//! The helpers of the tests of the native review gate (`gate_cli`, `gate_cli_check`, `gate_cli_removal`): the fakes
 //! its `pre-commit` runs, the hook of the user it chains, and `check`.
 #![allow(dead_code)]
 

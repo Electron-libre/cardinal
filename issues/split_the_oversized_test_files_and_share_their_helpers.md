@@ -61,8 +61,8 @@ One `tool_command` and one `git` in `crates/cardinal/tests/common/mod.rs`, the c
    `just check`; ~140 lines. (autonomous)
 3. [x] `gate_cli.rs`: its helpers (`:22-75`) to `gate_cli_common/mod.rs`, the `check` tests (SYN-23, `:465-660`) to
    `gate_cli_check.rs`; verified by `just check` (spec traceability unchanged); ~500 lines. (autonomous)
-4. [ ] `gate_cli.rs`: the removal tests (SYN-60, FEA-24/25, `:660-848`) to `gate_cli_removal.rs`; verified by
-   `just check`, `file-size --all` no longer listing `gate_cli.rs`; ~400 lines.
+4. [x] `gate_cli.rs`: the removal tests (SYN-60, FEA-24/25, `:660-848`) to `gate_cli_removal.rs`; verified by
+   `just check`, `file-size --all` no longer listing `gate_cli.rs`; ~400 lines. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -151,6 +151,27 @@ red: none (tests moved, no behaviour)
 
 Code review: 1 finding
 - The doc of `gate_cli_common` named `gate_cli_removal` before it exists: fixed, deliverable 4 adds it.
+
+not verified: none
+
+decisions needed: none
+
+### 4. The removal tests of the gate
+done: the SYN-60/FEA-24/FEA-25 removal tests moved to `gate_cli_removal.rs`; `gate_cli.rs` keeps the install
+(SYN-18 to 22, BIN-9, BIN-14) and is no longer listed by `file-size --all`. 26 tests and the same `// spec:` lines
+before and after.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` green |
+| lint | clippy `-D warnings` clean |
+| specs | traceability unchanged (same `// spec:` lines) |
+| docs | module docs of `gate_cli.rs` and `gate_cli_common` updated |
+| code review | `medium` (the `low` level skips test files): see below |
+
+red: none (tests moved, no behaviour)
+
+Code review: no findings
 
 not verified: none
 

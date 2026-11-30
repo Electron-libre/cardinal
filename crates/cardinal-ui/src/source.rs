@@ -134,6 +134,11 @@ pub fn in_zellij() -> bool {
     std::env::var_os("ZELLIJ").is_some()
 }
 
+/// Why the action `action` starts nothing outside zellij (SUA-5, SUA-11, SUA-17, SUA-20, SUA-24).
+pub fn needs_zellij(action: &str) -> String {
+    format!("{action} needs zellij: run cardinal-ui in a zellij session")
+}
+
 /// The names of the tabs of the current zellij session; none outside zellij or when they cannot be listed (SUA-10).
 fn tabs(dir: &Path) -> Vec<String> {
     if !in_zellij() {
@@ -191,6 +196,26 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
         return Err(failure(&git_name(args), code, &err));
     }
     Ok(out)
+}
+
+/// The main worktree of the repository of `dir` and its branch, `None` when detached.
+pub fn main_worktree(dir: &Path) -> Result<(PathBuf, Option<String>), String> {
+    let list = git(dir, &["worktree", "list", "--porcelain"])?;
+    cardinal_state::worktree::main(&cardinal_state::worktree::parse(&list))
+}
+
+/// The main worktree of the repository of `dir` and its trunk, once it is on a branch, clean and held by no running
+/// session; else why not (SUM-2, SUA-11).
+pub fn free_main_worktree(dir: &Path) -> Result<(PathBuf, String), String> {
+    let (main, trunk) = main_worktree(dir)?;
+    let trunk = trunk.ok_or("main worktree not on a branch")?;
+    if !git(&main, &["status", "--porcelain"])?.trim().is_empty() {
+        return Err("main worktree has uncommitted changes or untracked files".to_string());
+    }
+    if let Some(s) = session(&main).filter(|s| s.alive) {
+        return Err(format!("session {} works in the main worktree", s.id));
+    }
+    Ok((main, trunk))
 }
 
 /// Whether `ancestor` is an ancestor of `descendant` in the repository of `dir` (`git merge-base --is-ancestor`);

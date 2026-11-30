@@ -7,10 +7,8 @@
 
 use std::path::Path;
 
-use crate::{merge, skill_tab, source};
-
-/// Why nothing starts outside zellij (SUA-20).
-pub const NEEDS_ZELLIJ: &str = "cut needs zellij: run cardinal-ui in a zellij session";
+use crate::skill_tab::{self, Skill};
+use crate::source;
 
 /// The first message of the session of the milestone `name` (SUA-21).
 fn message(name: &str) -> String {
@@ -19,27 +17,27 @@ fn message(name: &str) -> String {
 
 /// Starts the cut of the milestone `name` of the project at `root`: what was started, or why nothing was.
 pub fn start(root: &Path, name: &str) -> Result<String, String> {
-    if !source::in_zellij() {
-        return Err(NEEDS_ZELLIJ.to_string());
-    }
-    let (main, _) = merge::free_main_worktree(root)?;
-    let (doc, _) = source::document("roadmap", &["--open"], &main, false)?;
-    let milestones = source::array(&doc["milestones"]);
-    let milestone = milestones
-        .iter()
-        .find(|m| m["name"] == name)
-        .ok_or_else(|| format!("{name}: no open milestone of that name"))?;
-    let state = source::string(&milestone["state"]).unwrap_or_else(|| "(none)".to_string());
-    if state != "shaped" && state != "idea" {
-        return Err(format!("{name}: {state}, not shaped nor idea"));
-    }
-    if !main.join(".claude/skills/create-issue/SKILL.md").is_file() {
-        return Err("the skill create-issue is turned off".to_string());
-    }
-    let message = message(name);
-    if skill_tab::running(&main, name, &message) {
-        return Err(format!("a tab {name} is already open"));
-    }
-    let cwd = skill_tab::open(&main, name, &message)?;
+    let (message, busy) = (message(name), format!("a tab {name} is already open"));
+    let skill = Skill {
+        action: "cut",
+        name: "create-issue",
+        tab: name,
+        message: &message,
+        missing: "the skill create-issue is turned off",
+        busy: &busy,
+    };
+    let cwd = skill_tab::start(root, &skill, |main| {
+        let (doc, _) = source::document("roadmap", &["--open"], main, false)?;
+        let milestones = source::array(&doc["milestones"]);
+        let milestone = milestones
+            .iter()
+            .find(|m| m["name"] == name)
+            .ok_or_else(|| format!("{name}: no open milestone of that name"))?;
+        let state = source::string(&milestone["state"]).unwrap_or_else(|| "(none)".to_string());
+        if state != "shaped" && state != "idea" {
+            return Err(format!("{name}: {state}, not shaped nor idea"));
+        }
+        Ok(())
+    })?;
     Ok(format!("started the cut of {name} in {cwd}"))
 }

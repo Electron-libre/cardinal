@@ -8,27 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::end;
-use crate::source::{self, git, Taken};
-
-/// The main worktree of the repository of `dir` and its branch, `None` when detached.
-pub fn main_worktree(dir: &Path) -> Result<(PathBuf, Option<String>), String> {
-    let list = git(dir, &["worktree", "list", "--porcelain"])?;
-    cardinal_state::worktree::main(&cardinal_state::worktree::parse(&list))
-}
-
-/// The main worktree of the repository of `dir` and its trunk, once it is on a branch, clean and held by no running
-/// session; else why not (SUM-2, SUA-11).
-pub fn free_main_worktree(dir: &Path) -> Result<(PathBuf, String), String> {
-    let (main, trunk) = main_worktree(dir)?;
-    let trunk = trunk.ok_or("main worktree not on a branch")?;
-    if !git(&main, &["status", "--porcelain"])?.trim().is_empty() {
-        return Err("main worktree has uncommitted changes or untracked files".to_string());
-    }
-    if let Some(s) = source::session(&main).filter(|s| s.alive) {
-        return Err(format!("session {} works in the main worktree", s.id));
-    }
-    Ok((main, trunk))
-}
+use crate::source::{self, free_main_worktree, git, Taken};
 
 /// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`.
 fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {

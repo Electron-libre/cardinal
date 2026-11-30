@@ -51,10 +51,10 @@ difference is real: `audit-code` is not a feature a project can turn off).
    `source::is_ancestor` (0 / 1 / failure line, shared by `merge.rs` and `end.rs`) replace every
    `source::run("git", …)` of `source.rs`, `measures.rs`, `end.rs`, `merge.rs`; verified by a unit test of
    `cardinal_state::failure` and the existing tests of the UI (STU-6, SUM-2, SUE-3); makes true nothing new (refactor). (autonomous)
-2. [ ] One skill-tab start: `main_worktree` and `free_main_worktree` moved to `source.rs`; `skill_tab::start` runs the
+2. [x] One skill-tab start: `main_worktree` and `free_main_worktree` moved to `source.rs`; `skill_tab::start` runs the
    shared guards (zellij, free main worktree, a per-skill check, `SKILL.md`, running tab) then opens the tab, the
    messages passed by each launcher; `release.rs`, `prioritize.rs`, `audit.rs`, `cut.rs` keep only their own check
-   and texts; verified by the existing tests `tests/{release,prioritize,audit,cut}.rs` (SUA-11, SUA-17, SUA-20, SUA-24).
+   and texts; verified by the existing tests `tests/{release,prioritize,audit,cut}.rs` (SUA-11, SUA-17, SUA-20, SUA-24). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -82,3 +82,20 @@ difference is real: `audit-code` is not a feature a project can turn off).
 - decisions needed: none.
 - The error line of `git worktree list` now names the full command (`git worktree list --porcelain: exit …`), as the
   other git lines of the UI already did; `tests/print_worktrees.rs` follows.
+
+### Deliverable 2
+- done: `skill_tab::start` runs the shared guards (zellij, free main worktree, the launcher's check, `SKILL.md`,
+  running tab) and opens the tab; each launcher declares a `Skill` with its spec'd lines; `main_worktree` and
+  `free_main_worktree` live in `source.rs`; `source::needs_zellij` builds the zellij line of the five actions;
+  `docs/architecture.md` follows.
+- | check | result |
+  |---|---|
+  | tests | pass (`project-check`, the tests of release, prioritize, audit, cut unchanged) |
+  | lint | pass |
+  | specs | pass |
+  | docs | `docs/architecture.md` module table |
+  | code review | low, clean |
+- red: none (refactor, proven by the unchanged tests).
+- Code review: no findings
+- not verified: none.
+- decisions needed: none.

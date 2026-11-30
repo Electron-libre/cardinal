@@ -8,13 +8,10 @@ use std::path::Path;
 
 use crate::source;
 
-/// Why nothing starts outside zellij (SUA-5).
-pub const NEEDS_ZELLIJ: &str = "start needs zellij: run cardinal-ui in a zellij session";
-
 /// Starts the session of the issue `stem` of the project at `root`: what was started, or why nothing was.
 pub fn start(root: &Path, stem: &str) -> Result<String, String> {
     if !source::in_zellij() {
-        return Err(NEEDS_ZELLIJ.to_string());
+        return Err(source::needs_zellij("start"));
     }
     let queue = source::queue(root, &[])?;
     let issue = queue

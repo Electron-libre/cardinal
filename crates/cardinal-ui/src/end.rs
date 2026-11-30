@@ -11,9 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::merge::main_worktree;
-use crate::source;
-use crate::source::git;
+use crate::source::{self, git, main_worktree};
 
 /// How long the session may take to end once signalled (SUE-4).
 const WAIT: Duration = Duration::from_secs(10);

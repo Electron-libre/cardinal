@@ -63,6 +63,10 @@ One `tool_command` and one `git` in `crates/cardinal/tests/common/mod.rs`, the c
    `gate_cli_check.rs`; verified by `just check` (spec traceability unchanged); ~500 lines. (autonomous)
 4. [x] `gate_cli.rs`: the removal tests (SYN-60, FEA-24/25, `:660-848`) to `gate_cli_removal.rs`; verified by
    `just check`, `file-size --all` no longer listing `gate_cli.rs`; ~400 lines. (autonomous)
+5. [x] Fixes of the `high` review: the `sh` and `commit_at` helpers of the `*_common` modules, `fixed_context.rs`
+   and `session_metrics_revision.rs`, and the raw git reads of `issue_claim.rs` and `workspace_lock_handover.rs`, built
+   on `common::git`, `git_at` and `git_command`; verified by `just check`, no `Command::new("git")` left in the files
+   of the issue outside `common`; ~275 lines. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -172,6 +176,47 @@ before and after.
 red: none (tests moved, no behaviour)
 
 Code review: no findings
+
+not verified: none
+
+decisions needed: none
+
+### 5. Fixes of the high review
+`skill:update-docs` on `base..HEAD`: no document cites the test helpers or the moved files; nothing to change.
+
+done: every git helper left in the files of the issue (`sh` of three `*_common` modules aliased to `common::git`,
+four `commit_at` on `git_at`, `git_stdin` on `common::output`, the claim reads on `git_command`) runs in the environment
+of `common::git`; doc fixes of `common/mod.rs`; `mod` lines first in `rule_breaches_commits.rs`.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` green |
+| lint | clippy `-D warnings` clean |
+| specs | traceability unchanged |
+| docs | `update-docs`: nothing to change; module doc of `common` fixed |
+| code review | `high` on `base..HEAD`: 6 findings; `medium` on the fixes: 4 findings |
+
+red: none (refactor of test helpers, no behaviour)
+
+Code review (high): 6 findings
+- A fixture of `rule_breaches_commits` mixed the raw `sh` (caller's `GIT_*` kept) with `git_with` (dropped): fixed,
+  every helper of `rule_breaches_common` on `common::git`.
+- Raw git helpers left in touched files (`sh`, `commit_at`, `claim_text`, `git_stdin`, `claim_of`, the dated merge of
+  `session_metrics_revision`): fixed.
+- `Home::git` and the free `git` differ (isolated home, `trim`): fixed by documenting why on `Home::git`.
+- The module doc named a `harness` fake `Home` does not install: fixed.
+- `git_command` keeps the global git configuration, so a global hook runs on fixture commits: not filed: no failure
+  observed, and the local helpers it replaced behaved the same.
+- `mod rule_breaches_common` after a `use` line: fixed.
+
+Code review (medium, on the fixes): 4 findings
+- `git_with` dropped the stdout of a failed git (`nothing to commit` goes there): fixed, both in the message.
+- `git_stdin` ignored the exit of git and hid its stderr: fixed, it asserts success with the stderr.
+- `common::output` decodes strictly, so `git_stdin` panics on non-UTF-8: not filed: it only runs `hash-object`,
+  whose output is ASCII, and `output` is shared by every `harness` test.
+- `git`, `sh` and `common::git` mixed in one helper: fixed, one name per file.
+
+Code review: 10 findings (6 of the `high` review, 4 of the `medium` review of its fixes)
 
 not verified: none
 

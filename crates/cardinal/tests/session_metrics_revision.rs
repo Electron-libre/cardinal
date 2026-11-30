@@ -4,9 +4,9 @@
 mod common;
 mod session_metrics_common;
 
+use common::git_at;
 use session_metrics_common::*;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// Commits `files` (path, content) in `repo` at `date` (committer and author); returns the commit hash.
 fn commit_at(repo: &Path, date: &str, files: &[(&str, &str)]) -> String {
@@ -16,35 +16,8 @@ fn commit_at(repo: &Path, date: &str, files: &[(&str, &str)]) -> String {
         std::fs::write(file, body).unwrap();
     }
     sh(repo, &["add", "-A", "--force"]);
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "-m",
-            date,
-        ])
-        .env("GIT_AUTHOR_DATE", date)
-        .env("GIT_COMMITTER_DATE", date)
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "commit failed in {}: {}{}",
-        repo.display(),
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    let head = Command::new("git")
-        .args(["rev-parse", "HEAD"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&head.stdout).trim().to_string()
+    git_at(repo, date, &["commit", "-q", "-m", date]);
+    sh(repo, &["rev-parse", "HEAD"])
 }
 
 fn new_repo(dir: &Path) -> PathBuf {
@@ -96,25 +69,11 @@ fn pinned_repo(tmp: &Path) -> (PathBuf, PathBuf) {
         &[(".claude/harness.toml", &toml("ddd"))],
     );
     sh(&pinned, &["checkout", "-q", "main"]);
-    let merge = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "merge",
-            "-q",
-            "--no-ff",
-            "-m",
-            "merge",
-            "bump",
-        ])
-        .env("GIT_AUTHOR_DATE", "2026-01-01T14:00:00Z")
-        .env("GIT_COMMITTER_DATE", "2026-01-01T14:00:00Z")
-        .current_dir(&pinned)
-        .output()
-        .unwrap();
-    assert!(merge.status.success(), "merge failed");
+    git_at(
+        &pinned,
+        "2026-01-01T14:00:00Z",
+        &["merge", "-q", "--no-ff", "-m", "merge", "bump"],
+    );
     (pinned, worktree)
 }
 

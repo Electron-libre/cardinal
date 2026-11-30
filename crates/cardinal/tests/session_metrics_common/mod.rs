@@ -2,22 +2,14 @@
 //! fixture repositories, the runs of the tool, the rows it prints and the run of the named checks.
 #![allow(dead_code)]
 
+/// `git <args>` in `dir`, which must succeed, as `common::git` runs it.
+pub use crate::common::git as sh;
 pub use crate::common::tool_command;
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::Command;
 
 pub const COLUMNS: &str = "session\tproject\tissues\trevision\tmodels\tversions\tstart\tduration_s\tturns\ttool_calls\tinput_tokens\toutput_tokens\tthinking_tokens\tcache_read_tokens\tcache_creation_tokens\tmain_context_peak\tadvisor_models\tadvisor_calls\tadvisor_input_tokens\tadvisor_output_tokens\thook_refusals\tskills\tvalidations\tother_messages\tunreadable_lines\tunknown_lines\tmissing_fields";
-
-pub fn sh(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .is_ok_and(|o| o.status.success());
-    assert!(ok, "git {args:?} failed in {}", dir.display());
-}
 
 /// A transcript line of `type` in `cwd` at `ts`, with extra fields (`,"k":v` form).
 pub fn line(kind: &str, cwd: &Path, ts: &str, extra: &str) -> String {

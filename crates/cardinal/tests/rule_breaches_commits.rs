@@ -3,11 +3,9 @@
 //! rule off.
 
 mod common;
-
-use common::{git_at, git_with};
-
 mod rule_breaches_common;
 
+use common::{git_at, git_with};
 use rule_breaches_common::*;
 use std::path::{Path, PathBuf};
 

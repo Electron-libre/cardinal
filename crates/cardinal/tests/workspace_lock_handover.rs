@@ -158,12 +158,17 @@ fn a_holder_session_that_is_no_file_name_has_no_transcript() {
 
 /// The blob of the claim of `stem`, empty when there is none.
 fn claim_of(dir: &Path, stem: &str) -> String {
-    let oid = Command::new("git")
-        .args(["rev-parse", "--verify", "-q"])
-        .arg(format!("refs/cardinal/claims/{stem}"))
-        .current_dir(dir)
-        .output()
-        .unwrap();
+    let oid = common::git_command(
+        dir,
+        &[
+            "rev-parse",
+            "--verify",
+            "-q",
+            &format!("refs/cardinal/claims/{stem}"),
+        ],
+    )
+    .output()
+    .unwrap();
     let oid = String::from_utf8_lossy(&oid.stdout).trim().to_string();
     if oid.is_empty() {
         return String::new();

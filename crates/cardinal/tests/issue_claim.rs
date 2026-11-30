@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::git;
+use common::{git, git_command, output};
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -78,11 +78,12 @@ fn claim(cwd: &Path, session: &str, pid: &str, stem: &str) -> (Option<i32>, Stri
 
 /// The text of the claim of `stem`, empty when there is none.
 fn claim_text(repo: &Path, stem: &str) -> String {
-    Command::new("git")
-        .args(["cat-file", "blob", &format!("refs/cardinal/claims/{stem}")])
-        .current_dir(repo)
-        .output()
-        .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+    git_command(
+        repo,
+        &["cat-file", "blob", &format!("refs/cardinal/claims/{stem}")],
+    )
+    .output()
+    .map_or_default(|o| String::from_utf8_lossy(&o.stdout).into_owned())
 }
 
 /// A process id that runs: this test's own.
@@ -434,24 +435,11 @@ fn a_new_claim_needs_a_clean_worktree_outside_the_issues() {
     assert_eq!(claim_text(&r.main, "b"), "");
 }
 
+/// `git <args>` in `dir` reading `input` on its stdin, which must succeed; its trimmed stdout.
 fn git_stdin(dir: &Path, args: &[&str], input: &str) -> String {
-    use std::io::Write;
-    let mut child = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.as_bytes())
-        .unwrap();
-    String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout)
-        .trim()
-        .to_string()
+    let run = output(git_command(dir, args), input);
+    assert_eq!(run.code, Some(0), "git {args:?}: {}", run.stderr);
+    run.stdout.trim().to_string()
 }
 
 // spec: CLM-10

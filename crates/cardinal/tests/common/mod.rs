@@ -1,8 +1,8 @@
 //! Helpers of the integration tests, offline.
 //!
 //! `Home` runs the `harness` binary on temp dirs in a temp home: the cache, the user settings, the git configuration
-//! and the `PATH` (a failing `curl` and `cargo`, a `cardinal` and a `harness` that know every subcommand, and a few
-//! programs of the system) live there, so the prefetch of the tools binary (BIN-13), the retention warning (SYN-28),
+//! and the `PATH` (a failing `curl` and `cargo`, a `cardinal` that knows every subcommand, and a few programs of the
+//! system) live there, so the prefetch of the tools binary (BIN-13), the retention warning (SYN-28),
 //! the hooks `check` judges (BIN-15) and git never reach outside it.
 //!
 //! `tool_command` runs `cardinal tool <name>`, and `git`, `git_at`, `git_with` and `git_command` run git on a fixture
@@ -163,7 +163,8 @@ impl Home {
         output(cmd, "")
     }
 
-    /// `git <args>` in `dir` with a test identity, which must succeed; its trimmed stdout.
+    /// `git <args>` in `dir` with a test identity, which must succeed; its trimmed stdout. Unlike the free `git`, it
+    /// runs in this home, with no git configuration of the caller.
     pub fn git(&self, dir: &Path, args: &[&str]) -> String {
         let mut cmd = Command::new("git");
         cmd.args(["-c", "user.name=t", "-c", "user.email=t@t"])
@@ -240,8 +241,9 @@ pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
         .unwrap();
     assert!(
         out.status.success(),
-        "git {args:?} failed in {}: {}",
+        "git {args:?} failed in {}: {}{}",
         dir.display(),
+        String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8_lossy(&out.stdout).trim_end().to_string()

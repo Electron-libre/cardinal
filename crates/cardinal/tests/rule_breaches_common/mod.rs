@@ -2,23 +2,15 @@
 //! construction, the runs of the tool and the rows it prints.
 #![allow(dead_code)]
 
+/// `git <args>` in `dir`, which must succeed, as `common::git` runs it.
+pub use crate::common::git as sh;
 pub use crate::common::tool_command;
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 pub const COLUMNS: &str = "session\tproject\trevision\trule\tkind\tlocation\tdetail";
 pub const SUMMARY: &str = "rule\trevision\tapplied\tbreached\tbreaches\tblocked\tbytes";
-
-pub fn sh(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .is_ok_and(|o| o.status.success());
-    assert!(ok, "git {args:?} failed in {}", dir.display());
-}
 
 /// Commits `files` (path, content) in `repo` at `date`, with `message`; returns the abbreviated hash.
 pub fn commit_at(repo: &Path, date: &str, message: &str, files: &[(&str, &str)]) -> String {
@@ -28,34 +20,12 @@ pub fn commit_at(repo: &Path, date: &str, message: &str, files: &[(&str, &str)])
         std::fs::write(file, body).unwrap();
     }
     sh(repo, &["add", "-A", "--force"]);
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            message,
-        ])
-        .env("GIT_AUTHOR_DATE", date)
-        .env("GIT_COMMITTER_DATE", date)
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "commit failed: {}",
-        String::from_utf8_lossy(&out.stderr)
+    crate::common::git_at(
+        repo,
+        date,
+        &["commit", "-q", "--allow-empty", "-m", message],
     );
-    let head = Command::new("git")
-        .args(["log", "-1", "--format=%h"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&head.stdout).trim().to_string()
+    sh(repo, &["log", "-1", "--format=%h"])
 }
 
 pub fn new_repo(dir: &Path) -> PathBuf {

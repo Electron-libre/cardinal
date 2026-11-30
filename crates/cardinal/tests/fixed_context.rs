@@ -3,23 +3,13 @@
 
 mod common;
 
-use common::tool_command;
+use common::{git, git_at, tool_command};
 
 use serde_json::json;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 const COLUMNS: &str =
     "project\trevision\tcommit\tclaude_md_bytes\tagents_md_bytes\tskill_description_bytes\tskills";
-
-fn sh(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .is_ok_and(|o| o.status.success());
-    assert!(ok, "git {args:?} failed in {}", dir.display());
-}
 
 /// Writes `files` (path, content; an empty content removes the file) and commits them in `repo` at `date`; returns
 /// the abbreviated hash.
@@ -33,40 +23,18 @@ fn commit_at(repo: &Path, date: &str, files: &[(&str, &str)]) -> String {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(file, body).unwrap();
     }
-    sh(repo, &["add", "-A", "--force"]);
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            "chore: fixture",
-        ])
-        .env("GIT_AUTHOR_DATE", date)
-        .env("GIT_COMMITTER_DATE", date)
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "commit failed: {}",
-        String::from_utf8_lossy(&out.stderr)
+    git(repo, &["add", "-A", "--force"]);
+    git_at(
+        repo,
+        date,
+        &["commit", "-q", "--allow-empty", "-m", "chore: fixture"],
     );
-    let head = Command::new("git")
-        .args(["log", "-1", "--format=%h"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&head.stdout).trim().to_string()
+    git(repo, &["log", "-1", "--format=%h"])
 }
 
 fn new_repo(dir: &Path) -> PathBuf {
     std::fs::create_dir_all(dir).unwrap();
-    sh(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["init", "-q", "-b", "main"]);
     dir.to_path_buf()
 }
 
@@ -214,14 +182,7 @@ fn row_checks(dir: &Path, tmp: &Path) -> Vec<(&'static str, bool)> {
     session(&projects, "-bare", "b1", &bare, "2026-01-02T00:00:00.000Z");
 
     let (ok, out) = run(dir, &projects);
-    let full = |c: &str| {
-        let o = Command::new("git")
-            .args(["rev-parse", c])
-            .current_dir(&harness)
-            .output()
-            .unwrap();
-        String::from_utf8_lossy(&o.stdout).trim().to_string()
-    };
+    let full = |c: &str| git(&harness, &["rev-parse", c]);
     let expected = [
         COLUMNS.to_string(),
         format!(

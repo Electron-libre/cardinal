@@ -2,21 +2,13 @@
 //! and the reading of its rows.
 #![allow(dead_code)]
 
+/// `git <args>` in `dir`, which must succeed, as `common::git` runs it.
+pub use crate::common::git as sh;
 pub use crate::common::tool_command;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 pub const COLUMNS: &str = "issue\trevision\tsetup\tmilestone\tclosed\tdeliverables\tcommits\tfixes_in_issue\tfixes_after\treverts_after\treviews\tcounted_reviews\treview_findings\ttraced\ttraced_without_red\tspec_lines\tdoc_lines\tspecs\tspec_bytes\tspec_requirements\tspec_intent_chars\tspec_happy_paths\tsessions\tfailed_checks\tvalidations\tother_messages\tinput_tokens\tcache_read_tokens\toutput_tokens\tduration_s\ttool_calls\tchanged_lines";
-
-pub fn sh(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .is_ok_and(|o| o.status.success());
-    assert!(ok, "git {args:?} failed in {}", dir.display());
-}
 
 /// Writes `files` (path, content; `None` removes it) in `repo` and commits them at `date` with `message`; returns the
 /// full hash.
@@ -32,34 +24,12 @@ pub fn commit_at(repo: &Path, date: &str, message: &str, files: &[(&str, Option<
         }
     }
     sh(repo, &["add", "-A", "--force"]);
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "--allow-empty",
-            "-m",
-            message,
-        ])
-        .env("GIT_AUTHOR_DATE", date)
-        .env("GIT_COMMITTER_DATE", date)
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "commit failed: {}",
-        String::from_utf8_lossy(&out.stderr)
+    crate::common::git_at(
+        repo,
+        date,
+        &["commit", "-q", "--allow-empty", "-m", message],
     );
-    let head = Command::new("git")
-        .args(["rev-parse", "HEAD"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&head.stdout).trim().to_string()
+    sh(repo, &["rev-parse", "HEAD"])
 }
 
 pub fn toml(rev: &str) -> String {

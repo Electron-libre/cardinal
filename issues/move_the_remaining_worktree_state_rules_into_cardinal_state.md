@@ -78,6 +78,9 @@ gives an empty trunk in both callers of `list.first()`: no behaviour change ther
    `Wait::text` writes one line per key, `work` says why it reads only the session, the install script header names
    the cache rule; verified by `project-check` and the unit test of `Wait`. (autonomous)
 
+5. [x] After the rebase onto the trunk: the `trunk_rev` the trunk added to `next-issue` (`all.first()`) read
+   through `main_record`; verified by `project-check`. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: ac25fc31ab4191319749a41ace05cfd048091e54
@@ -163,3 +166,22 @@ Code review: 6 findings
 - install script header named `~/.cache` only: fixed (pre-existing).
 not verified: none
 decisions needed: none
+
+## Summary of deliverable 5 (rebase onto the trunk)
+done: the branch rebased onto `main` (4 commits, no conflict); the new `all.first()` of `next-issue` reads the main
+record of `cardinal-state`.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` passes |
+| lint | clippy `-D warnings` clean |
+| specs | `check-specs` passes |
+| docs | n/a (no behaviour change) |
+| code review | low: no findings |
+
+red: none (refactor)
+Code review: no findings
+not verified: none
+decisions needed: none
+- A first `project-check` after the rebase stopped on a SIGINT in the unit tests of `cardinal-ui`; three reruns
+  pass. not filed: `document.rs:411` sends `kill -INT` to the test process, untouched here, seen once.

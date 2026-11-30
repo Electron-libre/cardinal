@@ -133,7 +133,8 @@ fn branches(dir: &Path, stems: &[&str]) -> (Vec<Branch>, String) {
     .map(|b| (b, None))
     .collect();
     let all = super::worktree::worktrees(dir).unwrap_or_default();
-    let trunk = match cardinal_state::worktree::main_record(&all) {
+    let main = cardinal_state::worktree::main_record(&all);
+    let trunk = match main {
         Ok(main) => match &main.branch {
             Some(b) => {
                 out.retain(|(name, _)| name != b);
@@ -153,7 +154,7 @@ fn branches(dir: &Path, stems: &[&str]) -> (Vec<Branch>, String) {
         }
     }
     // the branch itself, never a tag of the same name
-    let trunk_rev = match all.first().and_then(|main| main.branch.as_ref()) {
+    let trunk_rev = match main.ok().and_then(|main| main.branch.as_ref()) {
         Some(b) => format!("refs/heads/{b}"),
         None => trunk.clone(),
     };

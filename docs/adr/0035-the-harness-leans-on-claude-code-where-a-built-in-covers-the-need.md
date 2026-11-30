@@ -45,7 +45,7 @@ the built-in do it and remove the part).
 | Part | What it does | Built-in it may overlap | Evidence | Decision |
 |---|---|---|---|---|
 | `scratch-files.md` | scratch files under `$TMPDIR` | the scratchpad directory the system prompt names and says to use | **contradiction**: two directories per session; `scratch-outside-tmpdir` breached in 564 of 962 sessions | **lean** on the scratchpad |
-| `reports-to-the-user.md` | tables, no narration | "report outcomes faithfully" of the system prompt | partial: the format is the harness's own | **slim** to what the system prompt does not say |
+| `reports-to-the-user.md` | tables, no narration | "report outcomes faithfully" of the system prompt | none: the system prompt says nothing of the form of a report (compared line by line, see below) | **keep** (was slim) |
 | `user-language.md` | the language of `cardinal.toml` | none (the system prompt has no project language) | `user-language` breached 98 / 963 | **keep** |
 | `no-ai-attribution.md` | no attribution trailer | **contradiction**: the system prompt adds the attribution lines of a system reminder | 0 breaches in 934 sessions, after the attribution check of `commit-check` refused 2 attempts: rule and check hold together | **keep**, the check with it |
 | `AGENTS.md` | points to the two rules above | none | 1 paragraph | **keep** |
@@ -106,6 +106,13 @@ The parts marked keep stay. The cuts are the issues of the milestone "Lean on Cl
 - `issue-workflow` is slimmed (`slim_the_issue_workflow_skill`);
 - the paraphrases of the system prompt, `reports-to-the-user.md` first, are cut to what the harness adds
   (`drop_the_instructions_the_claude_code_prompt_already_gives`).
+
+The comparison that issue made, line by line against the system prompt of Claude Code 2.1.332, found no paraphrase
+to cut. `reports-to-the-user.md` sets the form of a report (tables, no narration of the steps, no repeat of the diff
+or the issue, a stop keeps its content), which the system prompt does not cover: it only says to report outcomes
+faithfully and not to narrate the options left aside. The "no push, deletion or history rewrite unasked" of
+`issue-workflow` and the "never push" of `release` restate "commit or push only when the user asks" to say that the
+autonomous mode or a release request is not that ask: the harness adds that, so they stay. Nothing was cut, and the fixed context of the rules is unchanged (1,367 bytes).
 
 A part that enforces stays even when a built-in shares its purpose. The inventory is redone when a Claude Code
 release adds a built-in in the ground of the harness, naming the version it was made against.

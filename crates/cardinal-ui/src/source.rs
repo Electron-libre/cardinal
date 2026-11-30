@@ -282,8 +282,8 @@ pub fn array(v: &Value) -> &[Value] {
 fn release(dir: &Path, roadmap: &Value) -> Result<Value, String> {
     static LAST: std::sync::Mutex<Memo<Result<Value, String>>> = std::sync::Mutex::new(Memo::new());
     let read = || document("release", &[], dir, false).map(|(doc, _)| doc);
-    let git = |args: &[&str]| git(dir, args).ok();
-    let key = git(&["rev-parse", "HEAD"]).zip(git(&["for-each-ref", "refs/tags"]));
+    let out = |args: &[&str]| git(dir, args).ok();
+    let key = out(&["rev-parse", "HEAD"]).zip(out(&["for-each-ref", "refs/tags"]));
     match key {
         Some((head, tags)) => {
             let key = format!("{}\n{head}{tags}{roadmap}", dir.display());

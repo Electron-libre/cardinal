@@ -55,6 +55,8 @@ difference is real: `audit-code` is not a feature a project can turn off).
    shared guards (zellij, free main worktree, a per-skill check, `SKILL.md`, running tab) then opens the tab, the
    messages passed by each launcher; `release.rs`, `prioritize.rs`, `audit.rs`, `cut.rs` keep only their own check
    and texts; verified by the existing tests `tests/{release,prioritize,audit,cut}.rs` (SUA-11, SUA-17, SUA-20, SUA-24). (autonomous)
+3. [x] Docs and high-review fixes: `cardinal-state`'s failure line named in `CLAUDE.md` and `docs/architecture.md`;
+   the closures shadowing `source::git` renamed; verified by `project-check`. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -97,5 +99,25 @@ difference is real: `audit-code` is not a feature a project can turn off).
   | code review | low, clean |
 - red: none (refactor, proven by the unchanged tests).
 - Code review: no findings
+- not verified: none.
+- decisions needed: none.
+
+### Deliverable 3 (update-docs and the high review of the issue)
+- done: the failure line of `cardinal-state` named in `CLAUDE.md` and `docs/architecture.md`; the closures named
+  `git` in `measures.rs` and `source.rs::release` renamed so they no longer shadow `source::git`.
+- | check | result |
+  |---|---|
+  | tests | pass (`project-check`) |
+  | lint | pass |
+  | specs | pass |
+  | docs | `CLAUDE.md`, `docs/architecture.md` |
+  | code review | high on the issue: 4 nits; low on this deliverable: clean |
+- red: none (docs and a rename).
+- Code review: 4 findings (high)
+  - end.rs `is_ancestor` exit above 1 now gives the STU-6 line: kept, recorded in `## Decisions` at validation.
+  - `cardinal-state` docs miss the failure line: fixed.
+  - closures shadowing `source::git`: fixed.
+  - git failure lines name the full command: kept, the form `merge::git` already gave SUM-2's lines; the cause
+    stays on the same line.
 - not verified: none.
 - decisions needed: none.

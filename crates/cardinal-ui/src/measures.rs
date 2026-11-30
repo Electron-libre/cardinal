@@ -48,16 +48,16 @@ fn fnv(bytes: &[u8]) -> u64 {
 /// holds its git common directory when that is a `.git`, else the top level of `root`; `root` outside a git
 /// repository (STU-17).
 fn main_worktree(root: &Path) -> PathBuf {
-    let git = |args: &[&str]| {
+    let path = |args: &[&str]| {
         git(root, args)
             .ok()
             .filter(|out| !out.trim().is_empty())
             .map(|out| PathBuf::from(out.trim()))
     };
-    let Some(common) = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) else {
+    let Some(common) = path(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) else {
         return root.to_path_buf();
     };
-    cardinal_state::worktree::repository(&common, || git(&["rev-parse", "--show-toplevel"]))
+    cardinal_state::worktree::repository(&common, || path(&["rev-parse", "--show-toplevel"]))
         .unwrap_or_else(|| root.to_path_buf())
 }
 

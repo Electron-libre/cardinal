@@ -29,3 +29,44 @@ One implementation per rule
 
 # Resources
 * `crates/cardinal/src/markdown.rs`, `issues/done/unify_the_fence_grammars_of_the_markdown_scanners.md`
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+The issue-file grammar (headings, sections, title, milestone, `priority`, `on_hold`, `depends_on`) leaves
+`next_issue.rs` for `tools/issue_file.rs`, and one `markdown::front_matter` splits the front matter for the four
+readers. Pure refactor, no spec: only the delimiter rule of the edge cases moves (one `---` rule for all).
+
+## Plan
+1. [x] Move the grammar: `title_of`, `is_heading`, `heading_name`, `names_section`, `body`, the front-matter keys,
+   `priority`, `on_hold`, `depends_on`, `milestone` move unchanged to `crates/cardinal/src/tools/issue_file.rs`,
+   `next_issue`, `check_issue`, `delivered_quality` re-pointed; verified by the existing tests (`just check`).
+   (autonomous)
+2. [ ] One front-matter reader: `markdown::front_matter(text)` returns the front-matter lines and the offset of the
+   body (`None` when the file opens none or leaves it unclosed), its `---` delimiter the line trimmed of its end
+   (trailing spaces, CRLF), used by `issue_file`, `check_specs`, `memory::scoped`, `fixed_context::description_bytes`;
+   verified by unit tests of `markdown.rs` (trailing spaces, CRLF, indented `---`, unclosed) and the existing tests.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 541760680079eb9c23f67528148211d13f628de7
+- Delimiter: a `---` line trimmed of its end only (trailing spaces, CRLF); an indented `---` delimits nothing (1 a).
+- Unclosed front matter: no front matter, for every reader (2 a).
+
+## Summary 1
+- done: the issue-file grammar moved unchanged from `next_issue.rs` (788 → 655 lines) to `tools/issue_file.rs`.
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean |
+| specs | unchanged, check green |
+| docs | no document cites the moved functions |
+| code review | low |
+
+- red: none (pure move, the existing tests guard it)
+- Code review: no findings
+- not verified: nothing
+- decisions needed: none

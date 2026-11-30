@@ -21,6 +21,7 @@ mod fixed_context;
 mod format_code;
 mod git_diff;
 mod issue_claim;
+mod issue_file;
 mod language;
 mod language_hint;
 mod lint_gate;

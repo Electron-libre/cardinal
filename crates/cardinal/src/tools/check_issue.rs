@@ -5,16 +5,16 @@
 use crate::features;
 use std::path::Path;
 
-use super::next_issue;
+use super::issue_file;
 
 /// The lines of the body of the issue, each with whether it lies in a fenced code block (`markdown::fenced`, QUA-12).
 fn lines(text: &str) -> Vec<(&str, bool)> {
-    crate::markdown::fenced(next_issue::body(text).lines()).collect()
+    crate::markdown::fenced(issue_file::body(text).lines()).collect()
 }
 
-/// Whether the line is a heading: one `next_issue::is_heading` reads, outside a fenced code block (CKI-6).
+/// Whether the line is a heading: one `issue_file::is_heading` reads, outside a fenced code block (CKI-6).
 fn is_heading(&(line, fenced): &(&str, bool)) -> bool {
-    !fenced && next_issue::is_heading(line)
+    !fenced && issue_file::is_heading(line)
 }
 
 /// True when the section `name` exists and holds no text outside a fenced code block before the next heading, as the
@@ -23,7 +23,7 @@ fn section_is_empty(lines: &[(&str, bool)], name: &str) -> bool {
     let mut lines = lines.iter();
     lines
         .by_ref()
-        .any(|l| is_heading(l) && next_issue::names_section(l.0, name))
+        .any(|l| is_heading(l) && issue_file::names_section(l.0, name))
         && lines
             .take_while(|l| !is_heading(l))
             .all(|&(l, fenced)| fenced || l.trim().is_empty())
@@ -33,15 +33,15 @@ fn section_is_empty(lines: &[(&str, bool)], name: &str) -> bool {
 /// `on_hold`.
 fn front_matter_problems(dir: &Path, stem: &str, text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    if next_issue::priority(text).is_none() {
+    if issue_file::priority(text).is_none() {
         out.push(
             "no priority: set `priority: high`, `medium` or `low` in the front matter".to_string(),
         );
     }
-    if next_issue::on_hold(text).is_some_and(|h| h.is_empty()) {
+    if issue_file::on_hold(text).is_some_and(|h| h.is_empty()) {
         out.push("on hold without a reason: give the reason as the value of on_hold".to_string());
     }
-    let Some(deps) = next_issue::depends_on(text) else {
+    let Some(deps) = issue_file::depends_on(text) else {
         out.push("`depends_on` is not a list `[<stem>, <stem>...]` on one line".to_string());
         return out;
     };
@@ -94,7 +94,7 @@ fn problems(path: &Path, text: &str) -> Vec<String> {
         ));
     }
     // a fence left open hides the headings after it: say so before the problems it causes (CKI-7)
-    let body = next_issue::body(text);
+    let body = issue_file::body(text);
     if let Some(at) = crate::markdown::open_fence(body.lines()) {
         let n = text[..text.len() - body.len()].matches('\n').count() + at + 1;
         out.push(format!("line {n}: fenced code block left open"));
@@ -106,12 +106,12 @@ fn problems(path: &Path, text: &str) -> Vec<String> {
         .filter(|l| is_heading(l))
         .map(|l| l.0)
         .collect();
-    let names = |name: &str| headings.iter().any(|h| next_issue::names_section(h, name));
-    if next_issue::title_of(text).is_none() {
+    let names = |name: &str| headings.iter().any(|h| issue_file::names_section(h, name));
+    if issue_file::title_of(text).is_none() {
         out.push("no `# <Title>` heading".to_string());
     } else if headings
         .first()
-        .is_some_and(|h| next_issue::names_section(h, "Goal"))
+        .is_some_and(|h| issue_file::names_section(h, "Goal"))
     {
         out.push("first heading must be the title, not `# Goal`".to_string());
     }

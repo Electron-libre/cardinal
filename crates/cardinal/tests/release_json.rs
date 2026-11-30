@@ -58,12 +58,7 @@ fn document(dir: &Path) -> Value {
 
 /// The status of the work tree, to prove nothing was written.
 fn status(dir: &Path) -> String {
-    let out = Command::new("git")
-        .args(["status", "--porcelain"])
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    String::from_utf8(out.stdout).unwrap()
+    git(dir, &["status", "--porcelain"])
 }
 
 // spec: REL-14, REL-15, REL-H2

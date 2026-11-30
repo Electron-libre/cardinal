@@ -2,10 +2,9 @@
 
 mod common;
 
-use common::tool_command;
+use common::{git, git_command, tool_command};
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn run(script: &Path, cwd: &Path, arg: &str) -> (bool, String) {
     let out = tool_command(script)
@@ -28,24 +27,7 @@ fn closes_only_in_its_own_worktree(script: &Path) -> Vec<(&'static str, bool)> {
     let linked = root.join("repo-foo");
     std::fs::create_dir_all(main.join("issues")).unwrap();
     std::fs::write(main.join("issues/foo.md"), "x").unwrap();
-    let git = |args: &[&str]| {
-        let ok = Command::new("git")
-            .args([
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "user.name=t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(&main)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?} failed");
-    };
+    let git = |args: &[&str]| git(&main, args);
     git(&["init", "-q", "-b", "trunk", "."]);
     git(&["add", "-A"]);
     git(&["commit", "-qm", "init", "--no-verify"]);
@@ -108,24 +90,7 @@ fn nested_worktrees() -> (PathBuf, PathBuf, PathBuf) {
         main.join("docs/link.md"),
     )
     .unwrap();
-    let git = |args: &[&str]| {
-        let ok = Command::new("git")
-            .args([
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "user.name=t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(&main)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?} failed");
-    };
+    let git = |args: &[&str]| git(&main, args);
     git(&["init", "-q", "-b", "trunk", "."]);
     git(&["add", "-A"]);
     git(&["commit", "-qm", "init", "--no-verify"]);
@@ -239,12 +204,7 @@ fn relinks_the_markdown_links(script: &Path) -> Vec<(&'static str, bool)> {
         "[x](../issues/foo.md) [y](docs/issues/foo.md)\n",
     );
     write("notes.txt", "(../issues/foo.md)\n");
-    assert!(Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(&root)
-        .status()
-        .unwrap()
-        .success());
+    git(&root, &["init", "-q"]);
     let (closed, _) = run(script, &root, "issues/foo.md");
     let docs = read("docs/a.md");
     let adr = read("docs/adr/b.md");
@@ -356,24 +316,7 @@ fn prints_the_next_issue(script: &Path) -> Vec<(&'static str, bool)> {
         "---\npriority: low\n---\n# Baz\n",
     )
     .unwrap();
-    let git = |args: &[&str]| {
-        let ok = Command::new("git")
-            .args([
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "user.name=t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(root)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?} failed");
-    };
+    let git = |args: &[&str]| git(root, args);
     git(&["init", "-q", "-b", "trunk", "."]);
     git(&["add", "-A"]);
     git(&["commit", "-qm", "init", "--no-verify"]);
@@ -449,24 +392,7 @@ fn sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
 ## Seven\n\n- State: in issues\n\n```markdown\n## Example\n```\n\n- Issues:\n  - [foo](issues/foo.md)\n\n\
 <!--\n## Template\n\n- State: in issues\n- Issues:\n  - [foo](issues/foo.md)\n-->\n";
     std::fs::write(root.join("ROADMAP.md"), roadmap).unwrap();
-    let git = |args: &[&str]| {
-        let ok = Command::new("git")
-            .args([
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "user.name=t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(root)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?} failed");
-    };
+    let git = |args: &[&str]| git(root, args);
     git(&["init", "-q", "-b", "trunk", "."]);
     git(&["add", "-A"]);
     git(&["commit", "-qm", "init", "--no-verify"]);
@@ -511,23 +437,7 @@ fn sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
 /// A close of a tracked issue is staged whole, so a bare `git commit` holds it; a file the user had changed stays theirs.
 fn stages_the_close(script: &Path) -> Vec<(&'static str, bool)> {
     let tmp = std::fs::canonicalize(tempfile::tempdir().unwrap().keep()).unwrap();
-    let git = |args: &[&str]| {
-        let out = Command::new("git")
-            .args([
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(&tmp)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "git {args:?}: {out:?}");
-        String::from_utf8_lossy(&out.stdout).into_owned()
-    };
+    let git = |args: &[&str]| git(&tmp, args);
     git(&["init", "-q"]);
     std::fs::create_dir_all(tmp.join("issues")).unwrap();
     std::fs::create_dir_all(tmp.join("docs")).unwrap();
@@ -562,17 +472,7 @@ fn stages_the_close(script: &Path) -> Vec<(&'static str, bool)> {
     )
     .unwrap();
     let (ok, out) = run(script, &tmp, "issues/foo.md");
-    let commit = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(["commit", "-q", "-m", "close"])
-        .current_dir(&tmp)
+    let commit = git_command(&tmp, &["commit", "-q", "-m", "close"])
         .status()
         .unwrap()
         .success();
@@ -587,7 +487,7 @@ fn stages_the_close(script: &Path) -> Vec<(&'static str, bool)> {
         (
             "a bare git commit holds the move and every rewrite of the close",
             ok && commit
-                && left == " M docs/b.md\n M docs/c.md\n M docs/na.md\n"
+                && left == " M docs/b.md\n M docs/c.md\n M docs/na.md"
                 && shown.contains("docs/a.md")
                 && shown.contains("docs/n[ab].md")
                 && roadmap.contains("- State: done")
@@ -620,14 +520,7 @@ fn close_issue() {
     let tmp = tempfile::tempdir().unwrap().keep();
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("issues")).unwrap();
-    let git = |args: &[&str]| {
-        assert!(Command::new("git")
-            .args(args)
-            .current_dir(&tmp)
-            .status()
-            .unwrap()
-            .success());
-    };
+    let git = |args: &[&str]| git(&tmp, args);
     git(&["init", "-q"]);
     for f in ["tracked.md", "untracked.md"] {
         std::fs::write(tmp.join("issues").join(f), "x").unwrap();
@@ -641,14 +534,7 @@ fn close_issue() {
         failed |= !ok;
     };
     let (ok, _) = run(&script, &tmp, "issues/tracked.md");
-    let index = |path: &str| {
-        let out = Command::new("git")
-            .args(["ls-files", "--", path])
-            .current_dir(&tmp)
-            .output()
-            .unwrap();
-        !out.stdout.is_empty()
-    };
+    let index = |path: &str| !git(&["ls-files", "--", path]).is_empty();
     let staged = index("issues/done/tracked.md") && !index("issues/tracked.md");
     check(
         "tracked issue is moved with git mv",

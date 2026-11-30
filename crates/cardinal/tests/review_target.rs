@@ -95,15 +95,7 @@ fn prints_the_working_tree_against_head_with_no_argument() {
 #[test]
 fn the_line_of_a_base_diffs_the_commits_and_the_working_tree_without_the_excluded_paths() {
     let dir = repo(&[(".claude/cardinal.lock", LOCK)]);
-    let base = String::from_utf8(
-        Command::new("git")
-            .args(["rev-parse", "HEAD"])
-            .current_dir(dir.path())
-            .output()
-            .unwrap()
-            .stdout,
-    )
-    .unwrap();
+    let base = git(dir.path(), &["rev-parse", "HEAD"]);
     write(dir.path(), "AGENTS.md", "managed\n");
     write(
         dir.path(),
@@ -117,7 +109,7 @@ fn the_line_of_a_base_diffs_the_commits_and_the_working_tree_without_the_exclude
     write(dir.path(), "src/b.rs", "staged\n");
     git(dir.path(), &["add", "-A"]);
     let sub = dir.path().join("src");
-    let (code, stdout, _) = target(&sub, &[base.trim()]);
+    let (code, stdout, _) = target(&sub, &[&base]);
     assert_eq!(code, Some(0));
     // from a subdirectory too
     assert_eq!(diffed(&sub, stdout.trim_end()), "src/a.rs\nsrc/b.rs\n");

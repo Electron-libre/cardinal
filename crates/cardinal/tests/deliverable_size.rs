@@ -127,12 +127,7 @@ fn a_pure_rename_counts_nothing() {
 
 /// The `git status` of `dir`, staged and unstaged.
 fn status(dir: &Path) -> String {
-    let out = Command::new("git")
-        .args(["status", "--porcelain"])
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    git(dir, &["status", "--porcelain"])
 }
 
 // spec: SIZ-5, SIZ-11

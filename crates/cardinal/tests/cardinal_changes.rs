@@ -3,13 +3,12 @@
 
 mod common;
 
-use common::git_at;
+use common::{git, git_at};
+use std::path::Path;
+use std::process::Command;
 
 /// The author and committer date of every commit.
 const DATE: &str = "2026-01-01T00:00:00Z";
-
-use std::path::Path;
-use std::process::Command;
 
 const SESSIONS: &str = "session\tproject\tissues\trevision\tmodels\tversions\tstart\tduration_s\tturns\ttool_calls\tinput_tokens\toutput_tokens\tthinking_tokens\tcache_read_tokens\tcache_creation_tokens\tmain_context_peak\tadvisor_models\tadvisor_calls\tadvisor_input_tokens\tadvisor_output_tokens\thook_refusals\tskills\tvalidations\tother_messages\tunreadable_lines\tunknown_lines\tmissing_fields";
 
@@ -18,30 +17,10 @@ fn commit(repo: &Path, day: u32, path: &str, message: &str) -> String {
     let file = repo.join(path);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, format!("{day}\n")).unwrap();
-    git_at(repo, DATE, &["add", "-A"]);
+    git(repo, &["add", "-A"]);
     let date = format!("2026-01-{day:02}T00:00:00Z");
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-q",
-            "-m",
-            message,
-        ])
-        .current_dir(repo)
-        .env("GIT_AUTHOR_DATE", &date)
-        .env("GIT_COMMITTER_DATE", &date)
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
-    git_at(repo, DATE, &["rev-parse", "HEAD"])
+    git_at(repo, &date, &["commit", "-q", "-m", message]);
+    git(repo, &["rev-parse", "HEAD"])
 }
 
 /// A sessions file with one row per (revision, day of January).
@@ -82,7 +61,7 @@ fn lists_the_expectations_of_the_changes_with_the_revisions_that_hold_them() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("harness");
     std::fs::create_dir_all(&repo).unwrap();
-    git_at(&repo, DATE, &["init", "-q", "-b", "main"]);
+    git(&repo, &["init", "-q", "-b", "main"]);
     let c1 = commit(
         &repo,
         1,
@@ -101,14 +80,14 @@ fn lists_the_expectations_of_the_changes_with_the_revisions_that_hold_them() {
         "files/b.md",
         "fix(files): y\n\nExpected-effect: speed up\n",
     );
-    git_at(&repo, DATE, &["checkout", "-q", "-b", "side"]);
+    git(&repo, &["checkout", "-q", "-b", "side"]);
     let c4 = commit(
         &repo,
         4,
         "files/side.md",
         "feat(files): z\n\nExpected-effect: validations up\n",
     );
-    git_at(&repo, DATE, &["checkout", "-q", "main"]);
+    git(&repo, &["checkout", "-q", "main"]);
     git_at(
         &repo,
         DATE,
@@ -184,7 +163,7 @@ fn refuses_what_it_cannot_read() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("harness");
     std::fs::create_dir_all(&repo).unwrap();
-    git_at(&repo, DATE, &["init", "-q", "-b", "main"]);
+    git(&repo, &["init", "-q", "-b", "main"]);
     commit(&repo, 1, "files/a.md", "feat(files): a\n");
     let good = tmp.path().join("sessions.tsv");
     sessions(&good, &[]);

@@ -261,12 +261,7 @@ fn a_path_that_is_not_utf8_is_listed() {
 }
 
 fn status(dir: &Path) -> String {
-    let out = Command::new("git")
-        .args(["status", "--porcelain"])
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout).into_owned()
+    git(dir, &["status", "--porcelain"])
 }
 
 // spec: FSZ-9

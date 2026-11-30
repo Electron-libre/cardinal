@@ -3,13 +3,12 @@
 
 mod common;
 
-use common::git_at;
+use common::{git, git_at};
+use std::path::Path;
+use std::process::Command;
 
 /// The author and committer date of every commit.
 const DATE: &str = "2026-01-01T00:00:00Z";
-
-use std::path::Path;
-use std::process::Command;
 
 fn put(repo: &Path, rel: &str, text: &str) {
     let path = repo.join(rel);
@@ -22,7 +21,7 @@ fn put(repo: &Path, rel: &str, text: &str) {
 fn repository() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    git_at(repo, DATE, &["init", "-q", "-b", "main", "."]);
+    git(repo, &["init", "-q", "-b", "main", "."]);
     put(
         repo,
         ".claude/cardinal.toml",
@@ -38,7 +37,7 @@ fn repository() -> tempfile::TempDir {
         "ROADMAP-done.md",
         "# Done\n\n## Two\n\n- State: done\n- Issues:\n  - [a](issues/a.md)\n  - [b](issues/done/b.md)\n",
     );
-    git_at(repo, DATE, &["add", "-A"]);
+    git(repo, &["add", "-A"]);
     git_at(
         repo,
         DATE,
@@ -51,7 +50,7 @@ fn repository() -> tempfile::TempDir {
             &format!("# {stem}\n\n# Tracking\n\n1. [x] one\n"),
         );
         put(repo, &format!("src/{stem}.rs"), "x\n");
-        git_at(repo, DATE, &["add", "-A"]);
+        git(repo, &["add", "-A"]);
         git_at(
             repo,
             DATE,

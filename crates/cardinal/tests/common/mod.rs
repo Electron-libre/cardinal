@@ -1,9 +1,18 @@
-//! Helpers of the tests that run the `harness` binary on temp dirs, offline. The cache, the user settings, the `PATH`
-//! (a failing `curl` and `cargo`, a `cardinal` and a `harness` that know every subcommand, and a few programs of the
-//! system) live in a
-//! temp home: the prefetch of the tools binary (BIN-13), the retention warning (SYN-28), the hooks `check` judges
-//! (BIN-15) and git never reach outside it. The fakes are
-//! shell scripts: these tests run on Unix.
+//! Helpers of the integration tests, offline.
+//!
+//! `Home` runs the `harness` binary on temp dirs in a temp home: the cache, the user settings, the git configuration
+//! and the `PATH` (a failing `curl` and `cargo`, a `cardinal` and a `harness` that know every subcommand, and a few
+//! programs of the system) live there, so the prefetch of the tools binary (BIN-13), the retention warning (SYN-28),
+//! the hooks `check` judges (BIN-15) and git never reach outside it.
+//!
+//! `tool_command` runs `cardinal tool <name>`, and `git`, `git_at`, `git_with` and `git_command` run git on a fixture
+//! repository, with a test identity and no signing. Both drop the variables a git hook exports (`GIT_DIR`, the
+//! configuration given by `-c` or `GIT_CONFIG_*`, the author and committer), so a test run from a git hook never
+//! touches the real repository nor stamps its fixtures with the hook's identity; they keep the caller's home and its
+//! global and system git configuration files. `tool_command_without_user_files` also hides the user-level files of
+//! Claude Code.
+//!
+//! The fakes are shell scripts: these tests run on Unix.
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
@@ -182,8 +191,9 @@ impl Home {
     }
 }
 
-/// The variables a caller's git hook or wrapper sets, which would point git at the caller's repository.
-const CALLER_GIT_VARS: [&str; 8] = [
+/// The variables a caller's git hook or wrapper sets, which would point git at the caller's repository or give the
+/// fixture commits the caller's identity and dates.
+const CALLER_GIT_VARS: [&str; 15] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
     "GIT_INDEX_FILE",
@@ -192,6 +202,13 @@ const CALLER_GIT_VARS: [&str; 8] = [
     "GIT_CONFIG",
     "GIT_CONFIG_COUNT",
     "GIT_CONFIG_PARAMETERS",
+    "GIT_PREFIX",
+    "GIT_AUTHOR_NAME",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_AUTHOR_DATE",
+    "GIT_COMMITTER_NAME",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_COMMITTER_DATE",
 ];
 
 /// `cmd` without the variables of `CALLER_GIT_VARS`.
@@ -202,7 +219,7 @@ fn without_caller_repository(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-/// `git <args>` in `dir` with a test identity and no commit or tag signing, the caller's repository variables
+/// `git <args>` in `dir` with a test identity and no commit or tag signing, the variables of `CALLER_GIT_VARS`
 /// removed; not run.
 pub fn git_command(dir: &Path, args: &[&str]) -> Command {
     let mut cmd = Command::new("git");
@@ -214,8 +231,8 @@ pub fn git_command(dir: &Path, args: &[&str]) -> Command {
     cmd
 }
 
-/// `git <args>` of `git_command` with the environment `env`, which must succeed; its stdout without the trailing
-/// whitespace (a leading space of `status --short` is kept).
+/// `git <args>` of `git_command` with the environment `env`, which must succeed; its stdout, lossily decoded, without
+/// the trailing whitespace (a leading space of `status --short` is kept).
 pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
     let out = git_command(dir, args)
         .envs(env.iter().copied())
@@ -227,10 +244,7 @@ pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
         dir.display(),
         String::from_utf8_lossy(&out.stderr)
     );
-    String::from_utf8(out.stdout)
-        .unwrap()
-        .trim_end()
-        .to_string()
+    String::from_utf8_lossy(&out.stdout).trim_end().to_string()
 }
 
 /// `git <args>` in `dir`, which must succeed; its stdout without the trailing whitespace.
@@ -248,7 +262,8 @@ pub fn git_at(dir: &Path, date: &str, args: &[&str]) -> String {
     )
 }
 
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
+/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`),
+/// without the caller's repository variables.
 pub fn tool_command(script: impl AsRef<Path>) -> Command {
     let stem = script
         .as_ref()
@@ -258,6 +273,7 @@ pub fn tool_command(script: impl AsRef<Path>) -> Command {
         .replace('_', "-");
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal"));
     cmd.arg("tool").arg(stem);
+    without_caller_repository(&mut cmd);
     cmd
 }
 

@@ -4,23 +4,22 @@
 
 mod common;
 
-use common::git_at;
-
-/// The author and committer date of every commit.
-const DATE: &str = "2026-01-01T00:00:00Z";
-
+use common::{git, git_at};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// The author and committer date of every commit.
+const DATE: &str = "2026-01-01T00:00:00Z";
 
 const RULE: &str = "scratch-outside-tmpdir";
 
 /// A repository whose one commit holds `config` as `.claude/cardinal.toml`.
 fn repo(dir: &Path, config: &str) -> PathBuf {
     std::fs::create_dir_all(dir.join(".claude")).unwrap();
-    git_at(dir, DATE, &["init", "-q", "-b", "main"]);
+    git(dir, &["init", "-q", "-b", "main"]);
     std::fs::write(dir.join(".claude/cardinal.toml"), config).unwrap();
-    git_at(dir, DATE, &["add", "-A"]);
+    git(dir, &["add", "-A"]);
     git_at(dir, DATE, &["commit", "-q", "-m", "chore: sync"]);
     dir.to_path_buf()
 }

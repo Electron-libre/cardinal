@@ -1,11 +1,9 @@
 //! Behavior test for `cardinal tool worktree` (`open` and `close`) against a throwaway git repository.
 
-use std::path::{Path, PathBuf};
-use std::process::Command;
-
 mod common;
 
 use common::{git, git_command, tool_command};
+use std::path::{Path, PathBuf};
 
 /// Whether `git <args>` succeeds in `dir`.
 fn git_succeeds(dir: &Path, args: &[&str]) -> bool {
@@ -84,11 +82,7 @@ fn open_creates_the_worktree(c: &Ctx) -> Checks {
     git(&c.repo, &["branch", "kept"]);
     let (reopened, _) = c.run(&c.repo, &["open", "kept"]);
     let exclude = std::fs::read_to_string(c.repo.join(".git/info/exclude")).unwrap_or_default();
-    let status = Command::new("git")
-        .args(["status", "--porcelain"])
-        .current_dir(&c.repo)
-        .output()
-        .unwrap();
+    let status = git(&c.repo, &["status", "--porcelain"]);
     let removed = git_succeeds(
         &c.repo,
         &[
@@ -136,7 +130,7 @@ fn open_creates_the_worktree(c: &Ctx) -> Checks {
         ),
         (
             "open writes nothing to info/exclude and leaves the main worktree clean",
-            !exclude.contains(".claude/worktrees") && status.stdout.is_empty(),
+            !exclude.contains(".claude/worktrees") && status.is_empty(),
         ),
         ("the checks clean up after themselves", removed),
     ]
@@ -582,12 +576,7 @@ fn close_keeps_a_worktree_it_cannot_reach(c: &Ctx) -> Checks {
 
 /// Whether `git worktree list` names `dir`.
 fn listed(repo: &Path, dir: &Path) -> bool {
-    let out = Command::new("git")
-        .args(["worktree", "list", "--porcelain"])
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout)
+    git(repo, &["worktree", "list", "--porcelain"])
         .lines()
         .any(|l| l.strip_prefix("worktree ") == Some(&*dir.to_string_lossy()))
 }

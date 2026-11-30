@@ -57,8 +57,8 @@ One `tool_command` and one `git` in `crates/cardinal/tests/common/mod.rs`, the c
    caller's `GIT_*` variables removed, stdout without trailing whitespace); the 12 `tool_command` and the plain `git`
    copies removed, the status and dated variants built on them; verified by `just check` green,
    `rg 'fn tool_command' crates/cardinal/tests` listing only `common`; ~935 lines. (autonomous)
-2. [ ] The `git` closures of `close_issue.rs` (6) and `check_specs.rs` (1) call `common::git`; verified by
-   `just check`; ~140 lines.
+2. [x] The `git` closures of `close_issue.rs` (6) and `check_specs.rs` (1) call `common::git`; verified by
+   `just check`; ~140 lines. (autonomous)
 3. [ ] `gate_cli.rs`: its helpers (`:22-75`) to `gate_cli_common/mod.rs`, the `check` tests (SYN-23, `:465-660`) to
    `gate_cli_check.rs`; verified by `just check` (spec traceability unchanged); ~500 lines.
 4. [ ] `gate_cli.rs`: the removal tests (SYN-60, FEA-24/25, `:660-848`) to `gate_cli_removal.rs`; verified by
@@ -85,11 +85,50 @@ done: one `tool_command` and one `git` (with `git_at`, `git_with`, `git_command`
 | lint | clippy `-D warnings` clean |
 | specs | traceability unchanged |
 | docs | none touched (test helpers) |
-| code review | `low`: no findings |
+| code review | `low`: read no file (it skips test files); covered by the `medium` review of deliverable 2 |
 
 red: none (refactor of test helpers, no behaviour)
 
-Code review: no findings
+Code review: no findings (the `low` level read nothing: see deliverable 2)
+
+not verified: none
+
+decisions needed: none
+
+### 2. The git closures
+done: the 7 `git` closures of `close_issue.rs` and `check_specs.rs` call `common::git`, and so do its two raw `git init`
+and `git ls-files`; the bare commit of the close check runs through `common::git_command`, and its `status --porcelain` expectation lost its trailing newline (the
+shared helper trims it).
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` green |
+| lint | clippy `-D warnings` clean |
+| specs | traceability unchanged |
+| docs | none touched (test helpers) |
+| code review | `low` read nothing (test files); `medium` on `base..` working tree: 7 findings |
+
+red: none (refactor of test helpers, no behaviour)
+
+The `medium` review, run since `low` skips test files, covers deliverables 1 and 2; its fixes are in this commit.
+
+Code review: 12 findings (7 of the `medium` review of `base..`, 5 of the `medium` review of its fixes)
+- Raw `git` calls left in the files of deliverable 1 (`cardinal_changes`, `check_specs`, `worktree`, `release_json`,
+  `deliverable_size`, `file_size`, `review_target`): fixed, through `common::git` and `git_at`. The ~40 inline
+  `Command::new("git")` of other files: not filed: one-off calls, not copies of a helper, no failure observed.
+- `tool_command` kept the caller's `GIT_*` variables: fixed, it drops them as `git_command` does.
+- `git_command` keeps the user's global git configuration: not filed: no failure observed, and the tool under test
+  reads that configuration too.
+- The doc of `common/mod.rs` described only the `harness` home: fixed.
+- `const DATE` splitting the imports, `mod common` after the `use` lines in `worktree.rs`: fixed.
+- `git_at` on commands that write no commit: fixed, `git` there.
+- `git_with` panicked on non-UTF-8 output: fixed, decoded lossily (the first fix missed the formatted code, caught by
+  the second review).
+- The author and committer variables of a git hook reached the fixtures: fixed, dropped with the repository ones.
+- The module doc said the caller's git configuration was kept while `GIT_CONFIG_*` is dropped: fixed.
+- A leftover `base.trim()` in `review_target.rs`: fixed.
+- `close_issue` leaves its `keep()` temp directory behind when a git step panics: not filed: pre-existing, no
+  failure observed.
 
 not verified: none
 

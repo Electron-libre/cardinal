@@ -2,11 +2,10 @@
 
 mod common;
 
-use common::tool_command;
+use common::{git, tool_command};
 
 use std::cell::Cell;
 use std::path::Path;
-use std::process::Command;
 
 const SPEC: &str = "---\nid: RER\nstatus: accepted\nadrs: [0005]\n---\n\n# Rerun\n\n## Intent\n\nReuse.\n\n## Requirements\n\n- **RER-1** (deterministic) A pass must reuse a saved result.\n- **RER-2** (deterministic) A run must resume.\n\n## Scenarios\n\n- (RER-1) Given a, when b, then c.\n\n## Non-goals\n\n- None.\n";
 const TESTS: &str = "// spec: RER-1, RER-2\n#[test]\nfn reuses() {}\n";
@@ -792,22 +791,7 @@ fn in_git(script: &Path, report: &dyn Fn(&str, bool)) {
         "[project]\nskipped_dirs = [\"vendor\"]\n",
     );
     write("vendor/a/t.rs", "// spec: RER-9\nfn t() {}\n");
-    let git = |args: &[&str]| {
-        let ok = Command::new("git")
-            .args([
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "user.name=t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(&root)
-            .output()
-            .is_ok_and(|o| o.status.success());
-        assert!(ok, "git {args:?} failed");
-    };
+    let git = |args: &[&str]| git(&root, args);
     // a tracked link into a nested worktree is not followed
     #[cfg(unix)]
     std::os::unix::fs::symlink(
@@ -1878,12 +1862,7 @@ fn an_unknown_id_is_flagged_in_every_crate_file() {
     write(".claude/hooks/h.rs", cite);
     write("crates/a/tests/x.rs", cite);
     write("crates/b/tests/y.rs", cite);
-    let ok = Command::new("git")
-        .args(["init", "-q", "."])
-        .current_dir(root.path())
-        .status()
-        .is_ok_and(|s| s.success());
-    assert!(ok, "git init failed");
+    git(root.path(), &["init", "-q", "."]);
     let out = tool_command("check_specs.rs")
         .arg(root.path())
         .output()

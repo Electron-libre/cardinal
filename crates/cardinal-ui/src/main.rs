@@ -6,7 +6,7 @@
 //! (`prioritize.rs`), the audit of the code (`audit.rs`) or the cut of a milestone into issues (`cut.rs`), each in a tab of its own (`skill_tab.rs`), to merge into the trunk an issue closed on its
 //! branch (`merge.rs`), or to end what a merged issue left (`end.rs`); it notifies the desktop when a worktree starts
 //! to wait for the user (`notify.rs`); `g` shows the charts of the measures (`charts.rs`) over the series of the done issues (`timeline.rs`), then their table (`screen.rs`); `:` opens the command palette (`palette.rs`); `o` and `O` open the Markdown document of the selected row in a viewer or an editor (`document.rs`); `--print` renders as text (`print.rs`). It draws in the colors of the theme file of the user (`theme.rs`).
-//! Usage: `cardinal-ui [--print | --start <stem> | --merge <stem> | --end <stem> | --end-merged | --release | --prioritize | --audit | --cut <milestone>]`: with no argument the
+//! Usage: `cardinal-ui [--print | --start <stem> | --merge <stem> | --review <stem> | --end <stem> | --end-merged | --release | --prioritize | --audit | --cut <milestone>]`: with no argument the
 //! screen runs in the terminal until `q`; `--print` prints it once as text; `--start` starts (or resumes) the session of an issue;
 //! `--merge` merges it; `--end` ends its session and removes its worktree once it is merged; `--end-merged` does so on every
 //! merged worktree; `--release` starts the release session in the main worktree; `--prioritize` the review of the
@@ -33,6 +33,7 @@ mod print;
 mod prioritize;
 mod pulls;
 mod release;
+mod review;
 mod screen;
 mod skill_tab;
 mod source;
@@ -222,6 +223,7 @@ fn main() {
         [a] if a == "--audit" => report(audit::start(&source::root(Path::new(".")))),
         [a, stem] if a == "--start" => report(start_in_project(stem)),
         [a, stem] if a == "--merge" => report(merge_in_project(stem)),
+        [a, stem] if a == "--review" => report(review::start(&source::root(Path::new(".")), stem)),
         [a, name] if a == "--cut" => report(cut::start(&source::root(Path::new(".")), name)),
         [a, stem] if a == "--end" => report(end::end(&source::root(Path::new(".")), stem)),
         _ => {

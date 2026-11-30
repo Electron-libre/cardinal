@@ -48,8 +48,8 @@ pub fn start(
 }
 
 /// Whether a tab `tab` holds a terminal pane still running `claude <message>`; `false` when the panes cannot be
-/// listed (SUA-11, SUA-17).
-fn running(dir: &Path, tab: &str, message: &str) -> bool {
+/// listed (SUA-11, SUA-17, SUR-2).
+pub fn running(dir: &Path, tab: &str, message: &str) -> bool {
     let args = ["action", "list-panes", "--json", "--all"];
     let Ok((out, _, 0)) = crate::zellij::run("zellij action list-panes", &args, dir) else {
         return false;
@@ -64,14 +64,14 @@ fn running(dir: &Path, tab: &str, message: &str) -> bool {
     })
 }
 
-/// Opens in `main` a zellij tab `tab` running `claude <message>`: the path it runs in, or the failure of SUA-11.
-fn open(main: &Path, tab: &str, message: &str) -> Result<String, String> {
-    let cwd = main.display().to_string();
+/// Opens in `dir` a zellij tab `tab` running `claude <message>`: the path it runs in, or the failure of SUA-11.
+pub fn open(dir: &Path, tab: &str, message: &str) -> Result<String, String> {
+    let cwd = dir.display().to_string();
     let name = "zellij action new-tab";
     let args = [
         "action", "new-tab", "--cwd", &cwd, "--name", tab, "--", "claude", message,
     ];
-    let (_, err, code) = crate::zellij::run(name, &args, main)?;
+    let (_, err, code) = crate::zellij::run(name, &args, dir)?;
     if code != 0 {
         return Err(source::failure(name, code, &err));
     }

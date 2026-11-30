@@ -111,7 +111,7 @@ fn newest(dir: &Path, branches: &[&str]) -> Pulls {
 }
 
 /// The newest pull request whose head is `branch`; `None` when it has none or `gh` cannot tell (SUQ-8).
-fn pull(dir: &Path, branch: &str) -> Option<Pull> {
+pub fn pull(dir: &Path, branch: &str) -> Option<Pull> {
     let args = [
         "pr",
         "list",

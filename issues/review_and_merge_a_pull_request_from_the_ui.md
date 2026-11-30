@@ -43,3 +43,48 @@ Review and merge a pull request by the agent
 
 # Hints
 * Unlike the skills of `skill_tab.rs`, this one runs in a linked worktree, not in the main one.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+`cardinal-ui --review <stem>` and a key `w` start `/review-pull-request <stem>` in a tab `review-<stem>` of the linked
+worktree of a `merge pending` issue whose pull request is open, ending first the issue session that waits there; the
+merge stays a message the user types in that tab (the skill was split in two). The specs: new `steering-ui-review.md`
+(SUR), as SUA outgrows its 25,000 bytes; amends SUA-6, SUA-15, SUP-1, SUE-4, STU-3.
+
+## Plan
+1. [x] `--review <stem>` in a module `review.rs`: the refusals, the end of the waiting session (shared with SUM-4),
+   the tab; verified by `tests/review.rs` with fake `gh` and `zellij`; makes true SUR-2, SUR-3, SUR-4. (autonomous)
+2. [ ] The key `w`, its help line and palette entry, run as a task; verified by the tests of `keys.rs`, `help.rs` and
+   a `--print` of the help line; makes true SUR-1, SUA-6, SUA-15, SUP-1, STU-3.
+3. [ ] The end of SUE-4 also closes the tab `review-<stem>`; verified by `tests/end.rs`; makes true SUE-4.
+
+## Decisions
+- Mode: autonomous
+- Base commit: d5377ef131777ae2d037b545c852887fd924bc0d
+- The key starts `/review-pull-request` alone; the user types `/merge-pull-request` in the same tab (1 a).
+- Key `w` (2 a); tab `review-<stem>` (3 a).
+- The waiting issue session is ended as SUM-4 does, else refused (4 a).
+- SUE-4 closes the tab `review-<stem>` too (5 a).
+- The requirements go to a new spec SUR (6 a).
+
+## Deliverable 1: `--review <stem>`
+- done: `cardinal-ui --review <stem>` (`review.rs`) refuses as SUR-2 says, ends the waiting issue session
+  (`end::end_waiting`, shared with SUM-4), opens `review-<stem>` in the linked worktree (`skill_tab::open`, now taking
+  any directory); docs: `docs/steering-ui.md`, `docs/architecture.md`, `README.md`, the docs map.
+
+| check | result |
+|---|---|
+| tests | `tests/review.rs` 11 pass |
+| lint, project check | pass |
+| specs | `check-specs`: no line on the specs changed; SUR draft until SUR-1 is traced |
+| docs | updated |
+| code review | see below |
+
+- red: SUR-H1, SUR-2, SUR-3, SUR-4: the 11 tests of `tests/review.rs` failed with exit `Some(2)` (the usage line:
+  `--review` unknown).
+- Code review: no findings.
+- not verified: a real zellij and `gh` (fakes only).
+- decisions needed: none.

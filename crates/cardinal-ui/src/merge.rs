@@ -11,7 +11,7 @@ use crate::end;
 use crate::source::{self, free_main_worktree, git, Taken};
 
 /// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`.
-fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {
+pub fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {
     let queue = source::queue(root, &[])?;
     queue
         .issues

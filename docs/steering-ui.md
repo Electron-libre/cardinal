@@ -193,6 +193,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | `--print` | prints the screen once as text, the table of the measures under the worktrees (exit 1 when a panel could not be read) |
 | `--start <stem>` | `s` (from a shell of the zellij session) |
 | `--merge <stem>` | `f` |
+| `--review <stem>` | starts the review of the open pull request of a `merge pending` issue (below) |
 | `--end <stem>`, `--end-merged` | `e`, `E` |
 | `--release`, `--prioritize`, `--audit`, `--cut <milestone>` | `v`, `p`, `a`, `c` |
 
@@ -371,6 +372,18 @@ while its tab still runs that `claude` (`zellij action list-panes`).
 | `p`, `--prioritize` | `prioritize` | `claude /prioritize-issues`: the skill proposes the changes of `priority` and `depends_on`, waits for the user and commits them; the UI writes no front matter itself | `cardinal run next-issue --json`, run there, lists no open issue or fails |
 | `a`, `--audit` | `audit` | `claude /audit-code`: the skill audits the repository, proposes its findings, waits for the user and writes the issues they validate | the main worktree has no `skill:audit-code` (`run cardinal sync`) |
 | `c` on a milestone, `--cut <milestone>` | the name of the milestone | `claude "/create-issue cut the milestone <milestone> into issues"`: the skill proposes the issues, agrees the goal of an `idea` one with the user, waits for their agreement and commits them | `cardinal run roadmap --open --json`, run there, lists no milestone of that name or fails, or its state is neither `shaped` nor `idea` |
+
+### Review of a pull request
+
+`cardinal-ui --review <stem>`, on an issue closed on its branch (`merge pending`) whose pull request is open, opens a
+zellij tab `review-<stem>` in the linked worktree that has that branch checked out, running `claude
+"/review-pull-request <stem>"`: the skill reviews the pull request, fixes and pushes; its report names the
+`/merge-pull-request` the user then types in the same tab, where the merge waits for their confirmation. The session
+of the issue that only waits for the user in that worktree (its wait mark, a clean worktree) is ended first, its tab
+closed, as before the rebase of a merge; the line then starts with what that end did. Nothing opens (exit 1, saying
+why) outside zellij, on an issue not `merge pending`, a branch no linked worktree has checked out, a pull request
+merged, closed or not read (`gh pr list --head <branch>`, 10 s), a worktree without `skill:review-pull-request`, a
+`review-<stem>` tab still running that `claude`, or a session at work there (no wait mark) or a dirty worktree.
 
 ### Help line, palette and status line
 

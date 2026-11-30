@@ -1,0 +1,60 @@
+//! The start of the review of the open pull request of an issue closed on its branch (SUR-1, SUR-2, SUR-3, SUR-4): in
+//! the linked worktree that has the branch of its `merge pending` claim checked out, a zellij tab `review-<stem>`
+//! running an interactive `claude` whose first message is `/review-pull-request <stem>`. The session of the issue that
+//! only waits for the user there is ended first, as before the rebase of a merge (SUM-4); one at work is refused.
+
+use std::path::Path;
+
+use crate::source::{self, git};
+use crate::{end, merge, pulls, skill_tab};
+
+/// Starts the review of the pull request of the issue `stem` of the project at `root`: what the start did, or why
+/// nothing started (SUR-2).
+pub fn start(root: &Path, stem: &str) -> Result<String, String> {
+    if !source::in_zellij() {
+        return Err(source::needs_zellij("review"));
+    }
+    let branch = merge::pending_branch(root, stem)?;
+    let worktrees = source::worktrees(root)?;
+    let target = worktrees
+        .iter()
+        .skip(1)
+        .find(|w| w.branch.as_deref() == Some(branch.as_str()))
+        .ok_or_else(|| format!("{stem}: no linked worktree on branch {branch}"))?;
+    let path = Path::new(&target.path);
+    match pulls::pull(root, &branch) {
+        Some(pull) if pull.state == "open" => {}
+        Some(pull) => {
+            return Err(format!(
+                "{stem}: pull request #{} {}, not open",
+                pull.number, pull.state
+            ))
+        }
+        None => return Err(format!("{stem}: no open pull request read for {branch}")),
+    }
+    if !path
+        .join(".claude/skills/review-pull-request/SKILL.md")
+        .is_file()
+    {
+        return Err("the skill review-pull-request is turned off".to_string());
+    }
+    let tab = format!("review-{stem}");
+    let message = format!("/review-pull-request {stem}");
+    if skill_tab::running(root, &tab, &message) {
+        return Err(format!("a tab {tab} is already open"));
+    }
+    if let Some(session) = target.session.as_ref().filter(|s| s.alive) {
+        let clean = git(path, &["status", "--porcelain"]).is_ok_and(|out| out.trim().is_empty());
+        if session.waiting.is_none() || !clean {
+            return Err(format!(
+                "session {} works in {}",
+                session.id,
+                path.display()
+            ));
+        }
+    }
+    let mut done = end::end_waiting(root, stem, &branch)?;
+    let dir = skill_tab::open(path, &tab, &message).map_err(|e| end::failed(&done, e))?;
+    done.push(format!("started the review of {stem} in {dir}"));
+    Ok(done.join("; "))
+}

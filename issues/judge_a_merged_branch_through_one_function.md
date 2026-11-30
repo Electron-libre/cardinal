@@ -47,10 +47,10 @@ as a tri-state `Merged` / `NotMerged` / `Unknown`; `next-issue` (PAR-3, PAR-4) a
 1. [x] Split `crates/cardinal/tests/next_issue.rs` (872 lines, over the file size limit): move its branch checks
    (`taken_checks`, `stale_checks` and their helpers) to `crates/cardinal/tests/next_issue_branches.rs` with a test of
    their own, no change of behaviour; verified by `just check`, same checks passing; ~450 lines counted (a move). (autonomous)
-2. [ ] One merge judgement: `merge_state` in `worktree.rs` returns the tri-state, `has_own_commits` and `merged` go,
+2. [x] One merge judgement: `merge_state` in `worktree.rs` returns the tri-state, `has_own_commits` and `merged` go,
    each caller matches `Unknown` explicitly; a fast-forwarded branch added to the stale checks of `next-issue` and a
    squashed branch whose file trunk changed afterwards to the close checks of `worktree`; unit tests of the tri-state
-   (`Unknown` on a trunk git cannot resolve); verified by `just check`; keeps PAR-3, PAR-4, PAR-6 true; ~150 lines.
+   (`Unknown` on a trunk git cannot resolve); verified by `just check`; keeps PAR-3, PAR-4, PAR-6 true; ~150 lines. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -73,3 +73,22 @@ as a tri-state `Merged` / `NotMerged` / `Unknown`; `next-issue` (PAR-3, PAR-4) a
 - Code review: no findings
 - follow-up: `issues/split_the_oversized_test_files_and_share_their_helpers.md` lists `tests/next_issue.rs`, now under
   the limit.
+
+## Deliverable 2
+- done: `merge_state` of `worktree.rs` returns `Merged` / `NotMerged` / `Unknown` (both revisions resolved first, so
+  the exit 1 of `merge-tree` reads as a conflict); `next-issue` and `worktree close` match `Unknown` explicitly (not
+  merged); the fast-forward case joins the stale checks; `docs/architecture.md` names the shared rule.
+
+| check | result |
+|---|---|
+| tests | `project-check` green |
+| lint | clean |
+| specs | unchanged (PAR-3, PAR-4, PAR-6 keep their meaning) |
+| docs | `docs/architecture.md` (Taken) |
+| code review | `low`: no findings |
+
+- red: PAR-3, PAR-6: `unresolved imports super::merge_state, super::Merge` (the fast-forward check of PAR-4 passed
+  before the change: `git cherry` already reported nothing for it)
+- Code review: no findings
+- Plan deviation: no case added to the close checks: `close_accepts_a_squash_of_several_commits` already holds the
+  squashed branch whose file trunk changed afterwards.

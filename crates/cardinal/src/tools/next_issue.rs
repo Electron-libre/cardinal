@@ -104,24 +104,14 @@ fn git_lines(dir: &Path, args: &[&str]) -> Vec<String> {
     })
 }
 
-/// Whether `branch` holds work that `trunk` lacks; true when git cannot tell, so unmerged work is never ignored.
-/// No work when every commit has a patch-equivalent on `trunk` (`git cherry`), or when merging the branch into `trunk`
-/// would change no file (a squash of any number of commits): the merge tree is then the tree of `trunk`. Keep in sync
-/// with `merged` of `worktree.rs`.
+/// Whether `branch` holds work that `trunk` lacks (PAR-3); true when git cannot tell, so unmerged work never leaves its
+/// issue free.
 fn has_own_commits(dir: &Path, trunk: &str, branch: &str) -> bool {
-    let branch = format!("refs/heads/{branch}");
-    let equivalent = crate::git::run(dir, &["cherry", trunk, &branch])
-        .is_ok_and(|out| !out.lines().any(|l| l.starts_with('+')));
-    if equivalent {
-        return false;
+    use super::worktree::{merge_state, Merge};
+    match merge_state(dir, &format!("refs/heads/{branch}"), trunk) {
+        Merge::Merged => false,
+        Merge::NotMerged | Merge::Unknown => true,
     }
-    let merged = git_lines(dir, &["merge-tree", "--write-tree", trunk, &branch])
-        .first()
-        .cloned();
-    let trunk_tree = git_lines(dir, &["rev-parse", &format!("{trunk}^{{tree}}")])
-        .first()
-        .cloned();
-    merged.is_none() || merged != trunk_tree
 }
 
 /// A local branch: the path of the worktree that has it checked out, if any, and whether it takes its issue.

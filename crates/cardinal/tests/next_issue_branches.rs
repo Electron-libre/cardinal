@@ -140,19 +140,19 @@ fn taken_checks(script: &Path) -> Vec<(&'static str, bool)> {
 }
 
 // spec: PAR-3, PAR-4
-/// A branch with no worktree and nothing off the main branch (left over, empty, or merged by rebase or squash of any number of commits) does not
+/// A branch with no worktree and nothing off the main branch (left over, empty, or merged by fast-forward, rebase or squash of any number of commits) does not
 /// take its issue: it is reported as stale, with the command that removes it.
 fn stale_checks(script: &Path) -> Vec<(&'static str, bool)> {
     let root = tempfile::tempdir().unwrap().keep();
     let _ = std::fs::remove_dir_all(&root);
     let repo = root.join("repo");
     std::fs::create_dir_all(repo.join("issues")).unwrap();
-    for (i, s) in ["a", "b", "c", "d", "e"].into_iter().enumerate() {
+    for (i, s) in ["a", "b", "c", "d", "e", "f"].into_iter().enumerate() {
         std::fs::write(
             repo.join(format!("issues/{s}.md")),
             format!(
                 "---\npriority: {}\n---\n# Title {s}\n",
-                ["high", "medium", "low", "low", "low"][i]
+                ["high", "medium", "low", "low", "low", "low"][i]
             ),
         )
         .unwrap();
@@ -187,6 +187,9 @@ fn stale_checks(script: &Path) -> Vec<(&'static str, bool)> {
     }
     std::fs::write(repo.join("e.txt"), "trunk rewrote it\n").unwrap();
     git(&repo, &["commit", "-qam", "rewrite e", "--no-verify"]);
+    // f: a commit of its own, then trunk fast-forwarded to it
+    branch_with_commit(&repo, "f");
+    git(&repo, &["merge", "-q", "--ff-only", "f"]);
     let out = run();
     let checks = vec![
         (
@@ -210,6 +213,10 @@ fn stale_checks(script: &Path) -> Vec<(&'static str, bool)> {
         (
             "a squashed branch whose file trunk changed afterwards stays taken",
             out.contains("Taken: e") && !out.contains("Stale: e"),
+        ),
+        (
+            "a branch merged by fast-forward is reported stale",
+            out.contains("Stale: f") && !out.contains("Taken: f"),
         ),
     ];
     let _ = std::fs::remove_dir_all(&root);

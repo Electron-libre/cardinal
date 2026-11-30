@@ -75,7 +75,7 @@ as a tri-state `Merged` / `NotMerged` / `Unknown`; `next-issue` (PAR-3, PAR-4) a
 
 - red: none (a move, no new behaviour)
 - Code review: no findings
-- follow-up: `issues/split_the_oversized_test_files_and_share_their_helpers.md` lists `tests/next_issue.rs`, now under
+- follow-up: `issues/done/split_the_oversized_test_files_and_share_their_helpers.md` lists `tests/next_issue.rs`, now under
   the limit.
 
 ## Deliverable 2

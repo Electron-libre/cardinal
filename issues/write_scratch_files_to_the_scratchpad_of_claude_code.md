@@ -59,8 +59,8 @@ the approach, with a fallback, since `claude -p` has no scratchpad (step 1 findi
    `tests/session_scratch.rs`; makes true SCR-11, SCR-1, SCR-2, SCR-3, SCR-7, SCR-H3 (~300 lines). (autonomous)
 2. [x] Drop the rule `scratch-files`: `files/` and its copy, `features.toml`, the docs that name it; verified by the
    feature test and `just check-cardinal`; makes true SCR-9 (withdrawn), SCR-10 (~80 lines). (autonomous)
-3. [ ] BRE-24 accepts `/tmp/claude-<digits>/`: verified by `tests/rule_breaches_scratch.rs`; makes true BRE-24
-   (~40 lines).
+3. [x] BRE-24 accepts `/tmp/claude-<digits>/`: verified by `tests/rule_breaches_scratch.rs`; makes true BRE-24
+   (~40 lines). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -85,4 +85,11 @@ the approach, with a fallback, since `claude -p` has no scratchpad (step 1 findi
   `specs/session-scratch.md` accepted.
 - checks: tests 15/15 `session_scratch`, `project-check` green, `check-cardinal` clean, 39 changed lines.
 - red: SCR-9, SCR-10: the rule still existed and the feature still listed it as its file.
+- Code review: no findings.
+
+## Summary of deliverable 3
+- done: `scratch-outside-tmpdir` no longer counts a write under `/tmp/claude-<digits>/`; `docs/evaluation.md` and
+  the BRE-24 scenario say so; `specs/rule-breaches.md` accepted.
+- checks: tests 3/3 `rule_breaches_scratch`, `project-check` green, 21 changed lines.
+- red: BRE-24: `cp x /tmp/claude-1000/p/s/scratchpad/y` gave the finding `/tmp/claude-1000`.
 - Code review: no findings.

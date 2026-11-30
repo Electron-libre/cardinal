@@ -106,7 +106,7 @@ fn literal_tmp_writes_are_findings() {
             "mkdir -p /tmp/measure/a && cargo build --target-dir /tmp/measure/t",
             "cat /tmp/log && grep x /tmp/log2",
             "ls > /tmp/out.txt 2>/tmp/err",
-            "out=$(mktemp -d) && cp x /tmp/claude-scratch-s/y",
+            "out=$(mktemp -d) && cp x /tmp/claude-scratch-s/y && cp x /tmp/claude-1000/p/s/scratchpad/y && touch /tmp/claude-x",
             "git commit -m \"write to /tmp/x\" && echo '> /tmp/y'",
             "cp a b /tmp/copy && tee -a /tmp/tee.log < in && touch /tmp/t1",
             "chromium --user-data-dir=/tmp/profile && curl -o /tmp/page x && git clone u /tmp/clone",
@@ -121,6 +121,8 @@ fn literal_tmp_writes_are_findings() {
         finding(0, "/tmp/measure"),
         finding(2, "/tmp/err"),
         finding(2, "/tmp/out.txt"),
+        // `claude-` with no digits is not the temporary directory of Claude Code
+        finding(3, "/tmp/claude-x"),
         finding(5, "/tmp/copy"),
         finding(5, "/tmp/t1"),
         finding(5, "/tmp/tee.log"),
@@ -143,7 +145,7 @@ fn literal_tmp_writes_are_findings() {
     assert!(
         summary
             .lines()
-            .any(|l| l.starts_with(&format!("{RULE}\tr1\t1\t1\t17\t0\t"))),
+            .any(|l| l.starts_with(&format!("{RULE}\tr1\t1\t1\t18\t0\t"))),
         "{summary}"
     );
 }

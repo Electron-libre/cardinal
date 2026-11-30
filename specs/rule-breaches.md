@@ -1,6 +1,6 @@
 ---
 id: BRE
-status: draft
+status: accepted
 adrs: [0003, 0005, 0006, 0010, 0018, 0022]
 ---
 
@@ -79,7 +79,7 @@ tool gets a verdict on the waste it removes.
 - (BRE-22) Given a session whose own transcript, a reviewer's and an `Explore` sub-agent's each hold a result of 30,000 bytes, when the session is read, then there is one breach of each of `oversized-result`, `oversized-result-review` and `oversized-result-subagent`; with no `.meta.json` next to the reviewer's transcript, two are `oversized-result-subagent`.
 - (BRE-20) Given two sessions of a revision, one with results of 30,000 and 40,000 bytes and one with no result over the threshold, when the summary is printed, then the row of `oversized-result` reads `bytes` 70000, and the row of `no-verify` an empty `bytes`.
 - (BRE-21) Given `git add -A && git commit -m x`, then `git add src/a.rs`, then `git -C repo add .`, when the session is read, then the first and the third calls are findings; `git commit -am x` is none: it stages no untracked file.
-- (BRE-24) Given `mkdir -p /tmp/measure/a && cargo build --target-dir /tmp/measure/t`, then `cat /tmp/log`, then `ls > /tmp/out.txt 2>/tmp/err`, then `mktemp -d`, `cp x /tmp/claude-scratch-s/y` and `cp x /tmp/claude-1000/p/s/scratchpad/y`, when the session is read, then the first call is one finding `/tmp/measure`, the third two (`/tmp/out.txt`, `/tmp/err`) and the others none: a read is no write, and the scratch directory of a session is its own; given `cargo test --manifest-path=/tmp/m/Cargo.toml` and `grep -o x /tmp/log`, neither is a finding.
+- (BRE-24) Given `mkdir -p /tmp/measure/a && cargo build --target-dir /tmp/measure/t`, then `cat /tmp/log`, then `ls > /tmp/out.txt 2>/tmp/err`, then `mktemp -d`, `cp x /tmp/claude-scratch-s/y` and `cp x /tmp/claude-1000/p/s/scratchpad/y`, when the session is read, then the first call is one finding `/tmp/measure`, the third two (`/tmp/out.txt`, `/tmp/err`) and the others none: a read is no write, and the scratch directory and the scratchpad of a session are its own; given `touch /tmp/claude-x`, it is a finding `/tmp/claude-x`; given `cargo test --manifest-path=/tmp/m/Cargo.toml` and `grep -o x /tmp/log`, neither is a finding.
 - (BRE-24) Given a session started after a commit that sets `disabled = ["session-scratch"]`, which runs `mkdir /tmp/x`, when the session is read, then it has no `scratch-outside-tmpdir` finding and its summary no row for the rule.
 - (BRE-24) Given `git commit -m "write to /tmp/x"` and `echo '> /tmp/y'`, when the session is read, then neither is a finding: a quoted text writes nothing.
 

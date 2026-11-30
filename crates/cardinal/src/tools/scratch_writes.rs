@@ -96,8 +96,13 @@ fn targets(command: &[String]) -> Vec<&str> {
     targets
 }
 
-/// `/tmp/<name>` for a path under `/tmp/` outside the scratch directory of a session.
+/// `/tmp/<name>` for a path under `/tmp/` outside the scratch directory of a session and the temporary directory of
+/// Claude Code (`claude-<uid>`, which holds the scratchpad of a session, SCR-11).
 fn scratch_name(path: &str) -> Option<String> {
     let name = path.strip_prefix("/tmp/")?.split('/').next()?;
-    (!name.is_empty() && !name.starts_with(SESSION_PREFIX)).then(|| format!("/tmp/{name}"))
+    let claude_code = name
+        .strip_prefix("claude-")
+        .is_some_and(|uid| !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()));
+    (!name.is_empty() && !name.starts_with(SESSION_PREFIX) && !claude_code)
+        .then(|| format!("/tmp/{name}"))
 }

@@ -682,3 +682,35 @@ fn a_worktree_holding_another_is_refused_before_its_tab_or_session_ends() {
     assert_eq!(p.log(), "", "no tab closed, no worktree close");
     assert!(alive(pid), "the session still runs");
 }
+
+// spec: SUE-4
+#[test]
+fn the_review_tab_of_the_issue_closes_with_its_tab() {
+    let mut p = project(true);
+    let pid = p.session(true, false);
+    let review = r#"{"id":9,"is_plugin":false,"tab_id":5,"tab_name":"review-foo","terminal_command":"claude /review-pull-request foo"}"#;
+    std::fs::write(p.path("panes"), format!("[{review}]")).unwrap();
+    let (code, out, err) = p.end(&p.repo, "foo", true);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(ended(pid), "the session ended with the review tab");
+    let log = p.log();
+    assert!(
+        log.contains("zellij action list-panes --json --all\nzellij action close-tab-by-id 5\n"),
+        "{log}"
+    );
+    assert!(log.ends_with(&p.closed()), "{log}");
+    // both tabs open: each closes
+    p.session(true, false);
+    p.tab(false);
+    let panes = std::fs::read_to_string(p.path("panes")).unwrap();
+    let both = format!("{},{review}]", panes.trim_end().trim_end_matches(']'));
+    std::fs::write(p.path("panes"), both).unwrap();
+    std::fs::write(&p.log, "").unwrap();
+    let (code, out, err) = p.end(&p.repo, "foo", true);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let log = p.log();
+    assert!(
+        log.contains("zellij action close-tab-by-id 4\nzellij action close-tab-by-id 5\n"),
+        "{log}"
+    );
+}

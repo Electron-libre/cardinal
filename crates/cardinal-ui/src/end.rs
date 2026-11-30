@@ -1,7 +1,7 @@
 //! The end of what a merged issue left (SUE-1, SUE-3, SUE-4): once the trunk holds the close of the issue `<stem>`,
-//! the session of the linked worktree on the branch `<stem>` ends, the zellij tab the UI opened for it closes (only
-//! the session's pane when the tab holds others), then `cardinal run worktree close <stem>` removes the worktree and
-//! the branch from the main worktree. Closing a tab sends `SIGHUP` to its process, on which `claude` runs its
+//! the session of the linked worktree on the branch `<stem>` ends, the zellij tabs the UI opened for it close (its
+//! issue tab and its review tab `review-<stem>`, only the session's pane when a tab holds others), then `cardinal run
+//! worktree close <stem>` removes the worktree and the branch from the main worktree. Closing a tab sends `SIGHUP` to its process, on which `claude` runs its
 //! `SessionEnd` hooks; a session with no pane of the UI gets that signal directly. Nothing is ended while the session
 //! is at work (no wait mark names it), nor from a dirty or locked worktree, nor one holding another; one whose
 //! directory is gone skips the checks that run in it, its session read from the lock its git directory keeps.
@@ -16,25 +16,42 @@ use crate::source::{self, git, main_worktree};
 /// How long the session may take to end once signalled (SUE-4).
 const WAIT: Duration = Duration::from_secs(10);
 
-/// The pane of the session of `stem` in the panes `list-panes --json` printed: the tab id and the pane id, and
-/// whether it is the only terminal pane of its tab (SUE-4).
-fn session_pane(panes: &Value, stem: &str) -> Option<(u64, u64, bool)> {
-    let panes = panes.as_array()?;
+/// The panes of the sessions of `stem` in the panes `list-panes --json` printed, its issue tab's then its review
+/// tab's (SUR-4): the name of the tab, the tab id and the pane id, and whether it is the only terminal pane of its tab
+/// (SUE-4).
+fn session_panes(panes: &Value, stem: &str) -> Vec<(String, u64, u64, bool)> {
+    let Some(panes) = panes.as_array() else {
+        return Vec::new();
+    };
     let terminal = |p: &&Value| p["is_plugin"] == false;
-    let command = format!("claude /issue-workflow issues/{stem}.md");
-    let pane = panes.iter().filter(terminal).find(|p| {
-        p["tab_name"].as_str() == Some(stem)
-            && p["terminal_command"].as_str() == Some(&command)
-            && p["exited"] != true
-    })?;
-    let tab = pane["tab_id"].as_u64()?;
-    let alone = panes
-        .iter()
-        .filter(terminal)
-        .filter(|p| p["tab_id"].as_u64() == Some(tab))
-        .count()
-        == 1;
-    Some((tab, pane["id"].as_u64()?, alone))
+    let sessions = [
+        (
+            stem.to_string(),
+            format!("claude /issue-workflow issues/{stem}.md"),
+        ),
+        (
+            format!("review-{stem}"),
+            format!("claude /review-pull-request {stem}"),
+        ),
+    ];
+    sessions
+        .into_iter()
+        .filter_map(|(name, command)| {
+            let pane = panes.iter().filter(terminal).find(|p| {
+                p["tab_name"].as_str() == Some(&name)
+                    && p["terminal_command"].as_str() == Some(&command)
+                    && p["exited"] != true
+            })?;
+            let tab = pane["tab_id"].as_u64()?;
+            let alone = panes
+                .iter()
+                .filter(terminal)
+                .filter(|p| p["tab_id"].as_u64() == Some(tab))
+                .count()
+                == 1;
+            Some((name, tab, pane["id"].as_u64()?, alone))
+        })
+        .collect()
 }
 
 /// Runs `zellij args` in `dir`, failing with the line of SUE-4.
@@ -47,24 +64,27 @@ fn zellij(dir: &Path, args: &[&str]) -> Result<String, String> {
     Ok(out)
 }
 
-/// Closes the tab, or the pane alone, of the session of `stem`: what was closed, `None` when the UI opened none or
-/// the panes cannot be listed (a zellij without `list-panes`).
-fn close_pane(dir: &Path, stem: &str) -> Result<Option<String>, String> {
+/// Closes the tab, or the pane alone, of each session of `stem`: what was closed, empty when the UI opened none or
+/// the panes cannot be listed (a zellij without `list-panes`), or the close that failed after those before it.
+fn close_panes(dir: &Path, stem: &str) -> Result<Vec<String>, String> {
     let Ok(out) = zellij(dir, &["action", "list-panes", "--json", "--all"]) else {
-        return Ok(None);
+        return Ok(Vec::new());
     };
     let panes = serde_json::from_str::<Value>(out.trim()).unwrap_or_default();
-    let Some((tab, pane, alone)) = session_pane(&panes, stem) else {
-        return Ok(None);
-    };
-    if alone {
-        zellij(dir, &["action", "close-tab-by-id", &tab.to_string()])?;
-        Ok(Some(format!("closed tab {stem}")))
-    } else {
-        let pane = format!("terminal_{pane}");
-        zellij(dir, &["action", "close-pane", "--pane-id", &pane])?;
-        Ok(Some(format!("closed pane {pane}")))
+    let mut closed = Vec::new();
+    for (name, tab, pane, alone) in session_panes(&panes, stem) {
+        if alone {
+            zellij(dir, &["action", "close-tab-by-id", &tab.to_string()])
+                .map_err(|e| failed(&closed, e))?;
+            closed.push(format!("closed tab {name}"));
+        } else {
+            let pane = format!("terminal_{pane}");
+            zellij(dir, &["action", "close-pane", "--pane-id", &pane])
+                .map_err(|e| failed(&closed, e))?;
+            closed.push(format!("closed pane {pane}"));
+        }
     }
+    Ok(closed)
 }
 
 /// Ends the session `id` of process `pid`, its pane closed or not, then waits for it to end (SUE-4).
@@ -144,12 +164,11 @@ fn end_steps(
     stem: &str,
     session: Option<&source::Session>,
 ) -> Result<Vec<String>, String> {
-    let mut done: Vec<String> = Vec::new();
-    if source::in_zellij() {
-        if let Some(closed) = close_pane(root, stem)? {
-            done.push(closed);
-        }
-    }
+    let mut done = if source::in_zellij() {
+        close_panes(root, stem)?
+    } else {
+        Vec::new()
+    };
     if let Some(s) = session {
         end_session(&s.id, &s.pid, !done.is_empty(), root).map_err(|e| failed(&done, e))?;
         done.push(format!("ended session {}", s.id));

@@ -385,6 +385,7 @@ closed, as before the rebase of a merge; the line then starts with what that end
 why) outside zellij, on an issue not `merge pending`, a branch no linked worktree has checked out, a pull request
 merged, closed or not read (`gh pr list --head <branch>`, 10 s), a worktree without `skill:review-pull-request`, a
 `review-<stem>` tab still running that `claude`, or a session at work there (no wait mark) or a dirty worktree.
+The end of the worktree (`e`) closes that tab too.
 
 ### Help line, palette and status line
 

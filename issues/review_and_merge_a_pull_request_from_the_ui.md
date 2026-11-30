@@ -59,7 +59,7 @@ merge stays a message the user types in that tab (the skill was split in two). T
    the tab; verified by `tests/review.rs` with fake `gh` and `zellij`; makes true SUR-2, SUR-3, SUR-4. (autonomous)
 2. [x] The key `w`, its help line and palette entry, run as a task; verified by the tests of `keys.rs`, `help.rs` and
    a `--print` of the help line; makes true SUR-1, SUA-6, SUA-15, SUP-1, STU-3. (autonomous)
-3. [ ] The end of SUE-4 also closes the tab `review-<stem>`; verified by `tests/end.rs`; makes true SUE-4.
+3. [x] The end of SUE-4 also closes the tab `review-<stem>`; verified by `tests/end.rs`; makes true SUE-4. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -108,3 +108,25 @@ merge stays a message the user types in that tab (the skill was split in two). T
 - Code review: no findings.
 - not verified: the key in a real zellij session.
 - decisions needed: none.
+
+## Deliverable 3: the end closes the review tab
+- done: the end of SUE-4 closes the tab (or the pane) of the issue session and that of `review-<stem>` running
+  `claude "/review-pull-request <stem>"`, each named in what it did; SUE `accepted`; docs: `docs/steering-ui.md`,
+  `docs/architecture.md`.
+
+| check | result |
+|---|---|
+| tests | `tests/end.rs` new test passes, the others unchanged |
+| lint, project check | pass |
+| specs | `check-specs`: no line on the specs changed |
+| docs | updated |
+| code review | see below |
+
+- red: SUE-4: the end listed the panes and closed no `review-foo` tab (no `close-tab-by-id 5` in the log).
+- Code review: 1 finding. `end.rs`: a closed review tab counts as the session's pane, so a lock session that is not
+  the process of that pane gets no direct `SIGHUP`: not fixed, as the lock admits one session per worktree and the
+  start of the review ends the issue session first, so the pane closed is the lock's; were it another, the wait of
+  10 s refuses (`session <id> still runs after 10 s`) and nothing is removed.
+- not verified: a real zellij session.
+- decisions needed: none.
+

@@ -55,6 +55,9 @@ change (unless a test reveals a defect). Out of scope: other weak tests the audi
    STL-1: the internal test rounds 12.5 to 13 %; verified by these tests failing with the behaviour removed (the
    `eprintln!` of the warnings, the fallback) and `cardinal run project-check`; makes true FMT-1, CLG-7, PCK-4, RBI-4,
    STL-1 (proof strengthened). (autonomous)
+2. [x] Docs and fixes of the high review: the row of `.claude/update-docs-map.md` for a strengthened test, the fake
+   cargo written through `common::script` (no `ETXTBSY`), the header of `lint_gate.rs`; verified by
+   `cardinal run project-check`. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -79,6 +82,31 @@ empty for FMT-1 and CLG-7, the warning missing from stderr for PCK-4, `5h 12%` f
 to an existing test).
 
 Code review: no findings
+
+not verified: none
+
+decisions needed: none
+
+## Summary of deliverable 2
+
+done: the docs map names a strengthened test; the high review fixes: the fake cargo written by a child process
+(`common::script`), the header of `tests/lint_gate.rs`.
+
+| check | result |
+|---|---|
+| tests | pass |
+| lint | pass |
+| specs | pass |
+| docs | `.claude/update-docs-map.md` |
+| code review | no findings |
+
+red: none
+
+Code review: no findings
+
+High review of the issue: 4 findings: `ETXTBSY` race of the fake cargo fixed; stale header of `lint_gate.rs` fixed;
+map row uncommitted fixed by this deliverable; `LoggingCargo` beside `FakeCargo` of `rust_hooks.rs` not fixed:
+`FakeCargo` passes or fails with diagnostics for the clippy tests, merging them rewrites tests outside this issue.
 
 not verified: none
 

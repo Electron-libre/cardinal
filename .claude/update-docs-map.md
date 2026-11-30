@@ -21,3 +21,4 @@ Read by `skill:update-docs`.
 | ADR added, or one superseded | `docs/adr/README.md` (Index: its line, and the status of the ADR it supersedes) |
 | Source code moved or split with no change of behaviour | none but the documents that name the moved file (grep its path) and the module doc comment of the parent that lists its modules |
 | Test code moved or split with no change of behaviour | none but the documents that name the moved file (grep its path); the `// spec:` citations stay on their tests |
+| Test added or strengthened with no change of behaviour | none but its `// spec:` citations (`cardinal run check-specs` passing) and the module doc comment of `crates/cardinal/tests/common/mod.rs` when it adds a shared helper |

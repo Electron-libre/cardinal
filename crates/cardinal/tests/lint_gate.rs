@@ -1,5 +1,6 @@
 //! Behavior test of `cardinal tool lint-gate` with a lint command the project declares in `.claude/cardinal.toml`:
-//! a fake linter, a shell script that logs its runs, in a git project with no `Cargo.toml`.
+//! a fake linter, a shell script that logs its runs, in a git project with no `Cargo.toml`; the fallback to clippy adds
+//! one and a fake `cargo` that logs its arguments.
 #![cfg(unix)]
 
 mod common;

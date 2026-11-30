@@ -412,22 +412,11 @@ pub struct LoggingCargo {
 impl LoggingCargo {
     pub fn new() -> Self {
         let dir = tempdir().unwrap();
-        let cargo = dir.path().join("cargo");
-        fs::write(
-            &cargo,
-            format!(
-                "#!/bin/sh\necho \"$PWD $*\" >> '{}'\n",
-                dir.path().join("cargo.log").display()
-            ),
-        )
-        .unwrap();
-        let ok = Command::new("chmod")
-            .arg("+x")
-            .arg(&cargo)
-            .status()
-            .unwrap()
-            .success();
-        assert!(ok);
+        let log = dir.path().join("cargo.log");
+        script(
+            &dir.path().join("cargo"),
+            &format!("echo \"$PWD $*\" >> '{}'\n", log.display()),
+        );
         LoggingCargo { dir }
     }
 

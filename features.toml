@@ -101,6 +101,11 @@ files = [".github/install_cardinal.sh", ".github/workflows/cardinal.yml"]
 [release]
 files = [".claude/skills/release/SKILL.md"]
 
+# The skills that review and merge the pull request of a branch (ADR 0038), for a project that merges its pull
+# requests on the host or merges locally; the ask rule on `gh pr merge` stays.
+[pull-request]
+files = [".claude/skills/merge-pull-request/SKILL.md", ".claude/skills/review-pull-request/SKILL.md"]
+
 # The issue files (`issues/`): the skills that write, order and drive them and their recipes, for a project tracking
 # its issues in another tool. The issue tools of `cardinal run` stay, nothing left on calls them; the seeded
 # `ROADMAP.md` is the project's.

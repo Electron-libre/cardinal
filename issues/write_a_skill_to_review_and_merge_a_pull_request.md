@@ -77,8 +77,8 @@ merged trunk into the main worktree, deleting the branch or the worktree.
    the head of the pull request on the host is the local `HEAD` and it has no conflict; else the agent resolves the
    conflicts, then reviews the pull request as `review-pull-request` does; checks, confirmation, merge); ADR 0038 and
    the docs follow; verified by `REQUIRED_PASSAGES` of both skills. (autonomous)
-3. [ ] Feature `pull-request` of the two skills in `features.toml` (the ask rule stays); verified by
-   `the_file_only_features_are_their_files`; makes true FEA-27.
+3. [x] Feature `pull-request` of the two skills in `features.toml` (the ask rule stays); verified by
+   `the_file_only_features_are_their_files`; makes true FEA-27. (autonomous)
 
 ## Decisions
 - 2026-11-30, user: the review and the merge are two distinct actions; a merge needs no review when the
@@ -116,4 +116,9 @@ merged trunk into the main worktree, deleting the branch or the worktree.
   missing `review-pull-request`.
 - not verified: a real rebase, force push and merge on a host (this repository merges locally); whether `git rebase
   --continue` runs the native `pre-commit` gate (the skill covers both cases).
+- Code review: no findings.
+
+## Summary of deliverable 3
+- done: feature `pull-request` (the two skills; the ask rule stays), FEA-27 accepted, usage and README.
+- red: FEA-27: `features.toml declares no pull-request`.
 - Code review: no findings.

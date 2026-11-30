@@ -156,6 +156,13 @@ fn the_file_only_features_are_their_files() {
         ("github-ci", under(&[".github"])),
         ("release", under(&[".claude/skills/release"])),
         (
+            "pull-request",
+            under(&[
+                ".claude/skills/merge-pull-request",
+                ".claude/skills/review-pull-request",
+            ]),
+        ),
+        (
             "issue-files",
             [
                 under(&[

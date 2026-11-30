@@ -7,7 +7,8 @@ description: Merge the open pull request of the branch checked out in this workt
 
 The argument is an issue stem, a pull request number, or nothing (the current branch). The review of a pull request
 is `skill:review-pull-request`'s; this skill reviews only what it changed or did not see. The merge asks for a
-permission whatever the mode (the managed `ask` rule on `gh pr merge`): never work around it, never pass `--admin`.
+permission whatever the mode (the managed `ask` rule on `gh pr merge`): spell it `gh pr merge <number>` as below, never work around it, never pass
+`--admin`.
 
 ## 1. Check where it runs
 
@@ -17,26 +18,32 @@ going on.
 
 ## 2. Settle the conflicts
 
-Read `gh pr view <number> --json mergeable,headRefOid` (`UNKNOWN` while the host computes it: read it again). Local
-commits the host lacks: `git push` them first.
+`<upstream>` is the branch the base tracks, `git rev-parse --abbrev-ref <baseRefName>@{upstream}` (`<remote>/<base>`,
+whatever the remote is named); when the base tracks nothing here, `<remote>` is the one of the pull request's branch
+(`git rev-parse --abbrev-ref @{upstream}`) and `<upstream>` is `<remote>/<baseRefName>`; neither: stop. Push first the local commits the host lacks (`git push`), then read `gh pr view
+<number> --json mergeable,headRefOid` (`UNKNOWN` while the host computes it: read it again). A `headRefOid` other than
+the local `HEAD` means someone pushed meanwhile: stop.
 
-- `MERGEABLE`, and `headRefOid` is the local `HEAD`: every commit passed the review gate of the project; **no review**,
-  go to step 3.
-- `CONFLICTING`: rebase the branch onto the base, `git fetch` then `git rebase origin/<baseRefName>`, and resolve each
-  conflict yourself, keeping the intent of both sides. Each `git rebase --continue` commits through the review gate:
-  when it refuses, run `cardinal run review-target` and `/code-review low <target>` first. Never `--skip` a commit. A
-  conflict whose intent you cannot tell is a stop: `git rebase --abort` and report its files. Once rebased, run
-  `cardinal run project-check`, then invoke `/code-review medium <target>` with `<target>` the line `cardinal run
-  review-target origin/<baseRefName>` prints, and fix its findings as step 2 of `skill:review-pull-request` says.
-  Ask the user through the question tool to replace the pushed branch (the commits rebased, the conflicts settled,
-  the findings fixed); on their go, `git push --force-with-lease`, which refuses when someone pushed since: then stop.
-  Only the issue branch is rewritten, never the base.
+- `MERGEABLE`: when the feature `review-gate` is on (not in the `disabled` of `[cardinal]` in
+  `.claude/cardinal.toml`), every commit passed the review gate of the project: **no review**, go to step 3. With it
+  off, run step 2 of `skill:review-pull-request` first.
+- `CONFLICTING`: keep `headRefOid` as `<old head>`, fetch the base alone (`git fetch <remote> <baseRefName>`, which
+  leaves the remote branch of the pull request as read), then `git rebase <upstream>` and resolve each conflict
+  yourself, keeping the intent of both sides; never `--skip` a commit. The rebase commits without the review gate: the
+  review below covers each resolution. A conflict whose intent you cannot tell is a stop: `git rebase --abort` and
+  report its files. Once rebased, run `cardinal run project-check`, then invoke `/code-review medium <target>` with
+  `<target>` the line `cardinal run review-target <upstream>` prints; commit its fixes through the review gate as
+  step 2 of `skill:review-pull-request` says, but push nothing yet. Ask the user through the question tool to replace
+  the pushed branch (the commits rebased, the conflicts settled, the findings fixed); on their go, `git push
+  --force-with-lease=<headRefName>:<old head>`, which refuses when someone pushed since: then stop. Only the issue
+  branch is rewritten, never the base.
 
 ## 3. Wait for the checks
 
-Run `gh pr checks <number> --watch`. It prints `no checks reported` when the repository has none: go on. A failing
-check: read its log (`gh run view <run> --log-failed`), fix it in a commit through the review gate, `git push`, and
-wait again; one you cannot fix, or that fails outside the change, is a stop with its name and its line.
+Run `gh pr checks <number> --watch` with `run_in_background` and wait for its exit: a watch in the foreground is cut by
+the time limit of the Bash tool. It prints `no checks reported` when the repository has none: go on. A failing check:
+read its log (`gh run view <run> --log-failed`), fix it in a commit through the review gate, `git push`, and wait
+again; one you cannot fix, or that fails outside the change, is a stop with its name and its line.
 
 ## 4. Merge on confirmation
 

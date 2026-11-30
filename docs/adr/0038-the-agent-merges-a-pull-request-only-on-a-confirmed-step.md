@@ -20,8 +20,8 @@ user starts apart:
 
 - `review-pull-request` reviews the pull request with `/code-review`, fixes the findings in commits on the branch
   through the review gate and pushes them (never a force push).
-- `merge-pull-request` merges with no review when the head of the pull request on the host is the local `HEAD` (each
-  of its commits passed the review gate) and nothing conflicts. On a conflict, the agent rebases the branch onto the
+- `merge-pull-request` merges with no review when the head of the pull request on the host is the local `HEAD`, the
+  review gate is on (each of its commits passed it) and nothing conflicts. On a conflict, the agent rebases the branch onto the
   base and settles it, reviews the rebased pull request as a whole, then replaces the pushed branch with `git push
   --force-with-lease` once the user confirms it: the issue branch lives a short time and the base is never
   rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
@@ -29,7 +29,8 @@ user starts apart:
   merge`.
 
 The fragment's `permissions.ask` holds `Bash(gh pr merge *)`, so the merge is confirmed in a prompt of Claude Code even
-when the model skipped the question. The two skills are one feature of `features.toml` a project may turn off; the
+when the model skipped the question. The rule matches the command as the skill spells it: a merge spelled otherwise
+(`gh --repo … pr merge`, `gh api`) escapes it, as the gates catch mistakes, not bypasses (ADR 0005). The two skills are one feature of `features.toml` a project may turn off; the
 ask rule stays, as the release's do.
 
 The skills do not lean on `/ship` or `/steward`: both are told never to merge, and a skill cannot start them.

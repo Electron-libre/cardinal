@@ -79,6 +79,10 @@ merged trunk into the main worktree, deleting the branch or the worktree.
    the docs follow; verified by `REQUIRED_PASSAGES` of both skills. (autonomous)
 3. [x] Feature `pull-request` of the two skills in `features.toml` (the ask rule stays); verified by
    `the_file_only_features_are_their_files`; makes true FEA-27. (autonomous)
+4. [x] Fixes of the `high` review of the issue: the lease names the head read before the fetch, the fixes of a rebase
+   wait for the confirmed force push, the review is skipped only with the review gate on, push before the read, the
+   remote the base tracks, no claim that the rebase is gated, the off feature in "Merge back", the watch of the
+   checks in the background, the ADR states what the ask rule misses; verified by `REQUIRED_PASSAGES`. (autonomous)
 
 ## Decisions
 - 2026-11-30, user: the review and the merge are two distinct actions; a merge needs no review when the
@@ -122,3 +126,12 @@ merged trunk into the main worktree, deleting the branch or the worktree.
 - done: feature `pull-request` (the two skills; the ask rule stays), FEA-27 accepted, usage and README.
 - red: FEA-27: `features.toml declares no pull-request`.
 - Code review: no findings.
+
+## Summary of deliverable 4
+- done: the 9 findings of `/code-review high` on the issue fixed in `merge-pull-request`, `review-pull-request`,
+  `issue-workflow/details.md` and ADR 0038.
+- red: none traced (harness content): `skills` failed on the 3 tightened passages (`--force-with-lease=<headRefName>:<old
+  head>`, `review-gate` is on, `run_in_background`).
+- Code review (high, issue): 9 findings, all fixed; a commit whose review the user waived is not detected (the waiver is
+  the user's decision). Code review (low, this deliverable): 1 finding, fixed (a base that tracks no remote branch falls back on
+  the remote of the pull request's branch).

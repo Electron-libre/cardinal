@@ -100,13 +100,23 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "merge-pull-request",
+        "`review-gate` is on",
+        "the review is skipped only when the gate reviewed every commit",
+    ),
+    (
+        "merge-pull-request",
+        "`run_in_background`",
+        "a watch of the checks longer than the time limit of the Bash tool is not cut",
+    ),
+    (
+        "merge-pull-request",
         "`git rebase",
         "the agent settles a conflict by rebasing the short-lived issue branch onto the base",
     ),
     (
         "merge-pull-request",
-        "`git push --force-with-lease",
-        "the rebased branch replaces the pushed one only if nobody pushed since",
+        "`git push --force-with-lease=<headRefName>:<old head>`",
+        "the lease names the head read before the fetch, so a push made since is refused, not overwritten",
     ),
     (
         "merge-pull-request",

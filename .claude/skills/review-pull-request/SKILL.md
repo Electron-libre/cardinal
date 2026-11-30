@@ -25,8 +25,8 @@ Then `git fetch`. When the host holds commits the local branch lacks (pushed fro
 ## 2. Review
 
 Invoke `/code-review medium <number>` with the Skill tool and wait for its findings. For each one on the change of the
-pull request: fix it, or say why not. A finding outside the pull request becomes an issue (`skill:create-issue`) only
-when a real case shows it; otherwise list it `not filed: <why>` in the report. A finding you cannot settle is a stop.
+pull request: fix it, or say why not. A finding outside the pull request becomes an issue (`skill:create-issue`, or the
+project's tracker when it turned that skill off) only when a real case shows it; otherwise list it `not filed: <why>` in the report. A finding you cannot settle is a stop.
 
 Commit the fixes on the branch as any change of the project: `cardinal run project-check`, then `/code-review low
 <target>` with `<target>` the line `cardinal run review-target` prints (the commit gate refuses an unreviewed diff),

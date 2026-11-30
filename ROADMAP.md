@@ -57,7 +57,14 @@ The work done before this file existed is in `issues/done/`.
 - Why: the request of the user on 2026-11-30. Today `init` and `sync` write `.claude/`, `AGENTS.md`, `cardinal/`,
   `specs/README.md`, the CI workflow and the git `pre-commit` hook into the project, which a foreign repository will
   not accept, so Cardinal cannot be used for contributions.
-- State: idea
+- State: in issues
+- Issues:
+  - [sync_a_project_in_stealth_mode](issues/sync_a_project_in_stealth_mode.md)
+  - [keep_the_managed_entries_in_the_local_settings_in_stealth_mode](issues/keep_the_managed_entries_in_the_local_settings_in_stealth_mode.md)
+  - [list_the_excluded_cardinal_files_to_the_scanners](issues/list_the_excluded_cardinal_files_to_the_scanners.md)
+  - [never_commit_the_cardinal_files_in_stealth_mode](issues/never_commit_the_cardinal_files_in_stealth_mode.md)
+  - [bring_cardinal_into_a_new_worktree_in_stealth_mode](issues/bring_cardinal_into_a_new_worktree_in_stealth_mode.md)
+  - [remove_cardinal_from_a_project_in_one_command](issues/remove_cardinal_from_a_project_in_one_command.md)
 
 ## Review and merge a pull request by the agent
 

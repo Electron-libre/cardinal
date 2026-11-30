@@ -57,6 +57,10 @@ paraphrase: nothing to cut; the outcome is the comparison recorded so the next i
 1. [x] Record the comparison: the row `reports-to-the-user.md` of ADR 0035 turns from slim to keep, with the evidence
    of the Findings and the version compared; verified by `just check` (no behaviour change, no spec). (autonomous)
 
+2. [x] Review fixes of the `high` review: the comparison moves to ADR 0037, which partly supersedes 0035 (the ADR
+   rule of `docs/adr/README.md`), with the overlap said partial and every part compared listed; verified by
+   `just check`. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: f31a9877123c9b85e7f04ef54b3588221e85ad02
@@ -67,3 +71,10 @@ paraphrase: nothing to cut; the outcome is the comparison recorded so the next i
 - red: none (docs only).
 - checks: just check green; Code review: no findings.
 - not verified: the system prompt of other Claude Code versions.
+
+## Summary of deliverable 2
+- done: 0035 restored and marked partly superseded by 0037; 0037 records the comparison (6 nits of the `high`
+  review: contradiction in 0035, 1,367 bytes covering `AGENTS.md` too, "none" overstated, ADR changed in place,
+  partial record, line width, all fixed).
+- red: none (docs only).
+- checks: just check green; Code review: no findings.

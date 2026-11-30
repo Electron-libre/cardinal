@@ -23,7 +23,7 @@ pub struct Checked {
 }
 
 /// Managed files modified or deleted since the last sync, one line each, and the native review gate when the project
-/// should have it and does not. Under CI (the `CI` environment variable is set) the gate is not looked at: a fresh
+/// should have it and does not. Under CI (`in_ci`: `CI` set and not empty, `0` or `false`) the gate is not looked at: a fresh
 /// clone has no git hooks, and nobody commits there. It also warns of what the project's settings lack: the deny rules of
 /// the review waiver (when the review hook is among the managed files), the hooks they run, the attribution turned off.
 /// A hook command whose subcommand the `cardinal` on the path refuses is a problem too

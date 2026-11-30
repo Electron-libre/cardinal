@@ -50,7 +50,7 @@ enum Command {
         #[arg(long)]
         dry_run: bool,
     },
-    /// Fail when a managed file was modified or deleted since the last sync, the git review gate is missing or edited (not looked at when `CI` is set), or a hook runs a subcommand the `cardinal` on the path refuses; warn when the settings lack a deny rule of the review waiver, run a missing hook or leave the attribution on, or Claude Code keeps the transcripts less than a year.
+    /// Fail when a managed file was modified or deleted since the last sync, the git review gate is missing or edited (not looked at under CI: `CI` set and not empty, `0` or `false`), or a hook runs a subcommand the `cardinal` on the path refuses; warn when the settings lack a deny rule of the review waiver, run a missing hook or leave the attribution on, or Claude Code keeps the transcripts less than a year.
     Check,
     /// Run a tool of Cardinal (hook, check, transcript reader) with the `cardinal` binary of the pinned revision; with no tool, list them.
     Run {

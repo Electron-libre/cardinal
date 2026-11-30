@@ -51,6 +51,8 @@ Out of scope: splitting `specs/sync.md`, which `check-specs` says outgrows a `sp
    SYN-23, SYN-28 and UPN-11 state the `CI` rule of `in_ci`; the comment of `check-commits` no longer says the CI
    runs it (then `just sync`); verified by tests that run `check`, `sync` and the hook with `CI=false` and get the
    gate report, the retention warning and the notice; makes true SYN-23, SYN-28, UPN-11 (amended), CLS-7 (reworded). (autonomous)
+2. [x] Fixes of the `high` review: the `--help` of `check` and the doc comment of `check` state the `CI` rule of
+   `in_ci`, SYN-23 loses its double parenthesis; verified by `project-check` and a `low` review. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -72,6 +74,23 @@ Out of scope: splitting `specs/sync.md`, which `check-specs` says outgrows a `sp
 | code review | low, see below |
 
 - red: none (the code already read `CI` that way: the new tests lock the rule, they were green before any change)
+- Code review: no findings
+- not verified: none
+- decisions needed: none
+
+## Summary of deliverable 2
+- done: the three nits of the `high` review of `dad5be45..HEAD` fixed (`check --help`, the doc comment of `check`,
+  the wording of SYN-23).
+
+| check | result |
+|---|---|
+| tests | pass (`project-check`) |
+| lint | pass |
+| specs | pass |
+| docs | `update-docs` on the whole issue: nothing else stale (grep of the `CI` wordings) |
+| code review | high: 3 nits, all fixed; low: see below |
+
+- red: none (wording only)
 - Code review: no findings
 - not verified: none
 - decisions needed: none

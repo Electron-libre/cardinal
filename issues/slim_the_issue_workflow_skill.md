@@ -36,3 +36,52 @@ Lean on Claude Code
 # Hints
 * The replay fixture (`just replay`) runs the skill headless: a check that the slimmed skill still drives an issue
   to done.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+Cut `issue-workflow/SKILL.md` (17,335 bytes) to the path every issue takes; the rare branches (advisor, the extra
+resume cases, the milestone release, picking the next issue, a hook added by `sync`) move to `details.md`, each named
+from `SKILL.md` by its condition; "memory" in step 1 narrowed to the files `MEMORY.md` points to. No spec (harness text).
+
+## Plan
+1. [x] Slim `SKILL.md`: move the rare branches to `details.md` behind one-line pointers, cut the redundant sentences;
+   verified by `tests/skills.rs` (new: `SKILL.md` of `issue-workflow` under a byte budget, the moved headings absent
+   from `SKILL.md` and present in `details.md`; every required passage still found); commit carries
+   `Expected-effect: input_tokens down` and `Expected-effect: main_context_peak down`. (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: 292e844cff7e5cd3db41bca4527397738bb3f0a0
+- Answers (1 a, 2 a, 3 a): the autonomous mode stays in `SKILL.md`, shortened; a test caps `SKILL.md` at 12,000
+  bytes; moved: the advisor, the rare resume cases, the release proposal, picking the next issue and the taken or
+  on-hold issues, the `cardinal check` after a `sync` that adds a hook.
+- Baseline (`cardinal-report --project cardinal --last 4`, median per session): `input_tokens` 5.36M, 5.86M, 5.74M,
+  5.50M; `main_context_peak` 115K, 129K, 116K, 113K (last group `self:27e6765`, 36 sessions);
+  `input_tokens_per_issue`: no data (`token_issues` 0). The after measure is the verdict `skill:evaluate-harness`
+  gives the `Expected-effect` lines once sessions run on the new revision.
+
+## Summary of deliverable 1
+done: `SKILL.md` 17,335 -> 11,715 bytes; the resume cases, the advisor, the close outputs and milestone release,
+picking the next issue and a sync that adds a hook are sections of `details.md` named from `SKILL.md`; step 1 reads
+the memory files the `MEMORY.md` index points to; the new test lives in `tests/issue_workflow_skill.rs` (`skills.rs`
+at its 800-line limit).
+
+| check | result |
+|---|---|
+| tests | `cargo test` green (`project-check` exit 0) |
+| lint | clean |
+| specs | none (harness text) |
+| docs | no doc cites the moved sections |
+| code review | see below |
+
+red: none traced: `SKILL.md is 17335 bytes, over its budget of 12,000: move a rare branch to details.md`
+
+Code review: no findings (two stale pointers of `details.md` to the former "Rules" of `SKILL.md`, found on rereading, now name "Close the issue")
+
+not verified: the drop of `input_tokens` and `main_context_peak`, measured by `skill:evaluate-harness` once
+sessions run on this revision; a replay (`just replay`, billed) was not run.
+
+decisions needed: none

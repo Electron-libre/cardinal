@@ -28,7 +28,7 @@ The work done before this file existed is in `issues/done/`.
   - [end_the_sections_of_delivered_quality_at_every_heading](issues/done/end_the_sections_of_delivered_quality_at_every_heading.md)
   - [drop_the_dead_code_allowance_of_the_transcripts](issues/done/drop_the_dead_code_allowance_of_the_transcripts.md)
   - [exit_quietly_when_the_reader_of_stdout_closes](issues/done/exit_quietly_when_the_reader_of_stdout_closes.md)
-  - [move_the_remaining_worktree_state_rules_into_cardinal_state](issues/move_the_remaining_worktree_state_rules_into_cardinal_state.md)
+  - [move_the_remaining_worktree_state_rules_into_cardinal_state](issues/done/move_the_remaining_worktree_state_rules_into_cardinal_state.md)
   - [judge_a_merged_branch_through_one_function](issues/done/judge_a_merged_branch_through_one_function.md)
   - [split_the_oversized_test_files_and_share_their_helpers](issues/split_the_oversized_test_files_and_share_their_helpers.md)
   - [move_the_issue_file_grammar_into_a_module_of_its_own](issues/move_the_issue_file_grammar_into_a_module_of_its_own.md)

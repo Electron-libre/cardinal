@@ -29,7 +29,7 @@ The work done before this file existed is in `issues/done/`.
   - [drop_the_dead_code_allowance_of_the_transcripts](issues/done/drop_the_dead_code_allowance_of_the_transcripts.md)
   - [exit_quietly_when_the_reader_of_stdout_closes](issues/done/exit_quietly_when_the_reader_of_stdout_closes.md)
   - [move_the_remaining_worktree_state_rules_into_cardinal_state](issues/move_the_remaining_worktree_state_rules_into_cardinal_state.md)
-  - [judge_a_merged_branch_through_one_function](issues/judge_a_merged_branch_through_one_function.md)
+  - [judge_a_merged_branch_through_one_function](issues/done/judge_a_merged_branch_through_one_function.md)
   - [split_the_oversized_test_files_and_share_their_helpers](issues/split_the_oversized_test_files_and_share_their_helpers.md)
   - [move_the_issue_file_grammar_into_a_module_of_its_own](issues/move_the_issue_file_grammar_into_a_module_of_its_own.md)
   - [give_cardinal_ui_one_git_runner_and_one_skill_tab_start](issues/give_cardinal_ui_one_git_runner_and_one_skill_tab_start.md)

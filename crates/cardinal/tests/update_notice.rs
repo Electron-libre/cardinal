@@ -130,6 +130,27 @@ fn a_release_published_after_the_pinned_one_is_shown_to_the_user() {
     assert!(record.contains(&released), "{record}");
 }
 
+// spec: UPN-10
+#[test]
+fn an_empty_or_relative_cache_home_reads_the_cache_of_home() {
+    let home = Home::new();
+    let repo = source(&home);
+    let root = project(&home, repo.path(), "v5.0.0");
+    commit(&home, repo.path(), Some("v5.1.0"));
+    // `$HOME/.cache` is the cache `update` filled through the absolute `XDG_CACHE_HOME` of the home
+    std::os::unix::fs::symlink(home.cache(), home.path().join(".cache")).unwrap();
+
+    // the second run reads the record the first one wrote
+    for value in ["cache", ""] {
+        let run = hook_env(&home, root.path(), &[("XDG_CACHE_HOME", value)]);
+
+        assert_eq!(run.stdout, notice("v5.1.0"), "XDG_CACHE_HOME={value:?}");
+        assert_eq!(records(&home).len(), 1, "XDG_CACHE_HOME={value:?}");
+    }
+    assert!(!root.path().join("cache").exists());
+    assert!(!root.path().join("cardinal").exists());
+}
+
 // spec: UPN-H2, UPN-2, UPN-5
 #[test]
 fn a_pin_after_the_latest_release_gets_no_notice() {

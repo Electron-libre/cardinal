@@ -1,6 +1,6 @@
 ---
 id: SUZ
-status: draft
+status: accepted
 adrs: [0031]
 ---
 

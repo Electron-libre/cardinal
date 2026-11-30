@@ -113,8 +113,13 @@ fn logging(p: &Project) -> (PathBuf, PathBuf) {
 }
 
 /// `cardinal-ui --audit` in the linked worktree, in the zellij session `a` of the environment, run by a shell whose
-/// command line names the server socket `<root>/run/contract_version_1/abc123`, as zellij runs the shell of a pane.
-fn audit_under_server(p: &Project, zellij: &Path) -> (Option<i32>, String, String) {
+/// command line names the server socket `<root>/run/contract_version_1/abc123`, as zellij runs the shell of a pane;
+/// `env` set last.
+fn audit_under_server(
+    p: &Project,
+    zellij: &Path,
+    env: &[(&str, &Path)],
+) -> (Option<i32>, String, String) {
     let cardinal = p.root.path().join("cardinal");
     script(&cardinal, "echo \"bad call: $*\" >&2; exit 9\n");
     let socket = p.root.path().join("run/contract_version_1/abc123");
@@ -131,16 +136,19 @@ fn audit_under_server(p: &Project, zellij: &Path) -> (Option<i32>, String, Strin
         .env("ZELLIJ", "0")
         .env("ZELLIJ_SESSION_NAME", "a")
         .env("CARDINAL_UI_ZELLIJ", zellij)
-        .env("XDG_CACHE_HOME", p.root.path().join("cache"));
+        .env("XDG_CACHE_HOME", p.root.path().join("cache"))
+        .envs(env.iter().copied());
     common::output(&mut cmd)
 }
 
-/// Records `name` as the current name of the session `abc123`, as zellij does in its cache.
+/// Records `name` as the current name of the session `abc123`, as zellij does in its cache `<root>/cache`.
 fn record(p: &Project, name: &str) {
-    let dir = p
-        .root
-        .path()
-        .join("cache/zellij/contract_version_1/session_info/abc123");
+    record_in(&p.root.path().join("cache"), name);
+}
+
+/// Records `name` as the current name of the session `abc123` in the cache `cache`.
+fn record_in(cache: &Path, name: &str) {
+    let dir = cache.join("zellij/contract_version_1/session_info/abc123");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
         dir.join("session-metadata.kdl"),
@@ -155,7 +163,7 @@ fn a_renamed_session_is_addressed_by_the_name_zellij_records() {
     let p = audited();
     let (zellij, log) = logging(&p);
     record(&p, "b");
-    let (code, out, err) = audit_under_server(&p, &zellij);
+    let (code, out, err) = audit_under_server(&p, &zellij, &[]);
     assert_eq!(code, Some(0), "{out}{err}");
     let log = std::fs::read_to_string(log).unwrap();
     assert_eq!(log, "b list-panes\nb new-tab\n");
@@ -166,10 +174,26 @@ fn a_renamed_session_is_addressed_by_the_name_zellij_records() {
 fn with_no_record_of_the_session_the_name_of_the_environment_is_kept() {
     let p = audited();
     let (zellij, log) = logging(&p);
-    let (code, out, err) = audit_under_server(&p, &zellij);
+    let (code, out, err) = audit_under_server(&p, &zellij, &[]);
     assert_eq!(code, Some(0), "{out}{err}");
     let log = std::fs::read_to_string(log).unwrap();
     assert_eq!(log, "a list-panes\na new-tab\n");
+}
+
+// spec: SUZ-3
+#[test]
+fn a_relative_cache_home_reads_the_record_of_home() {
+    let p = audited();
+    let (zellij, log) = logging(&p);
+    let home = p.root.path().join("home");
+    record_in(&home.join(".cache"), "b");
+    // the relative value would name `<worktree>/cache`: a record there must not be read
+    record_in(&p.ws.join("cache"), "c");
+    let env = [("XDG_CACHE_HOME", Path::new("cache")), ("HOME", &home)];
+    let (code, out, err) = audit_under_server(&p, &zellij, &env);
+    assert_eq!(code, Some(0), "{out}{err}");
+    let log = std::fs::read_to_string(log).unwrap();
+    assert_eq!(log, "b list-panes\nb new-tab\n");
 }
 
 // spec: SUZ-2, SUZ-4

@@ -94,11 +94,10 @@ pub(crate) fn git_output(dir: &Path, args: &[&str]) -> Result<String> {
     git::run(dir, args).map_err(anyhow::Error::msg)
 }
 
+/// The cache directory of the user (BIN-2, UPN-10): the rule of `cardinal_state::cache::base`.
 pub(crate) fn cache_dir() -> Result<PathBuf> {
-    std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .context("no cache directory (set HOME or XDG_CACHE_HOME)")
+    cardinal_state::cache::base()
+        .context("no cache directory (set HOME, or XDG_CACHE_HOME to an absolute path)")
 }
 
 pub(crate) fn cache_or_default(cache: Option<&Path>) -> Result<PathBuf> {

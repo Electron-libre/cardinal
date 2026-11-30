@@ -125,18 +125,10 @@ fn current_name() -> Option<String> {
     let mut last = LAST
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(name) = recorded_name(socket.as_deref()?, &cache_dir()?) {
+    if let Some(name) = recorded_name(socket.as_deref()?, &cardinal_state::cache::base()?) {
         *last = Some(name);
     }
     last.clone()
-}
-
-/// The directory of the caches: `$XDG_CACHE_HOME`, else `~/.cache`.
-fn cache_dir() -> Option<PathBuf> {
-    std::env::var_os("XDG_CACHE_HOME")
-        .filter(|d| !d.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
 }
 
 /// The socket of the nearest process among `pid` and its ancestors run as `zellij --server <socket>`, read from

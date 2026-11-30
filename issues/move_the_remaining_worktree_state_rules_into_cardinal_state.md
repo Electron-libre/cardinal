@@ -67,9 +67,9 @@ gives an empty trunk in both callers of `list.first()`: no behaviour change ther
    used by `next-issue` (detached: its head) and the UI's `worktrees`; `worktree::worktree_of` used by
    `rebase-issue`, `worktree` and the UI's merge; a pure `repository(common, toplevel)` used by `transcripts` and
    the UI's measures; verified by unit tests of `cardinal-state` and the existing tests of both crates (refactor). (autonomous)
-2. [ ] Cache base: `cache::base()` (absolute `XDG_CACHE_HOME`, else `$HOME/.cache`) used by `cardinal`'s
+2. [x] Cache base: `cache::base()` (absolute `XDG_CACHE_HOME`, else `$HOME/.cache`) used by `cardinal`'s
    `cache_dir`, the UI's zellij reader and `ui_dir`; verified by a binary test of `update-notice` with a relative
-   `XDG_CACHE_HOME`, a unit test of the pure rule; makes true BIN-2, UPN-10, SUZ-3.
+   `XDG_CACHE_HOME`, a unit test of the pure rule; makes true BIN-2, UPN-10, SUZ-3. (autonomous)
 3. [ ] Wait mark and file names: `Wait` (`parse`/`text`) and the constants `LOCK_FILE`, `WAIT_FILE` used by
    `session-wait`, `workspace-lock`, `rebase-issue` and the UI's `session_of`; verified by a round-trip unit test
    and the existing tests of SWT and STU-13 (refactor).
@@ -95,4 +95,22 @@ done: `main_record`, `worktree_of` and `repository` in `cardinal_state::worktree
 red: none (refactor: the unit tests of `cardinal-state` failed to compile before the code, `cannot find function main_record`)
 Code review: no findings
 not verified: a bare repository by a binary test (same empty trunk as before, read from the code)
+decisions needed: none
+
+## Summary of deliverable 2
+done: `cache::base()` in `cardinal-state`, read by `cardinal`'s `cache_dir` (clones, binaries, update notice), the
+UI's zellij reader and `ui_dir`; the install script of the managed content reads the same rule; BIN-2, UPN-10, SUZ-3
+back to `accepted`.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` passes |
+| lint | clippy `-D warnings` clean |
+| specs | `check-specs` passes |
+| docs | `docs/architecture.md`, `docs/steering-ui.md`, `CLAUDE.md` |
+| code review | low: no findings |
+
+red: BIN-2: `left: "cache/cardinal/bin/…/cardinal"` (the binary of the relative cache ran); SUZ-3: `left: "c list-panes…" right: "b list-panes…"`; UPN-10: the notice was empty (the clone looked up under the relative cache)
+Code review: no findings
+not verified: the install script with a relative `XDG_CACHE_HOME` (no test drives it, `sh -n` only)
 decisions needed: none

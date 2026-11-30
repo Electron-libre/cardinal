@@ -213,6 +213,39 @@ fn a_working_directory_outside_any_project_falls_back_to_the_project_dir() {
 
 // spec: BIN-2
 #[test]
+fn a_relative_cache_home_runs_the_binary_cached_under_home() {
+    let l = Launcher::new();
+    let root = pinned(SOURCE);
+    let under_home = l
+        .home
+        .path()
+        .join(".cache/cardinal/bin")
+        .join(COMMIT)
+        .join(target())
+        .join("cardinal");
+    script(&under_home, TOOL);
+    // the relative value would name `<root>/cache`: a binary there must not run
+    let relative = root
+        .path()
+        .join("cache/cardinal/bin")
+        .join(COMMIT)
+        .join(target())
+        .join("cardinal");
+    script(&relative, TOOL);
+
+    let mut cmd = l.home.command();
+    cmd.args(["run", "t", "0"])
+        .current_dir(root.path())
+        .env("XDG_CACHE_HOME", "cache");
+    let run = output(cmd, "");
+
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(ran(&run), under_home, "{run:?}");
+    assert_eq!(l.log(), "", "no download nor build");
+}
+
+// spec: BIN-2
+#[test]
 fn a_rev_that_is_no_hash_resolves_in_the_clone_sync_left_without_fetching() {
     let l = Launcher::new();
     let (origin, root, commit) = git_source(&l.home);

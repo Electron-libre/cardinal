@@ -94,7 +94,9 @@ esac
 repo=$(printf '%s' "$source" | sed -E 's#^(https://github\.com/|git@github\.com:|ssh://git@github\.com/)##; s#/$##; s#\.git$##')
 # cargo reads no scp-style `[user@]host:path`
 cargo_url=$(printf '%s' "$source" | sed -E '/:\/\//!s#^([^/:]+):/?#ssh://\1/#')
-dir="${XDG_CACHE_HOME:-$HOME/.cache}/cardinal/bin/$full/$target"
+# the cache of BIN-2: an absolute XDG_CACHE_HOME, else $HOME/.cache, as cardinal reads it
+case "${XDG_CACHE_HOME:-}" in /*) cache=$XDG_CACHE_HOME ;; *) cache=$HOME/.cache ;; esac
+dir="$cache/cardinal/bin/$full/$target"
 releases="https://github.com/$repo/releases/download"
 
 # The release of the commit, else its release under the name before the rename.

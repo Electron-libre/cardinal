@@ -204,7 +204,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | `VISUAL`, `EDITOR` | the editor of `O` (else `xdg-open`) |
 | `CARDINAL_UI_NOTIFY` | `notify-send`, run with the title `<branch> waits` and the reason |
 | `CARDINAL_UI_THEME` | the theme file, `$XDG_CONFIG_HOME/cardinal-ui/theme.toml` by default |
-| `XDG_CACHE_HOME` | `~/.cache`, where the usage limits and the measures go |
+| `XDG_CACHE_HOME` | where the usage limits and the measures go, read only when it is an absolute path; `~/.cache` by default |
 
 ## Troubleshooting
 
@@ -397,7 +397,7 @@ before it goes to the row below, up to a third of the screen, the errors first w
 
 A measure runs `cardinal run session-metrics` and `delivered-quality <main worktree> --summary` (the repository its
 sessions resolve to), its rows per issue kept in `issues.tsv`, into
-`$XDG_CACHE_HOME/cardinal-ui/<project>-<hash of its path>` (under `~/.cache` when unset), outside the project since
+`$XDG_CACHE_HOME/cardinal-ui/<project>-<hash of its path>` (under `~/.cache` when it is unset or not absolute), outside the project since
 the rows name projects and issues, then `cardinal-report --project <project> --last 4 --json`, the same with `--last
 12` for the charts (`revisions.json`) and `cardinal-report --by milestone --json` beside them. The readers take about
 a minute each on a long history of transcripts, so the screen shows the last measure at once and measures again, on a

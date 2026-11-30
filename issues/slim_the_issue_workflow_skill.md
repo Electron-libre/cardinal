@@ -51,6 +51,10 @@ from `SKILL.md` by its condition; "memory" in step 1 narrowed to the files `MEMO
    verified by `tests/skills.rs` (new: `SKILL.md` of `issue-workflow` under a byte budget, the moved headings absent
    from `SKILL.md` and present in `details.md`; every required passage still found); commit carries
    `Expected-effect: input_tokens down` and `Expected-effect: main_context_peak down`. (autonomous)
+2. [x] Fix the findings of the `high` review: restore in `SKILL.md` the passages of the common path the slimming
+   lost or hid (the resume cases checked first, the warning on a blocked or on-hold issue, the advisor on the plan,
+   corrections at step 2, findings outside the deliverable, a stop asked by the user, the issue total of a move,
+   the one-line plan); verified by `the_issue_workflow_keeps_the_common_path_in_skill_md`. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -83,5 +87,25 @@ Code review: no findings (two stale pointers of `details.md` to the former "Rule
 
 not verified: the drop of `input_tokens` and `main_context_peak`, measured by `skill:evaluate-harness` once
 sessions run on this revision; a replay (`just replay`, billed) was not run.
+
+decisions needed: none
+
+## Summary of deliverable 2
+done: the 8 findings of the `high` review fixed in `SKILL.md` (11,943 bytes, under its 12,000 budget); a test lists
+the passages of the common path `SKILL.md` must hold itself.
+
+| check | result |
+|---|---|
+| tests | green (`project-check` exit 0) |
+| lint | clean |
+| specs | none (harness text) |
+| docs | `docs/workflow.md` and `docs/architecture.md` describe the advisor moments, unchanged |
+| code review | see below |
+
+red: none traced: `SKILL.md lacks: [...]` (the 8 passages)
+
+Code review: no findings
+
+not verified: as deliverable 1.
 
 decisions needed: none

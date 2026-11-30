@@ -5,8 +5,8 @@ description: Drive an issue file from `issues/` to done in validated deliverable
 
 # Work an issue
 
-The user hands over an issue file in `issues/`. Never skip a validation stop: they are what makes the autonomy safe.
-The only ones the user can lift are those of step 3.6 and 3.8, through the Autonomous mode. [details.md](details.md)
+The user hands over an issue file in `issues/`. Never skip a validation stop: they make the autonomy safe. Only
+those of steps 3.6 and 3.8 can be lifted, by the Autonomous mode. [details.md](details.md)
 holds the rare branches, each named below by the case that sends there: read its section when that case comes up.
 Handed the next few issues of the queue to chain: "Drive a queue".
 
@@ -19,16 +19,17 @@ issues/<name>.md`; when it refuses (another session's claim, uncommitted changes
 commands, stop and tell the user what it names. In the main worktree, also stop when a branch `<stem>` exists.
 Details: "Worktree".
 
-Read the issue file. No `# Tracking` section: start at step 1. `Plan: validated`, signed or not, or no marker (planned before it existed):
-show where it stands in two `next` / `left` lines (the next unchecked deliverable with the recorded mode, the
-deliverables left by name) and continue at step 3 in the mode recorded (none recorded: validation at each
-deliverable). The other cases (`Plan: proposed`, a `Queue:` line, a spec missing, a plan over the size limit):
-"Resume".
+Read the issue file. A `Blocked:` or `On hold:` issue: "Pick the next issue" first. No `# Tracking` section: start
+at step 1. Else check before the cases of "Resume" (`Plan: proposed`, a `Queue:` line, a spec missing, a plan over
+the size limit by `cardinal run deliverable-size <base commit>`). None applies, `Plan: validated`, signed or not, or
+no marker (planned before it existed): show where it stands in two `next` / `left` lines (the next unchecked
+deliverable with the recorded mode, the deliverables left by name) and continue at step 3 in the mode recorded
+(none recorded: validation at each deliverable).
 
 ## 1. Prepare in the files (no stop)
 
-The understanding, the spec and the plan are written in the files, not in the console: the files keep the history,
-the console only shows the link and the questions.
+The understanding, the spec and the plan go in the files, which keep the history; the console shows the links and
+the questions.
 
 - Read the issue, plus the resources it names (docs, `git log`, the `roadmap` documents of `.claude/cardinal.toml`,
   the memory files the `MEMORY.md` index points to).
@@ -54,13 +55,14 @@ the console only shows the link and the questions.
   - Base commit: <`git rev-parse HEAD`, set at validation>
   ```
 
-  Small deliverables, each independently testable and committable, ordered by value and dependency. A decision of
-  architecture also gets its ADR draft in `docs/adr/` now. The spec and ADR drafts are committed with the first
+  Small deliverables, each independently testable and committable, ordered by value and dependency; an issue
+  that fits one deliverable has a one-line plan. A decision of architecture also gets its ADR draft in `docs/adr/` now. The spec and ADR drafts are committed with the first
   deliverable.
 - **Size limit**: estimate the changed lines of each deliverable as `cardinal run deliverable-size` counts them
   (added + removed, outside `issues/` and lock files): at most ~1,000 per deliverable, ~3,000 and 6 deliverables per
-  issue (the tool reads the limits of the project). A move that also edits counts twice: move in a deliverable of
-  its own. A deliverable over the limit is cut; an issue over it gets a split proposed at step 2 ("Split an issue").
+  issue. A move that also edits counts twice: move in a deliverable of its own (in the issue total, a moved file
+  edited later still counts twice). A deliverable over the limit is cut; an issue over it gets a split proposed at
+  step 2 ("Split an issue").
 - **File size**: for each file the plan touches that `cardinal run file-size --all` lists, or that the estimate
   pushes over its `file_size_limit`, the plan says where the new code goes: a module of its own, or a first
   deliverable that splits the file by responsibility with no change of behaviour.
@@ -75,10 +77,11 @@ Show, and nothing else:
   numbered `1`, `2`…, options lettered `a`, `b`… with the recommended one marked, so the user answers `1 a, 2 c` (a bare
   `ok` takes every recommendation). Don't ask what has a conventional default. Each `[NEEDS CLARIFICATION: ...]`
   marker of the spec is one row; the answer replaces the marker in the spec.
+- With an advisor tool, consult it on the plan before this stop (its other moments: "Advisor").
 - One line: the mode of step 3, **autonomous (default)** or a validation at each deliverable.
 - When the plan exceeds the size limit: the proposed cuts (issue, deliverables, estimated lines), as a question.
 
-**Wait for the user.** Apply their answers to the files (the answers go to `## Decisions`). When an answer changes
+**Wait for the user.** Apply their answers and corrections to the files (the answers go to `## Decisions`). When an answer changes
 the plan itself (deliverables, their order), show the new plan lines and stop again. Then set `Plan: validated by
 <name> <<email>> on <YYYY-MM-DD>` (the `user.name` and `user.email` of `git config`, today's date; either unset: ask
 the user, never guess one) and the base commit. The signature states who validated, it proves nothing. The spec file
@@ -104,7 +107,7 @@ is the record of the requirements; `## Decisions` doesn't copy them.
    `cardinal run review-target` prints (always name the level; it refuses an untracked file: mark it with the
    `git add -N` it prints), and wait for its findings; reread the docs you changed. Fix the findings on the
    deliverable's own change, or say why one is not fixed. A finding outside the requirements of the deliverable
-   becomes an issue (`skill:create-issue`) only when a real case shows it (a real input, a run, a report of the user)
+   is not fixed in this deliverable: it becomes an issue (`skill:create-issue`) only when a real case shows it (a real input, a run, a report of the user)
    or its cost is measured; otherwise it is listed `not filed: <why>` with the findings of step 6. Re-run
    `cardinal run project-check` after the fixes. The `pre-commit` hook refuses a commit whose diff holds a file the
    last review never saw, so write the tracking and the summary of steps 6 and 7 in the issue **before** the review,
@@ -113,9 +116,8 @@ is the record of the requirements; `## Decisions` doesn't copy them.
 6. **Human review (STOP, except in autonomous mode)**: show one line `done` (what changed, not the diff), a table
    `check | result` (tests, lint, specs, docs, code review), one line `red:` opening with the ids its tests trace,
    then the failure message the test of step 3.2 gave before the code (`red: ABC-3, ABC-4: <failure>`; `none` for a
-   deliverable with no test), then the line `Code review: <n> findings` (`Code review: no findings` if clean; the
-   count first, `cardinal run delivered-quality` reads it) with what was done about each, then the lists
-   `not verified` and `decisions needed`, empty when nothing applies. Wait for the user's validation; don't commit
+   deliverable with no test), then the line `Code review: <n> findings` (`Code review: no findings` if clean) with
+   what was done about each, then the lists `not verified` and `decisions needed`, empty when nothing applies. Wait for the user's validation; don't commit
    before it. In autonomous mode, write this summary in the issue and go on.
 7. **Track**: tick the deliverable in `# Tracking`, ending its line with `(validated by <name> <<email>> on
    <YYYY-MM-DD>)` for the person who validated it at step 6, or `(autonomous)`, and note decisions or follow-ups.
@@ -124,7 +126,7 @@ is the record of the requirements; `## Decisions` doesn't copy them.
    unrelated or personal files such as `settings.local.json`) and report the hash. If the user wants to commit
    themselves, output just the message.
 
-Then move to the next deliverable (autonomous mode: chain into it). After the last deliverable, run
+Then move to the next deliverable (autonomous mode: chain into it), never without saying so if the user asked to stop. After the last deliverable, run
 `skill:update-docs` on `<base>..HEAD` (the base commit of `## Decisions`), then invoke `/code-review high <target>`
 once, `<target>` the line `cardinal run review-target <base>` prints; the docs edits and the review fixes are one
 more deliverable, steps 3.2 to 3.8 with their own `low` review; a `high` finding outside the requirements of the
@@ -142,8 +144,6 @@ in `## Decisions`, so it survives a `/clear`. The user can switch it at any time
 - **Stops the chain**: a blocking question, a decision the summary needs from the user, a review finding you can't
   settle, a failing check you can't fix (never commit or build on a red base). After the last deliverable, give a
   table `deliverable | commit`, then `left`; ask whether to close the issue.
-
-With an advisor tool, consult it at the moments of "Advisor".
 
 ## Close the issue
 

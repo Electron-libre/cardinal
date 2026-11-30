@@ -40,3 +40,52 @@ fn the_issue_workflow_keeps_its_rare_branches_in_details() {
         );
     }
 }
+
+/// Passages of the path every issue takes, kept in `SKILL.md` itself rather than in `details.md`, as (passage, why).
+const ALWAYS_READ: &[(&str, &str)] = &[
+    (
+        "before the cases of \"Resume\"",
+        "a resume checks the queue, the spec and the size before it continues a validated plan",
+    ),
+    (
+        "`Blocked:` or `On hold:`",
+        "an issue handed by name that is blocked or on hold is warned about before it starts",
+    ),
+    (
+        "consult it on the plan before this stop",
+        "with an advisor, the plan is advised before the stop of step 2",
+    ),
+    (
+        "answers and corrections",
+        "a correction outside the questions table is applied too",
+    ),
+    (
+        "is not fixed in this deliverable",
+        "a finding outside the deliverable does not grow its scope",
+    ),
+    (
+        "if the user asked to stop",
+        "a stop the user asked for ends the chain",
+    ),
+    (
+        "a moved file edited later still counts twice",
+        "the issue total counts a move edited later twice",
+    ),
+    (
+        "has a one-line plan",
+        "a single-deliverable issue keeps a short plan",
+    ),
+];
+
+#[test]
+fn the_issue_workflow_keeps_the_common_path_in_skill_md() {
+    let skill =
+        fs::read_to_string(repo_root().join("files/.claude/skills/issue-workflow/SKILL.md"))
+            .unwrap();
+    let flat = skill.split_whitespace().collect::<Vec<_>>().join(" ");
+    let missing: Vec<_> = ALWAYS_READ
+        .iter()
+        .filter(|(passage, _)| !flat.contains(passage))
+        .collect();
+    assert!(missing.is_empty(), "SKILL.md lacks: {missing:#?}");
+}

@@ -51,11 +51,11 @@ branches, bounded to 10 s; any failure of `gh` shows nothing. Out of scope: acti
 1. [x] Bounded run apart from zellij: move the 5-second run with the kill of its process group from `zellij.rs` to
    a module `bounded.rs` taking the program, its environment and its limit, `zellij::run` calling it; no change of
    behaviour; verified by the existing tests of `zellij` (SUZ-4) and `just check`. (autonomous)
-2. [ ] Pull request mark: `pulls.rs` runs the `gh` of `CARDINAL_UI_GH` per `merge pending` branch through
+2. [x] Pull request mark: `pulls.rs` runs the `gh` of `CARDINAL_UI_GH` per `merge pending` branch through
    `bounded.rs` (10 s), memoized on the branches and the minute (`Memo`); `Issue` gets its pull request, `panels.rs`
    draws it after the claim; the test helper sets `CARDINAL_UI_GH` to a missing program so no test reaches the
    network; verified by tests of `--print` with a fake `gh` (open, merged, none, exit 1, missing, hanging, not run for
-   other claims) and an internal test of the memo key; makes true SUQ-8, STU-3 (amended), SUQ-3 (amended).
+   other claims) and an internal test of the memo key; makes true SUQ-8, STU-3 (amended), SUQ-3 (amended). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -68,3 +68,13 @@ branches, bounded to 10 s; any failure of `gh` shows nothing. Out of scope: acti
   command and maps the timeout to its SUZ-4 line. The spec drafts (STU-3, SUQ-3, SUQ-8) are committed with it.
 - checks: tests pass (`zellij` 6/6), lint clean, specs check clean, docs: no doc names the module.
 - red: none (a move, no new behaviour).
+
+## Summary of deliverable 2
+- done: `pulls.rs` reads the newest pull request of each `merge pending` branch through `gh` (`CARDINAL_UI_GH`),
+  the calls run together, bounded to 10 s, memoized on the branches and the minute; the queue shows `pr #<n> <state>`
+  after `merge pending (<branch>)`; the tests default `CARDINAL_UI_GH` to a missing program. `Styled` moved from
+  `panels.rs` to `styled.rs` so `panels.rs` stays under 800 lines. SUQ back to `accepted`.
+- checks: `project-check` passes (tests, clippy, fmt, specs); docs: `docs/steering-ui.md` (variable, queue column,
+  the read of `gh`, roles), `docs/architecture.md` (flow, modules); README n/a (its summary names no column).
+- red: SUQ-8, SUQ-3, STU-3, SUQ-H5: the row of `a` ended at `merge pending (a)`, no `pr #12 open`; a `gh` that sleeps
+  ended the read at once (never called).

@@ -390,6 +390,7 @@ mod tests {
             depends_on: Vec::new(),
             taken: None,
             tab: false,
+            pull: None,
         };
         let rows = [
             Row::Milestone("One".to_string()),

@@ -10,6 +10,7 @@ use ratatui::text::Line;
 use crate::clock::clock;
 use crate::keys::Row;
 use crate::source::{Milestone, Milestones, Queue, State, Taken, Worktree};
+use crate::styled::Styled;
 use crate::theme::Role;
 use crate::tree::{sections, Heading};
 
@@ -36,60 +37,6 @@ pub struct Mark {
     pub line: usize,
     pub range: Range<usize>,
     pub role: Role,
-}
-
-/// A line being written, with the roles of its words.
-#[derive(Default)]
-struct Styled {
-    text: String,
-    marks: Vec<(Range<usize>, Role)>,
-    /// Whether it heads a section of the queue (SUQ-5).
-    heading: bool,
-}
-
-impl Styled {
-    fn plain(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            ..Self::default()
-        }
-    }
-
-    /// The whole of `text` in `role`.
-    fn all(text: impl Into<String>, role: Role) -> Self {
-        let mut line = Self::default();
-        line.mark(&text.into(), role);
-        line
-    }
-
-    fn push(&mut self, text: &str) {
-        self.text.push_str(text);
-    }
-
-    /// `text` appended in `role`.
-    fn mark(&mut self, text: &str, role: Role) {
-        let start = self.text.len();
-        self.text.push_str(text);
-        self.marks.push((start..self.text.len(), role));
-    }
-
-    /// `other` appended, its words in their role.
-    fn append(&mut self, other: Self) {
-        let start = self.text.len();
-        self.text.push_str(&other.text);
-        self.marks.extend(
-            other
-                .marks
-                .into_iter()
-                .map(|(r, role)| (r.start + start..r.end + start, role)),
-        );
-    }
-
-    /// Spaces appended up to the display column `column`.
-    fn pad(&mut self, column: usize) {
-        let width = Line::raw(self.text.as_str()).width();
-        self.push(&" ".repeat(column.saturating_sub(width)));
-    }
 }
 
 /// The display columns of `text`.
@@ -216,6 +163,15 @@ fn activity(t: Option<&Taken>, worktrees: Option<&[Worktree]>) -> Option<(&'stat
     })
 }
 
+/// The role of the state of a pull request (SUQ-8): `merged` passes, `closed` warns, `open` informs.
+fn pull_role(state: &str) -> Role {
+    match state {
+        "merged" => Role::Pass,
+        "closed" => Role::Warn,
+        _ => Role::Info,
+    }
+}
+
 /// The role of the state of an issue (NXT-19), none for another one.
 fn state_role(state: &str) -> Option<Role> {
     match state {
@@ -258,6 +214,11 @@ fn cells(
     if let Some(t) = &i.taken {
         let mut line = Styled::default();
         taken(&mut line, t);
+        words.push(line);
+    }
+    if let Some(pull) = &i.pull {
+        let mut line = Styled::plain(format!("pr #{} ", pull.number));
+        line.mark(pull.state, pull_role(pull.state));
         words.push(line);
     }
     if i.tab {
@@ -492,6 +453,7 @@ mod tests {
             depends_on: Vec::new(),
             taken,
             tab: false,
+            pull: None,
         }
     }
 

@@ -194,6 +194,8 @@ pub fn command(dir: &Path, cardinal: &Path, args: &[&str]) -> Command {
         .env_remove("ZELLIJ")
         // outside zellij, a call of `zellij` fails the test
         .env("CARDINAL_UI_ZELLIJ", "/nonexistent/zellij")
+        // no test reaches the host of the pull requests (SUQ-8)
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         // the measures go next to the fake `cardinal`, never to the cache of the user (STU-18)
         .env("XDG_CACHE_HOME", cardinal.parent().unwrap().join("cache"))
         // the theme of the user is never read (SUS-4)

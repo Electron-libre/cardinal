@@ -1,6 +1,7 @@
 //! What `cardinal-ui` reads of a project (STU-3): the documents of `cardinal run next-issue --json`,
 //! `cardinal run roadmap --json` and `cardinal run release --json` (NXT-19, RMP-8, REL-15) and the worktrees git lists, each with the session of its lock
-//! (WSL-9) and its wait mark (SWT-3), and, in a zellij session, the names of its tabs (STU-10). A source that cannot
+//! (WSL-9) and its wait mark (SWT-3), the pull requests of the `merge pending` branches (SUQ-8) and, in a zellij
+//! session, the names of its tabs (STU-10). A source that cannot
 //! be read gives the line its panel shows instead (STU-6).
 
 pub use cardinal_state::alive;
@@ -67,6 +68,8 @@ pub struct Issue {
     pub taken: Option<Taken>,
     /// Whether a tab of the current zellij session is named after its stem (STU-10).
     pub tab: bool,
+    /// The newest pull request of the branch of its `merge pending` claim (SUQ-8).
+    pub pull: Option<crate::pulls::Pull>,
 }
 
 /// The queue of `next-issue --json`, and the problems it reported on stderr (NXT-2, STU-6).
@@ -379,6 +382,7 @@ pub fn queue(dir: &Path, tabs: &[String]) -> Result<Queue, String> {
                 milestone: string(&i["milestone"]),
                 depends_on: array(&i["depends_on"]).iter().filter_map(string).collect(),
                 taken: taken(&i["taken"]),
+                pull: None,
             })
             .collect(),
         problems: err
@@ -498,7 +502,10 @@ pub fn read(dir: &Path, measuring: bool, measure_error: Option<String>) -> State
     let cache = crate::measures::directory(dir);
     State {
         milestones: milestones(dir),
-        queue: queue(dir, &tabs(dir)),
+        queue: queue(dir, &tabs(dir)).map(|mut q| {
+            crate::pulls::read(dir, &mut q, chrono::Utc::now().timestamp());
+            q
+        }),
         worktrees: worktrees(dir),
         measure: crate::measures::lines(cache.as_deref()),
         measuring,

@@ -200,6 +200,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 |---|---|
 | `CARDINAL_UI_CARDINAL` | the `cardinal` of the `PATH` |
 | `CARDINAL_UI_ZELLIJ` | the `zellij` of the `PATH` |
+| `CARDINAL_UI_GH` | the `gh` of the `PATH`, which reads the pull requests |
 | `CARDINAL_UI_VIEWER` | the viewer of `o` (`glow -p`, else `$PAGER`, else `less`) |
 | `VISUAL`, `EDITOR` | the editor of `O` (else `xdg-open`) |
 | `CARDINAL_UI_NOTIFY` | `notify-send`, run with the title `<branch> waits` and the reason |
@@ -228,7 +229,7 @@ panels (the measures have a screen of their own, below):
 
 | Panel | Read from | Each line |
 |---|---|---|
-| Queue | `cardinal run next-issue --json`; `cardinal run roadmap --open --json`, the released milestones left out; `cardinal run release --json` when one of them is `done`, again only once `HEAD`, a tag or the roadmap changed | a section per milestone, in the order of the roadmap, then the milestones it does not list, then `No milestone`: a heading after `■ `, an empty line above it but the first, in `accent` and bold on the screen (name, state, `(on hold)` after it, then `awaits release v<version>` when `release` would list it, the version it proposes, bare when it proposes none, open issues over the listed ones), then its open issues as a tree, each under the first open issue of its milestone it depends on (`├─ `, `└─ `); per issue, in aligned columns, `>` before the issue offered, a spinner before the stem while the session of its claim works (`⠿` in `--print`) or `‖` while its worktree waits for the user, stem, priority, state, what takes it (`claimed in <worktree>`, `, session ended`, `merge pending`, a branch), `tab` when a tab of the current zellij session bears its stem, `also after <stems>` for its other open dependencies; the errors of the tools above the sections, the problems of the issue files under them, after `!` |
+| Queue | `cardinal run next-issue --json`; `cardinal run roadmap --open --json`, the released milestones left out; `cardinal run release --json` when one of them is `done`, again only once `HEAD`, a tag or the roadmap changed | a section per milestone, in the order of the roadmap, then the milestones it does not list, then `No milestone`: a heading after `■ `, an empty line above it but the first, in `accent` and bold on the screen (name, state, `(on hold)` after it, then `awaits release v<version>` when `release` would list it, the version it proposes, bare when it proposes none, open issues over the listed ones), then its open issues as a tree, each under the first open issue of its milestone it depends on (`├─ `, `└─ `); per issue, in aligned columns, `>` before the issue offered, a spinner before the stem while the session of its claim works (`⠿` in `--print`) or `‖` while its worktree waits for the user, stem, priority, state, what takes it (`claimed in <worktree>`, `, session ended`, `merge pending`, a branch), `pr #<n> open`, `merged` or `closed` after `merge pending` for the newest pull request of its branch, `tab` when a tab of the current zellij session bears its stem, `also after <stems>` for its other open dependencies; the errors of the tools above the sections, the problems of the issue files under them, after `!` |
 | Worktrees | `git worktree list` and the lock of each (`workspace-lock`) | path, branch (`merged` after it when the trunk holds the close of the issue of that name), the session holding the lock (`ended` when its process is gone) or `free`, then `waiting since <HH:MM>: <reason>` (its date before it when not today) while that session waits for the user (the mark of the `session-wait` hooks) |
 
 The top border of the queue ends with the mark ` ✦ Cardinal ` in `accent`, on the screen and in `--print`, left out when
@@ -306,6 +307,11 @@ It lists the tabs with `zellij action list-tabs --json`, through the `zellij` on
 pane opened still answers; the `ZELLIJ_SESSION_NAME` of the pane when that record cannot be found. A `zellij` call
 that has not answered within 5 seconds is killed and fails with `<command>: no answer after 5 s (zellij session
 renamed?)`: the read shows no `tab`, a key says it on the status line.
+
+It reads the pull request of each `merge pending` branch with `gh pr list --head <branch> --state all --json
+number,state --limit 1`, through the `gh` on the `PATH` or the program `CARDINAL_UI_GH` names, again only once the set
+of those branches changed or a minute passed, as the host limits its calls. A `gh` that is missing, not logged in,
+fails or has not answered within 10 seconds shows no pull request and no error.
 
 ### Merge an issue
 
@@ -446,7 +452,7 @@ accent = "#89b4fa"   # titles, the mark, the issue offered
 | `muted` | dark gray | the help, `free`, `ended` |
 | `accent` | cyan | the titles, the `>` of the issue offered |
 | `selection` | reversed video | the selected line, across its panel (its background when set) |
-| `pass`, `fail`, `warn`, `info` | green, red, yellow, blue | `ready`, `merged` and a task done on the status line; `blocked` and the errors, those of the status line included; `on hold` and the waits; `awaits release`, `merge pending`, `measuring…` |
+| `pass`, `fail`, `warn`, `info` | green, red, yellow, blue | `ready`, `merged` (a worktree, a pull request) and a task done on the status line; `blocked` and the errors, those of the status line included; `on hold`, the waits and a pull request `closed`; `awaits release`, `merge pending`, a pull request `open`, `measuring…` |
 
 A role the file does not set keeps its default, an ANSI color that follows the palette of the terminal; with no file,
 it draws in those. A line it cannot read (not such a line, an unknown role, a color other than `#rrggbb`) is ignored,

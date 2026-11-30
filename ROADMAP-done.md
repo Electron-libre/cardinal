@@ -285,3 +285,47 @@ The released milestones, moved out of the roadmap by `release`, oldest first.
   - [chart_the_sessions_of_each_issue_over_time](issues/done/chart_the_sessions_of_each_issue_over_time.md)
   - [draw_the_sessions_of_each_issue_on_the_charts_screen](issues/done/draw_the_sessions_of_each_issue_on_the_charts_screen.md)
   - [show_the_claude_usage_limits_in_the_ui](issues/done/show_the_claude_usage_limits_in_the_ui.md)
+
+## One implementation per rule
+
+- Goal: give each rule the tools share one implementation: the reader of the `[project]` table, the git runner and
+  the top-level lookup, the stale-lock rule of the CLI and the UI, the fence grammar of the goal of an issue, and no
+  dead-code allowance hiding a function that lost its callers.
+- Why: the code audit of 2026-11-24 found these rules copied across the tools, each copy with its own error policy,
+  so a fix in one leaves the others wrong.
+- State: done
+- Released: v6.5.0
+- Issues:
+  - [read_the_project_table_through_one_reader](issues/done/read_the_project_table_through_one_reader.md)
+  - [share_one_git_runner_across_the_tools](issues/done/share_one_git_runner_across_the_tools.md)
+  - [keep_the_stale_lock_rule_in_one_place](issues/done/keep_the_stale_lock_rule_in_one_place.md)
+  - [read_the_goal_of_an_issue_with_the_shared_fence_grammar](issues/done/read_the_goal_of_an_issue_with_the_shared_fence_grammar.md)
+  - [read_the_title_of_an_issue_with_the_shared_fence_grammar](issues/done/read_the_title_of_an_issue_with_the_shared_fence_grammar.md)
+  - [read_the_sections_of_an_issue_with_the_shared_fence_grammar](issues/done/read_the_sections_of_an_issue_with_the_shared_fence_grammar.md)
+  - [report_an_open_fence_and_a_blank_title_of_an_issue](issues/done/report_an_open_fence_and_a_blank_title_of_an_issue.md)
+  - [read_the_headings_of_an_issue_through_one_reader](issues/done/read_the_headings_of_an_issue_through_one_reader.md)
+  - [read_every_section_heading_through_heading_name](issues/done/read_every_section_heading_through_heading_name.md)
+  - [end_the_sections_of_delivered_quality_at_every_heading](issues/done/end_the_sections_of_delivered_quality_at_every_heading.md)
+  - [drop_the_dead_code_allowance_of_the_transcripts](issues/done/drop_the_dead_code_allowance_of_the_transcripts.md)
+  - [exit_quietly_when_the_reader_of_stdout_closes](issues/done/exit_quietly_when_the_reader_of_stdout_closes.md)
+  - [move_the_remaining_worktree_state_rules_into_cardinal_state](issues/done/move_the_remaining_worktree_state_rules_into_cardinal_state.md)
+  - [judge_a_merged_branch_through_one_function](issues/done/judge_a_merged_branch_through_one_function.md)
+  - [split_the_oversized_test_files_and_share_their_helpers](issues/done/split_the_oversized_test_files_and_share_their_helpers.md)
+  - [move_the_issue_file_grammar_into_a_module_of_its_own](issues/done/move_the_issue_file_grammar_into_a_module_of_its_own.md)
+  - [give_cardinal_ui_one_git_runner_and_one_skill_tab_start](issues/done/give_cardinal_ui_one_git_runner_and_one_skill_tab_start.md)
+
+## Lean on Claude Code
+
+- Goal: re-evaluate the harness against what Claude Code now provides: drop or slim the skills, rules, hooks and
+  tools that duplicate a built-in feature (`/code-review`, `/simplify`, `/security-review`, `/ship`, `/steward`,
+  auto memory, the question tool, plan mode), remove the prompts repeated across skills and rules, and cut the
+  fixed context each session pays, measured with `fixed_context` and `cardinal-report` before and after.
+- Why: the request of the user on 2026-11-30. Cardinal grew while Claude Code added built-ins that cover part of
+  its ground; each duplicate costs tokens at every session and can contradict the built-in it shadows.
+- State: done
+- Released: v6.5.0
+- Issues:
+  - [inventory_the_overlaps_with_claude_code](issues/done/inventory_the_overlaps_with_claude_code.md)
+  - [write_scratch_files_to_the_scratchpad_of_claude_code](issues/done/write_scratch_files_to_the_scratchpad_of_claude_code.md)
+  - [slim_the_issue_workflow_skill](issues/done/slim_the_issue_workflow_skill.md)
+  - [drop_the_instructions_the_claude_code_prompt_already_gives](issues/done/drop_the_instructions_the_claude_code_prompt_already_gives.md)

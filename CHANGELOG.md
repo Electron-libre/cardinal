@@ -4,6 +4,30 @@ The notable changes of each version, newest first ([Keep a Changelog](https://ke
 [Semantic Versioning](https://semver.org/)). Each section is written by `cardinal run release <version>` from the commits,
 then reread before the release is committed.
 
+## [6.5.0] - 2026-11-30
+
+### Milestones
+
+- One implementation per rule
+- Lean on Claude Code
+
+### Added
+
+- point TMPDIR at the scratchpad of Claude Code
+- accept the scratchpad in scratch-outside-tmpdir
+
+### Removed
+
+- drop the rule scratch-files
+
+### Fixed
+
+- judge the trunk branch, and say when git cannot tell
+- read the cache directory by one rule in both binaries
+- write one line per key of the wait mark
+- keep the common path of issue-workflow in SKILL.md
+- settle the review of the scratchpad as TMPDIR
+
 ## [6.4.0] - 2026-11-27
 
 ### Milestones

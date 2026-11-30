@@ -75,4 +75,10 @@ The work done before this file existed is in `issues/done/`.
   request, then the review and the merge are left to the user on the host, outside the flow Cardinal steers. The
   `/ship` and `/steward` of Claude Code watch a pull request but are told never to merge it, so the merge needs its own
   confirmed step (milestone User control).
-- State: idea
+- State: in issues
+- Issues:
+  - [write_a_skill_to_review_and_merge_a_pull_request](issues/write_a_skill_to_review_and_merge_a_pull_request.md)
+  - [show_the_pull_request_of_an_issue_in_the_ui](issues/show_the_pull_request_of_an_issue_in_the_ui.md)
+  - [review_and_merge_a_pull_request_from_the_ui](issues/review_and_merge_a_pull_request_from_the_ui.md)
+  - [open_the_pull_request_of_a_ready_branch_from_the_ui](issues/open_the_pull_request_of_a_ready_branch_from_the_ui.md)
+  - [bring_a_pull_request_merged_on_the_host_into_the_trunk](issues/bring_a_pull_request_merged_on_the_host_into_the_trunk.md)

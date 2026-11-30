@@ -41,6 +41,8 @@ Review and merge a pull request by the agent
 
 Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
 
+Done: every deliverable committed; left: the close of the issue.
+
 ## Understanding
 `f` and `--merge` on a `merge pending` issue whose pull request reads `merged` fetch and fast-forward the trunk of the
 main worktree to the remote branch it tracks, then `cardinal check` and the end of SUE-1 (SUM-5). The end must accept a

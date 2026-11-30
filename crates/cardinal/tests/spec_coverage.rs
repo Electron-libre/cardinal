@@ -1,6 +1,10 @@
 //! Behavior test for `cardinal tool spec-coverage`: the test files that cite no requirement of an `accepted` spec,
 //! largest first.
 
+mod common;
+
+use common::git;
+
 use std::path::Path;
 use std::process::Command;
 
@@ -99,24 +103,6 @@ fn orders_by_line_count_then_path() {
         report(dir.path()).1,
         "4\tcrates/a/tests/z.rs\n2\tcrates/a/tests/a.rs\n2\tcrates/a/tests/b.rs\n"
     );
-}
-
-/// Runs git in `dir`, offline and unsigned.
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .is_ok_and(|o| o.status.success());
-    assert!(ok, "git {args:?} failed");
 }
 
 // spec: COV-6

@@ -2,6 +2,7 @@
 //! confounders next to the numbers, the refusal of what it cannot read.
 
 mod cardinal_report_common;
+mod common;
 
 use std::path::Path;
 

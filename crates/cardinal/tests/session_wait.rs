@@ -1,21 +1,13 @@
 //! Behavior test for the hooks `cardinal tool session-wait wait | work` (`specs/session-wait.md`): hook events on
 //! stdin, against a throwaway repository with a linked worktree.
 
+mod common;
+
+use common::git;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args(["-c", "user.email=t@t", "-c", "user.name=t"])
-        .args(["-c", "commit.gpgsign=false"])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed");
-    String::from_utf8_lossy(&out.stdout).trim_end().to_string()
-}
 
 /// A repository `main` and its linked worktree `ws`.
 struct Repo {

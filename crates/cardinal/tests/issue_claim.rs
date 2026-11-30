@@ -1,26 +1,12 @@
 //! Behavior test for `cardinal tool issue-claim` and the claims `cardinal tool next-issue` reads, against throwaway git
 //! repositories with a linked worktree.
 
+mod common;
+
+use common::git;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed");
-    String::from_utf8_lossy(&out.stdout).trim_end().to_string()
-}
 
 /// A repository `repo` on `trunk` with the issues `a` (high) and `b` (low), and a linked worktree `ws` on branch `ws`.
 struct Repo {

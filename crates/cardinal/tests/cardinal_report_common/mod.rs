@@ -2,6 +2,8 @@
 //! `cardinal_report_groups.rs`): the fixture TSV files, the runs of the tool and the tables of its report.
 #![allow(dead_code)]
 
+pub use crate::common::tool_command;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -342,17 +344,4 @@ pub fn group_names(out: &str, title: &str) -> Vec<String> {
     tables(out)
         .remove(title)
         .map_or_default(|rows| rows.into_iter().skip(1).map(|r| r[0].clone()).collect())
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-pub fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }

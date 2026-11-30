@@ -2,6 +2,8 @@
 //! construction, the runs of the tool and the rows it prints.
 #![allow(dead_code)]
 
+pub use crate::common::tool_command;
+
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -157,17 +159,4 @@ pub fn row(s: &str, rev: &str, rule: &str, kind: &str, loc: &str, detail: &str) 
 pub fn sorted(mut v: Vec<String>) -> Vec<String> {
     v.sort();
     v
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-pub fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }

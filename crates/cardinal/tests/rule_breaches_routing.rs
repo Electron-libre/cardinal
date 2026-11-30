@@ -2,6 +2,7 @@
 //! is due to load before their trigger, typed or loaded with their prefix, and none for a sub-agent or a project that
 //! synced none of them.
 
+mod common;
 mod rule_breaches_common;
 
 use rule_breaches_common::*;

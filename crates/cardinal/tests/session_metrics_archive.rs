@@ -1,6 +1,7 @@
 //! Behavior test for the archive of `cardinal tool session-metrics` (EVA-11, EVA-14, EVA-17, EVA-20): created with its
 //! parent directories, merged by session and sorted by start, upgraded from older headers, refused under another one.
 
+mod common;
 mod session_metrics_common;
 
 use session_metrics_common::*;

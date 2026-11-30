@@ -2,6 +2,7 @@
 //! `cardinal tool workspace-lock` read the transcript of the holder to hand the lock and its working claims over to the
 //! session that continues it, and back.
 
+mod common;
 mod workspace_lock_common;
 
 use std::path::Path;

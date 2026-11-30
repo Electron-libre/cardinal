@@ -1,6 +1,7 @@
 //! Behavior test for the later fixes of `cardinal tool delivered-quality` (QUA-4): the fixes of the lines a done issue
 //! wrote, followed across renames and quoted names, and of a later issue only the fix that starts it.
 
+mod common;
 mod delivered_quality_common;
 
 use delivered_quality_common::*;

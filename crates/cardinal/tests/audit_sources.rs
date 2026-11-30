@@ -1,5 +1,9 @@
 //! Behavior test for `cardinal tool audit-sources`: counts, typed-message filter, instruction files and memory.
 
+mod common;
+
+use common::tool_command_without_user_files;
+
 /// The project `repo` under `tmp`, its instruction file, memory and transcripts; returns the project directory.
 fn fixture(tmp: &std::path::Path) -> std::path::PathBuf {
     let repo = tmp.join("repo");
@@ -57,7 +61,7 @@ fn audit_sources() {
     let repo = fixture(&tmp);
 
     let run = |args: &[&str]| {
-        let out = tool_command(dir.join("audit_sources.rs"))
+        let out = tool_command_without_user_files(dir.join("audit_sources.rs"))
             .arg(tmp.join("projects"))
             .args(args)
             .output()
@@ -150,7 +154,7 @@ fn audit_sources_lists_every_instruction_file_once() {
     )
     .unwrap();
 
-    let out = tool_command("audit_sources.rs")
+    let out = tool_command_without_user_files("audit_sources.rs")
         .arg(tmp.path().join("projects"))
         .output()
         .unwrap();
@@ -235,10 +239,12 @@ fn audit_sources_lists_the_ancestors_up_to_the_repository_root() {
     };
     let under = |root: &std::path::Path, path: &str| root.join(path).display().to_string();
     // another configuration directory: the `.claude/` of the home directory is a project's
-    let other = listed(tool_command("audit_sources.rs").env("CLAUDE_CONFIG_DIR", tmp.path()));
+    let other = listed(
+        tool_command_without_user_files("audit_sources.rs").env("CLAUDE_CONFIG_DIR", tmp.path()),
+    );
     assert!(other.contains(&under(&repo, ".claude/CLAUDE.md")));
     assert_eq!(
-        listed(tool_command("audit_sources.rs").env_remove("CLAUDE_CONFIG_DIR")),
+        listed(tool_command_without_user_files("audit_sources.rs").env_remove("CLAUDE_CONFIG_DIR")),
         [
             under(&repo, ".claude/shared/s.md"),
             under(&repo, "CLAUDE.md"),
@@ -294,7 +300,7 @@ fn audit_sources_lists_the_user_level_files_before_the_projects() {
 
     // a relative configuration directory is printed absolute
     let set = user_level(
-        tool_command("audit_sources.rs")
+        tool_command_without_user_files("audit_sources.rs")
             .current_dir(tmp.path())
             .env("CLAUDE_CONFIG_DIR", "config")
             .env("HOME", tmp.path().join("nowhere")),
@@ -304,25 +310,9 @@ fn audit_sources_lists_the_user_level_files_before_the_projects() {
     let home_config = tmp.path().join(".claude");
     std::fs::rename(&config, &home_config).unwrap();
     let unset = user_level(
-        tool_command("audit_sources.rs")
+        tool_command_without_user_files("audit_sources.rs")
             .env_remove("CLAUDE_CONFIG_DIR")
             .env("HOME", tmp.path()),
     );
     assert_eq!(unset, expected(&home_config));
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    // no user-level file of the machine running the tests
-    cmd.arg("tool")
-        .arg(stem)
-        .env("CLAUDE_CONFIG_DIR", "/nonexistent-claude-config");
-    cmd
 }

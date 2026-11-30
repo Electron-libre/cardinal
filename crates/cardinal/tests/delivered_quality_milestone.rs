@@ -1,27 +1,15 @@
 //! Behavior test for the `milestone` column of `cardinal tool delivered-quality` (QUA-19): the milestone of the
 //! `roadmap` documents that lists each done issue, in its rows and its summary.
 
+mod common;
+
+use common::git_at;
+
+/// The author and committer date of every commit.
+const DATE: &str = "2026-01-01T00:00:00Z";
+
 use std::path::Path;
 use std::process::Command;
-
-fn git(repo: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .env("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
-        .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed");
-}
 
 fn put(repo: &Path, rel: &str, text: &str) {
     let path = repo.join(rel);
@@ -34,7 +22,7 @@ fn put(repo: &Path, rel: &str, text: &str) {
 fn repository() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    git(repo, &["init", "-q", "-b", "main", "."]);
+    git_at(repo, DATE, &["init", "-q", "-b", "main", "."]);
     put(
         repo,
         ".claude/cardinal.toml",
@@ -50,8 +38,12 @@ fn repository() -> tempfile::TempDir {
         "ROADMAP-done.md",
         "# Done\n\n## Two\n\n- State: done\n- Issues:\n  - [a](issues/a.md)\n  - [b](issues/done/b.md)\n",
     );
-    git(repo, &["add", "-A"]);
-    git(repo, &["commit", "-qm", "chore: roadmap", "--no-verify"]);
+    git_at(repo, DATE, &["add", "-A"]);
+    git_at(
+        repo,
+        DATE,
+        &["commit", "-qm", "chore: roadmap", "--no-verify"],
+    );
     for stem in ["a", "b", "c"] {
         put(
             repo,
@@ -59,9 +51,10 @@ fn repository() -> tempfile::TempDir {
             &format!("# {stem}\n\n# Tracking\n\n1. [x] one\n"),
         );
         put(repo, &format!("src/{stem}.rs"), "x\n");
-        git(repo, &["add", "-A"]);
-        git(
+        git_at(repo, DATE, &["add", "-A"]);
+        git_at(
             repo,
+            DATE,
             &["commit", "-qm", &format!("feat: {stem}"), "--no-verify"],
         );
     }

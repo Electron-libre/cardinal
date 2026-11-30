@@ -1,6 +1,10 @@
 //! Behavior test for `cardinal tool fixed-context` on fixture transcripts and repositories: one row per project and revision,
 //! the commit the revision came in force with, the bytes read from its tree, the skills it ships.
 
+mod common;
+
+use common::tool_command;
+
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -259,17 +263,4 @@ fn fixed_context() {
         failed |= !ok;
     }
     assert!(!failed, "a check failed: see the FAIL lines");
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }

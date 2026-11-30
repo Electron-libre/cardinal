@@ -1,6 +1,7 @@
 //! Behavior test for the revision column of `cardinal tool session-metrics` (EVA-8): the pin in force at the start of
 //! a session, on the default branch or merged into it, through the old and the new configuration file.
 
+mod common;
 mod session_metrics_common;
 
 use session_metrics_common::*;

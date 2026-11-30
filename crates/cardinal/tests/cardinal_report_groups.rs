@@ -2,6 +2,7 @@
 //! files: `--by setup`, `--last` and `--project`.
 
 mod cardinal_report_common;
+mod common;
 
 use std::path::{Path, PathBuf};
 

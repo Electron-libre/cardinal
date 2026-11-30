@@ -2,6 +2,7 @@
 //! files: the changes of `--changes` and the metric each one should move, the verdict of each against the noise.
 
 mod cardinal_report_common;
+mod common;
 
 use std::path::Path;
 

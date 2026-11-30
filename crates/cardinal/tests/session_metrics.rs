@@ -1,6 +1,7 @@
 //! Behavior test for `cardinal tool session-metrics` on fixture transcripts: columns, deduplicated assistant messages,
 //! sub-agents, typed messages, hook refusals, skills, project, tolerance to unknown lines, no message text.
 
+mod common;
 mod session_metrics_common;
 
 use session_metrics_common::*;

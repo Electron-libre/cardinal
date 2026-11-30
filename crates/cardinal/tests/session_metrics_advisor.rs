@@ -1,6 +1,7 @@
 //! Behavior test for the advisor columns of `cardinal tool session-metrics` (EVA-16, EVA-18, EVA-19): the advisor
 //! models, calls and tokens of a session, sub-agents included, kept out of its own tokens and of its main context peak.
 
+mod common;
 mod session_metrics_common;
 
 use session_metrics_common::*;

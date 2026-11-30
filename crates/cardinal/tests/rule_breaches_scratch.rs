@@ -2,31 +2,26 @@
 //! paths a `Bash` call writes to, not those it reads nor the scratch directory of a session, and no finding in a
 //! project that turned off the feature `session-scratch`.
 
+mod common;
+
+use common::git_at;
+
+/// The author and committer date of every commit.
+const DATE: &str = "2026-01-01T00:00:00Z";
+
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const RULE: &str = "scratch-outside-tmpdir";
 
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .current_dir(dir)
-        .env("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
-        .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
-        .output()
-        .is_ok_and(|o| o.status.success());
-    assert!(ok, "git {args:?} failed in {}", dir.display());
-}
-
 /// A repository whose one commit holds `config` as `.claude/cardinal.toml`.
 fn repo(dir: &Path, config: &str) -> PathBuf {
     std::fs::create_dir_all(dir.join(".claude")).unwrap();
-    git(dir, &["init", "-q", "-b", "main"]);
+    git_at(dir, DATE, &["init", "-q", "-b", "main"]);
     std::fs::write(dir.join(".claude/cardinal.toml"), config).unwrap();
-    git(dir, &["add", "-A"]);
-    git(dir, &["commit", "-q", "-m", "chore: sync"]);
+    git_at(dir, DATE, &["add", "-A"]);
+    git_at(dir, DATE, &["commit", "-q", "-m", "chore: sync"]);
     dir.to_path_buf()
 }
 

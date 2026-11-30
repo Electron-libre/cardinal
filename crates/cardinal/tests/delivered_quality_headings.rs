@@ -2,27 +2,15 @@
 //! heading names its section as `check-issue` names one (CKI-6), spaced or followed by a note, and every heading it
 //! reads, a bare `#` included, ends `# Tracking` (QUA-6, QUA-11).
 
+mod common;
+
+use common::git_at;
+
+/// The author and committer date of every commit.
+const DATE: &str = "2026-01-01T00:00:00Z";
+
 use std::path::Path;
 use std::process::Command;
-
-fn git(repo: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .env("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
-        .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed");
-}
 
 /// Writes `files` (path, content; `None` removes it) in `repo` and commits them with `message`.
 fn commit(repo: &Path, message: &str, files: &[(&str, Option<&str>)]) {
@@ -36,8 +24,8 @@ fn commit(repo: &Path, message: &str, files: &[(&str, Option<&str>)]) {
             None => std::fs::remove_file(path).unwrap(),
         }
     }
-    git(repo, &["add", "-A"]);
-    git(repo, &["commit", "-qm", message, "--no-verify"]);
+    git_at(repo, DATE, &["add", "-A"]);
+    git_at(repo, DATE, &["commit", "-qm", message, "--no-verify"]);
 }
 
 /// The cells of the row of `issue` printed by `delivered-quality <repo>`, keyed by their column.
@@ -78,7 +66,7 @@ const DONE: &str = "# A\n\n# Goal\n\nDo it.\n\n#  Tracking\n\n## Plan (two lines
 fn a_spaced_or_noted_heading_names_its_section() {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    git(repo, &["init", "-q", "-b", "main", "."]);
+    git_at(repo, DATE, &["init", "-q", "-b", "main", "."]);
     commit(repo, "docs: open a", &[("issues/a.md", Some(GOAL))]);
     commit(
         repo,
@@ -135,7 +123,7 @@ const BARE: &str = "# D\n\n# Goal\n\nDo it.\n\n# Tracking\n\n```sh\n#\n```\nCode
 fn a_bare_hash_line_ends_the_tracking() {
     let dir = tempfile::tempdir().unwrap();
     let repo = dir.path();
-    git(repo, &["init", "-q", "-b", "main", "."]);
+    git_at(repo, DATE, &["init", "-q", "-b", "main", "."]);
     commit(
         repo,
         "feat: d",

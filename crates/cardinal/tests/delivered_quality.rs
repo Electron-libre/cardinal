@@ -3,6 +3,7 @@
 //! a commit or an issue. The transcript columns are in `delivered_quality_sessions.rs`, the lines a later
 //! fix changes in `delivered_quality_later_fixes.rs`.
 
+mod common;
 mod delivered_quality_common;
 
 use delivered_quality_common::*;

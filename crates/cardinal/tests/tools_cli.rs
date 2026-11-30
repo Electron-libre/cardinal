@@ -1,6 +1,10 @@
 //! The tools of `cardinal tool <name>`, run as a hook or a recipe runs them: the registry, `commit-check` and
 //! `check-commits`.
 
+mod common;
+
+use common::git;
+
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -29,20 +33,6 @@ fn tool(cwd: &Path, args: &[&str], stdin: &str) -> (i32, String, String) {
         String::from_utf8(out.stdout).unwrap(),
         String::from_utf8(out.stderr).unwrap(),
     )
-}
-
-fn git(dir: &Path, args: &[&str]) {
-    let status = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .env("GIT_AUTHOR_NAME", "t")
-        .env("GIT_AUTHOR_EMAIL", "t@t")
-        .env("GIT_COMMITTER_NAME", "t")
-        .env("GIT_COMMITTER_EMAIL", "t@t")
-        .status()
-        .unwrap();
-    assert!(status.success(), "git {args:?}");
 }
 
 /// A git repository whose `.claude/cardinal.toml` is `toml` (none when `None`).

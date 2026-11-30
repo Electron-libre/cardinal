@@ -2,24 +2,14 @@
 //! once against the session it is tied to, its attribution and its convention, and none of a project that turned the
 //! rule off.
 
+mod common;
+
+use common::{git_at, git_with};
+
 mod rule_breaches_common;
 
 use rule_breaches_common::*;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-/// Run git with `args` in `repo` as the user `t`, at the given author and committer dates.
-fn git_at(repo: &Path, author_date: &str, committer_date: &str, args: &[&str]) {
-    let out = Command::new("git")
-        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
-        .args(args)
-        .env("GIT_AUTHOR_DATE", author_date)
-        .env("GIT_COMMITTER_DATE", committer_date)
-        .current_dir(repo)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed");
-}
 
 /// The repository `cm` of the commit checks; returns it with the commits that breach a rule: a long subject, an
 /// unknown scope, an attribution trailer, a capitalized subject, a generated mark.
@@ -75,19 +65,16 @@ fn commit_repo(tmp: &Path) -> (PathBuf, [String; 5]) {
     );
     sh(&repo, &["checkout", "-q", "main"]);
     std::fs::write(repo.join("a"), "stashed").unwrap();
-    git_at(
-        &repo,
-        "2026-02-01T10:40:00Z",
-        "2026-02-01T10:40:00Z",
-        &["stash", "-q"],
-    );
+    git_at(&repo, "2026-02-01T10:40:00Z", &["stash", "-q"]);
     std::fs::write(repo.join("c"), "1").unwrap();
     sh(&repo, &["add", "c"]);
-    git_at(
+    git_with(
         &repo,
-        "2026-01-15T10:00:00Z",
-        "2026-02-01T10:41:00Z",
         &["commit", "-q", "-m", "Mine, rebased."],
+        &[
+            ("GIT_AUTHOR_DATE", "2026-01-15T10:00:00Z"),
+            ("GIT_COMMITTER_DATE", "2026-02-01T10:41:00Z"),
+        ],
     );
     commit_at(
         &repo,
@@ -97,7 +84,6 @@ fn commit_repo(tmp: &Path) -> (PathBuf, [String; 5]) {
     );
     git_at(
         &repo,
-        "2026-02-01T11:40:00Z",
         "2026-02-01T11:40:00Z",
         &[
             "merge",

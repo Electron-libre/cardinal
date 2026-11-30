@@ -1,6 +1,7 @@
 //! Behavior test for the rows per issue of `cardinal tool delivered-quality` (DQS-5, DQS-6, QUA-22, QUA-23): the time
 //! and the tool calls of the sessions of each done issue, the lines it changed, and the rows written beside the summary.
 
+mod common;
 mod delivered_quality_common;
 
 use delivered_quality_common::*;

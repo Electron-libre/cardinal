@@ -1,28 +1,13 @@
 //! Behavior test for `cardinal tool next-issue --json`: the document a program reads instead of the text.
 
+mod common;
+
+use common::git;
+
 use std::path::Path;
 use std::process::Command;
 
 use serde_json::{json, Value};
-
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?} failed");
-}
 
 /// A git repository holding `issues/<stem>.md` for each `(stem, text)`, committed on `trunk`.
 fn repo(issues: &[(&str, &str)]) -> tempfile::TempDir {

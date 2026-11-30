@@ -3,6 +3,7 @@
 //! are in `rule_breaches_commits.rs`, the language rule in `rule_breaches_language.rs`, the skill routing rules in
 //! `rule_breaches_routing.rs`, the scratch rule in `rule_breaches_scratch.rs`.
 
+mod common;
 mod rule_breaches_common;
 
 use rule_breaches_common::*;

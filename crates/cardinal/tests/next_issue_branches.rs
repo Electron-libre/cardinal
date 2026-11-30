@@ -1,27 +1,11 @@
 //! Behavior test for the branches `cardinal tool next-issue` reads: an issue taken by a worktree or a branch with work
 //! of its own, and a branch with nothing off the main branch reported as stale.
 
-use std::path::Path;
-use std::process::Command;
+mod common;
 
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?} failed");
-}
+use common::{git, tool_command};
+
+use std::path::Path;
 
 /// A branch `name` with one commit of its own, cut from `trunk`; the checkout goes back to `trunk`.
 fn branch_with_commit(repo: &Path, name: &str) {
@@ -266,17 +250,4 @@ fn next_issue_branches() {
         failed |= !ok;
     }
     assert!(!failed, "a check failed: see the FAIL lines");
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }

@@ -1,5 +1,9 @@
 //! Behavior test for `cardinal tool close-issue`: moves tracked and untracked issues, refuses bad targets.
 
+mod common;
+
+use common::tool_command;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -706,17 +710,4 @@ fn close_issue() {
 
     let _ = std::fs::remove_dir_all(&tmp);
     assert!(!failed, "a check failed: see the FAIL lines");
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }

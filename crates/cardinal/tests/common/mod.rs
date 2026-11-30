@@ -171,19 +171,7 @@ impl Home {
         cmd.env("HOME", self.dir.path())
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", self.dir.path().join("gitconfig"));
-        for var in [
-            "GIT_DIR",
-            "GIT_WORK_TREE",
-            "GIT_INDEX_FILE",
-            "GIT_OBJECT_DIRECTORY",
-            "GIT_COMMON_DIR",
-            "GIT_CONFIG",
-            "GIT_CONFIG_COUNT",
-            "GIT_CONFIG_PARAMETERS",
-        ] {
-            cmd.env_remove(var);
-        }
-        cmd
+        without_caller_repository(cmd)
     }
 
     /// `harness <args>`, which must exit 0.
@@ -192,6 +180,92 @@ impl Home {
         assert_eq!(run.code, Some(0), "{args:?}: {run:?}");
         run
     }
+}
+
+/// The variables a caller's git hook or wrapper sets, which would point git at the caller's repository.
+const CALLER_GIT_VARS: [&str; 8] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG",
+    "GIT_CONFIG_COUNT",
+    "GIT_CONFIG_PARAMETERS",
+];
+
+/// `cmd` without the variables of `CALLER_GIT_VARS`.
+fn without_caller_repository(cmd: &mut Command) -> &mut Command {
+    for var in CALLER_GIT_VARS {
+        cmd.env_remove(var);
+    }
+    cmd
+}
+
+/// `git <args>` in `dir` with a test identity and no commit or tag signing, the caller's repository variables
+/// removed; not run.
+pub fn git_command(dir: &Path, args: &[&str]) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
+        .args(args)
+        .current_dir(dir);
+    without_caller_repository(&mut cmd);
+    cmd
+}
+
+/// `git <args>` of `git_command` with the environment `env`, which must succeed; its stdout without the trailing
+/// whitespace (a leading space of `status --short` is kept).
+pub fn git_with(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let out = git_command(dir, args)
+        .envs(env.iter().copied())
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?} failed in {}: {}",
+        dir.display(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout)
+        .unwrap()
+        .trim_end()
+        .to_string()
+}
+
+/// `git <args>` in `dir`, which must succeed; its stdout without the trailing whitespace.
+pub fn git(dir: &Path, args: &[&str]) -> String {
+    git_with(dir, args, &[])
+}
+
+/// `git <args>` in `dir` authored and committed at `date`, which must succeed; its stdout without the trailing
+/// whitespace.
+pub fn git_at(dir: &Path, date: &str, args: &[&str]) -> String {
+    git_with(
+        dir,
+        args,
+        &[("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)],
+    )
+}
+
+/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
+pub fn tool_command(script: impl AsRef<Path>) -> Command {
+    let stem = script
+        .as_ref()
+        .file_stem()
+        .unwrap()
+        .to_string_lossy()
+        .replace('_', "-");
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal"));
+    cmd.arg("tool").arg(stem);
+    cmd
+}
+
+/// `tool_command` with no user-level file of the machine running the tests (`CLAUDE_CONFIG_DIR` points nowhere).
+pub fn tool_command_without_user_files(script: impl AsRef<Path>) -> Command {
+    let mut cmd = tool_command(script);
+    cmd.env("CLAUDE_CONFIG_DIR", "/nonexistent-claude-config");
+    cmd
 }
 
 /// Run `cmd` with `stdin`.

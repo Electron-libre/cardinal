@@ -2,28 +2,12 @@
 //! a throwaway repository with a linked worktree, the hook runs, the lock, the claims and the processes they name.
 #![allow(dead_code)]
 
+pub use crate::common::git;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
-
-pub fn git(dir: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed");
-    String::from_utf8_lossy(&out.stdout).trim_end().to_string()
-}
 
 /// A repository `main` and its linked worktree `ws`.
 pub struct Repo {

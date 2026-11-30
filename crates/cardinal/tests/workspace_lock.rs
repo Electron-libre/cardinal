@@ -2,6 +2,7 @@
 //! hook events on stdin, the process of the session in `CLAUDE_PID`, against a throwaway repository with a linked
 //! worktree.
 
+mod common;
 mod workspace_lock_common;
 
 use std::path::Path;

@@ -1,33 +1,13 @@
 //! Behavior test for `cardinal tool release`, on temporary git repositories.
 
+mod common;
+
+use common::git;
+
 use std::path::Path;
 use std::process::{Command, Output};
 
 use tempfile::TempDir;
-
-fn git_out(dir: &Path, args: &[&str]) -> Output {
-    Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "tag.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap()
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let out = git_out(dir, args);
-    assert!(out.status.success(), "git {args:?} failed: {out:?}");
-    String::from_utf8_lossy(&out.stdout).trim().to_string()
-}
 
 /// A repository on `main` with one first commit.
 fn repo() -> TempDir {
@@ -50,7 +30,7 @@ fn tag(dir: &Path, name: &str) {
     git(dir, &["tag", "-a", name, "-m", name]);
 }
 
-/// Run the tool with the identity and signing settings of `git_out`, which a CI runner lacks.
+/// Run the tool with the identity and signing settings of `common::git_command`, which a CI runner lacks.
 fn release(dir: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cardinal"))
         .args(["tool", "release"])

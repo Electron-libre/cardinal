@@ -1,5 +1,9 @@
 //! Behavior test for `cardinal tool check-issue`: accepts a good issue, flags each template violation.
 
+mod common;
+
+use common::tool_command;
+
 const GOOD: &str = "---\npriority: medium\n---\n# Fix the thing\n\n# Goal\n\nMake it work.\n\n# Approach\n\n1. Do it.\n\n# Resources\n\n* `a.rs`\n";
 
 #[test]
@@ -171,19 +175,6 @@ fn a_hold_without_a_reason_is_flagged() {
     }
     let (ok, out) = check_front_matter(&with("on_hold: 'after the release'"));
     assert!(ok && out.is_empty(), "{out}");
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }
 
 // spec: FEA-9

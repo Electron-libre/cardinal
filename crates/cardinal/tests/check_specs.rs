@@ -1,5 +1,9 @@
 //! Behavior test for `cardinal tool check-specs`: accepts good specs, flags each violation of `specs/README.md`.
 
+mod common;
+
+use common::tool_command;
+
 use std::cell::Cell;
 use std::path::Path;
 use std::process::Command;
@@ -1856,19 +1860,6 @@ fn bound_measure_checks(case: &Case, report: &dyn Fn(&str, bool)) {
             Some("`spec_max_bytes` must be a positive integer"),
         );
     }
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }
 
 /// In git the files come sorted, managed tests first: a crate test citing an unknown id is still flagged, and so is

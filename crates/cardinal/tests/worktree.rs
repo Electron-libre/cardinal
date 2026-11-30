@@ -3,30 +3,17 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) -> bool {
-    Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap()
-        .status
-        .success()
-}
+mod common;
 
-fn git_ok(dir: &Path, args: &[&str]) {
-    assert!(git(dir, args), "git {args:?} failed");
+use common::{git, git_command, tool_command};
+
+/// Whether `git <args>` succeeds in `dir`.
+fn git_succeeds(dir: &Path, args: &[&str]) -> bool {
+    git_command(dir, args).output().unwrap().status.success()
 }
 
 fn branch_exists(repo: &Path, name: &str) -> bool {
-    git(
+    git_succeeds(
         repo,
         &["rev-parse", "--verify", "-q", &format!("refs/heads/{name}")],
     )
@@ -94,7 +81,7 @@ fn open_creates_the_worktree(c: &Ctx) -> Checks {
         && !branch_exists(&c.repo, "n");
     let (no_issue, _) = c.run(&c.repo, &["open", "no-issue-file"]);
     // a branch checked out nowhere, here a merged one, is checked out as it is
-    git_ok(&c.repo, &["branch", "kept"]);
+    git(&c.repo, &["branch", "kept"]);
     let (reopened, _) = c.run(&c.repo, &["open", "kept"]);
     let exclude = std::fs::read_to_string(c.repo.join(".git/info/exclude")).unwrap_or_default();
     let status = Command::new("git")
@@ -102,20 +89,20 @@ fn open_creates_the_worktree(c: &Ctx) -> Checks {
         .current_dir(&c.repo)
         .output()
         .unwrap();
-    let removed = git(
+    let removed = git_succeeds(
         &c.repo,
         &[
             "worktree",
             "remove",
             c.wt("no-issue-file").to_str().unwrap(),
         ],
-    ) && git(&c.repo, &["branch", "-D", "no-issue-file"])
-        && git(
+    ) && git_succeeds(&c.repo, &["branch", "-D", "no-issue-file"])
+        && git_succeeds(
             &c.repo,
             &["worktree", "remove", c.wt("kept").to_str().unwrap()],
         )
-        && git(&c.repo, &["branch", "-D", "kept"])
-        && git(
+        && git_succeeds(&c.repo, &["branch", "-D", "kept"])
+        && git_succeeds(
             &c.repo,
             &[
                 "worktree",
@@ -123,7 +110,7 @@ fn open_creates_the_worktree(c: &Ctx) -> Checks {
                 c.root.join("elsewhere/n").to_str().unwrap(),
             ],
         )
-        && git(&c.repo, &["branch", "-D", "feat/n"]);
+        && git_succeeds(&c.repo, &["branch", "-D", "feat/n"]);
     let _ = std::fs::remove_dir_all(c.root.join("elsewhere"));
     vec![
         (
@@ -179,10 +166,10 @@ fn open_refuses_and_changes_nothing(c: &Ctx) -> Checks {
     let (occupied, _) = c.run(&c.repo, &["open", "z"]);
     let (nested, _) = c.run(&c.repo, &["open", "q", "--path", ".claude/worktrees/q"]);
     std::fs::remove_dir_all(c.wt("z")).unwrap();
-    git_ok(&c.repo, &["checkout", "-q", "--detach"]);
+    git(&c.repo, &["checkout", "-q", "--detach"]);
     let (detached, _) = c.run(&c.repo, &["open", "z"]);
     let detached_clean = !branch_exists(&c.repo, "z") && !c.wt("z").exists();
-    git_ok(&c.repo, &["checkout", "-q", "trunk"]);
+    git(&c.repo, &["checkout", "-q", "trunk"]);
     vec![
         (
             "open refuses to cut a branch from a detached main worktree",
@@ -211,11 +198,11 @@ fn open_refuses_and_changes_nothing(c: &Ctx) -> Checks {
 // spec: PAR-6, PAR-H2
 fn close_needs_a_merged_branch(c: &Ctx) -> Checks {
     std::fs::write(c.wt("x").join("work.txt"), "work\n").unwrap();
-    git_ok(&c.wt("x"), &["add", "-A"]);
-    git_ok(&c.wt("x"), &["commit", "-qm", "work", "--no-verify"]);
+    git(&c.wt("x"), &["add", "-A"]);
+    git(&c.wt("x"), &["commit", "-qm", "work", "--no-verify"]);
     let (unmerged, _) = c.run(&c.repo, &["close", "x"]);
     let kept = c.wt("x").is_dir() && branch_exists(&c.repo, "x");
-    git_ok(&c.repo, &["merge", "-q", "--ff-only", "x"]);
+    git(&c.repo, &["merge", "-q", "--ff-only", "x"]);
     let (merged, _) = c.run(&c.repo, &["close", "x"]);
     vec![
         (
@@ -238,7 +225,7 @@ fn close_removes_only_a_clean_worktree(c: &Ctx) -> Checks {
     // an agent worktree nested in the issue worktree is ignored there, so `git status` alone does not see it
     let (ok, _) = c.run(&c.repo, &["open", "z"]);
     let agent = c.wt("z").join(".claude/worktrees/agent");
-    git_ok(
+    git(
         &c.repo,
         &[
             "worktree",
@@ -252,7 +239,7 @@ fn close_removes_only_a_clean_worktree(c: &Ctx) -> Checks {
     std::fs::write(agent.join("wip.txt"), "wip\n").unwrap();
     let (holding, _) = c.run(&c.repo, &["close", "z", "--force"]);
     let held = agent.join("wip.txt").is_file() && c.wt("z").is_dir();
-    git_ok(
+    git(
         &c.repo,
         &["worktree", "remove", "--force", agent.to_str().unwrap()],
     );
@@ -279,7 +266,7 @@ fn close_removes_only_a_clean_worktree(c: &Ctx) -> Checks {
 
 // spec: PAR-15
 fn close_removes_a_legacy_nested_worktree(c: &Ctx) -> Checks {
-    git_ok(
+    git(
         &c.repo,
         &[
             "worktree",
@@ -291,7 +278,7 @@ fn close_removes_a_legacy_nested_worktree(c: &Ctx) -> Checks {
         ],
     );
     let (merged, _) = c.run(&c.repo, &["close", "l"]);
-    git_ok(
+    git(
         &c.repo,
         &[
             "worktree",
@@ -338,11 +325,11 @@ fn close_designates_by_path_name_or_branch(c: &Ctx) -> Checks {
     let (by_path, _) = c.run(&c.repo, &["close", "../elsewhere"]);
     let pathed = opened_p && !elsewhere.exists() && !branch_exists(&c.repo, "p");
     // a merged branch checked out nowhere, such as a stale branch of the former `start-issue`
-    git_ok(&c.repo, &["branch", "stale"]);
+    git(&c.repo, &["branch", "stale"]);
     let (bare, _) = c.run(&c.repo, &["close", "stale"]);
     // a detached worktree: removed, no branch to delete
     let detached = c.root.join("detached");
-    git_ok(
+    git(
         &c.repo,
         &[
             "worktree",
@@ -358,7 +345,7 @@ fn close_designates_by_path_name_or_branch(c: &Ctx) -> Checks {
     let (gone, _) = c.run(&c.repo, &["close", "../detached", "--force"]);
     // a detached worktree whose directory is gone still keeps its commits off trunk
     let lost = c.root.join("lost");
-    git_ok(
+    git(
         &c.repo,
         &["worktree", "add", "-q", "--detach", lost.to_str().unwrap()],
     );
@@ -368,12 +355,12 @@ fn close_designates_by_path_name_or_branch(c: &Ctx) -> Checks {
     let (lost_forced, _) = c.run(&c.repo, &["close", "../lost", "--force"]);
     // a worktree reused on another branch while a branch of its name is left: ambiguous
     let (opened_amb, _) = c.run(&c.repo, &["open", "amb", "--branch", "next"]);
-    git_ok(&c.repo, &["branch", "amb"]);
+    git(&c.repo, &["branch", "amb"]);
     let (ambiguous, amb_msg) = c.run(&c.repo, &["close", "amb"]);
     let amb_kept =
         c.wt("amb").is_dir() && branch_exists(&c.repo, "next") && branch_exists(&c.repo, "amb");
     let (amb_path, _) = c.run(&c.repo, &["close", "../repo-amb"]);
-    git_ok(&c.repo, &["branch", "-D", "amb"]);
+    git(&c.repo, &["branch", "-D", "amb"]);
     let before = c.entries();
     let (nothing, msg) = c.run(&c.repo, &["close", "nothing-here"]);
     vec![
@@ -414,8 +401,8 @@ fn close_designates_by_path_name_or_branch(c: &Ctx) -> Checks {
 
 fn commit_file(wt: &Path, name: &str) {
     std::fs::write(wt.join(name), format!("{name}\n")).unwrap();
-    git_ok(wt, &["add", "-A"]);
-    git_ok(wt, &["commit", "-qm", name, "--no-verify"]);
+    git(wt, &["add", "-A"]);
+    git(wt, &["commit", "-qm", name, "--no-verify"]);
 }
 
 // spec: PAR-6
@@ -426,9 +413,9 @@ fn close_accepts_a_patch_equivalent_branch(c: &Ctx) -> Checks {
         commit_file(&c.wt(stem), &format!("{stem}.txt"));
     }
     commit_file(&c.repo, "trunk-moved.txt");
-    git_ok(&c.repo, &["cherry-pick", "r"]);
-    git_ok(&c.repo, &["merge", "-q", "--squash", "m"]);
-    git_ok(&c.repo, &["commit", "-qm", "squash m", "--no-verify"]);
+    git(&c.repo, &["cherry-pick", "r"]);
+    git(&c.repo, &["merge", "-q", "--squash", "m"]);
+    git(&c.repo, &["commit", "-qm", "squash m", "--no-verify"]);
     let (rebased, _) = c.run(&c.repo, &["close", "r"]);
     let (squashed, _) = c.run(&c.repo, &["close", "m"]);
     vec![
@@ -450,8 +437,8 @@ fn close_accepts_a_squash_of_several_commits(c: &Ctx) -> Checks {
         assert!(ok);
         commit_file(&c.wt(stem), &format!("{stem}1.txt"));
         commit_file(&c.wt(stem), &format!("{stem}2.txt"));
-        git_ok(&c.repo, &["merge", "-q", "--squash", stem]);
-        git_ok(
+        git(&c.repo, &["merge", "-q", "--squash", stem]);
+        git(
             &c.repo,
             &["commit", "-qm", &format!("squash {stem}"), "--no-verify"],
         );
@@ -459,7 +446,7 @@ fn close_accepts_a_squash_of_several_commits(c: &Ctx) -> Checks {
     let (squashed, _) = c.run(&c.repo, &["close", "s"]);
     // trunk rewrites a squashed file: the content of `t` is no longer all on trunk, so it counts as unmerged.
     std::fs::write(c.repo.join("t1.txt"), "rewritten\n").unwrap();
-    git_ok(&c.repo, &["commit", "-qam", "rewrite t1", "--no-verify"]);
+    git(&c.repo, &["commit", "-qam", "rewrite t1", "--no-verify"]);
     let (rewritten, _) = c.run(&c.repo, &["close", "t"]);
     vec![
         (
@@ -479,9 +466,9 @@ fn close_forces_work_that_is_not_on_trunk(c: &Ctx) -> Checks {
     assert!(ok);
     commit_file(&c.wt("u"), "u1.txt");
     // a tag named like the branch, on trunk, must not stand for the branch
-    git_ok(&c.repo, &["tag", "u", "trunk"]);
+    git(&c.repo, &["tag", "u", "trunk"]);
     let (plain, msg) = c.run(&c.repo, &["close", "u"]);
-    git_ok(&c.repo, &["tag", "-d", "u"]);
+    git(&c.repo, &["tag", "-d", "u"]);
     let kept = c.wt("u").is_dir() && branch_exists(&c.repo, "u");
     std::fs::write(c.wt("u").join("dirty.txt"), "wip\n").unwrap();
     let (dirty, _) = c.run(&c.repo, &["close", "u", "--force"]);
@@ -516,7 +503,7 @@ fn close_refuses_from_inside_the_worktree(c: &Ctx) -> Checks {
     commit_file(&c.wt("c"), "c.txt");
     let (unmerged, unmerged_msg) = c.run(&c.wt("c"), &["close", "c"]);
     let (outside_unmerged, _) = c.run(&c.repo, &["close", "c"]);
-    git_ok(&c.repo, &["merge", "-q", "--ff-only", "c"]);
+    git(&c.repo, &["merge", "-q", "--ff-only", "c"]);
     let (outside, _) = c.run(&c.repo, &["close", "c"]);
     vec![
         (
@@ -563,7 +550,7 @@ fn close_keeps_a_worktree_it_cannot_reach(c: &Ctx) -> Checks {
     let parent = c.root.join("sealed");
     std::fs::create_dir(&parent).unwrap();
     let dir = parent.join("wt");
-    git_ok(
+    git(
         &c.repo,
         &[
             "worktree",
@@ -581,11 +568,11 @@ fn close_keeps_a_worktree_it_cannot_reach(c: &Ctx) -> Checks {
     let (closed, _) = c.run(&c.repo, &["close", dir.to_str().unwrap(), "--force"]);
     std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).unwrap();
     let kept = listed(&c.repo, &dir) && branch_exists(&c.repo, "sealed");
-    git_ok(
+    git(
         &c.repo,
         &["worktree", "remove", "--force", dir.to_str().unwrap()],
     );
-    git_ok(&c.repo, &["branch", "-D", "sealed"]);
+    git(&c.repo, &["branch", "-D", "sealed"]);
     std::fs::remove_dir_all(&parent).unwrap();
     vec![(
         "close refuses a worktree whose directory it cannot read, keeping it and its branch",
@@ -611,13 +598,13 @@ fn close_refuses_a_locked_worktree(c: &Ctx) -> Checks {
     for (name, remove_dir) in [("locked-here", false), ("locked-gone", true)] {
         let (opened, _) = c.run(&c.repo, &["open", name]);
         let dir = c.wt(name);
-        git_ok(&c.repo, &["worktree", "lock", dir.to_str().unwrap()]);
+        git(&c.repo, &["worktree", "lock", dir.to_str().unwrap()]);
         if remove_dir {
             std::fs::remove_dir_all(&dir).unwrap();
         }
         let (closed, msg) = c.run(&c.repo, &["close", name, "--force"]);
         let kept = listed(&c.repo, &dir) && branch_exists(&c.repo, name);
-        git_ok(&c.repo, &["worktree", "unlock", dir.to_str().unwrap()]);
+        git(&c.repo, &["worktree", "unlock", dir.to_str().unwrap()]);
         let (after, _) = c.run(&c.repo, &["close", name]);
         checks.push((
             if remove_dir {
@@ -645,9 +632,9 @@ fn worktree() {
     std::fs::create_dir_all(repo.join(".claude")).unwrap();
     std::fs::write(repo.join(".claude/.gitignore"), "cardinal.local.toml\n").unwrap();
     std::fs::write(repo.join(PERSONAL), PERSONAL_TEXT).unwrap();
-    git_ok(&repo, &["init", "-q", "-b", "trunk", "."]);
-    git_ok(&repo, &["add", "-A"]);
-    git_ok(&repo, &["commit", "-qm", "init", "--no-verify"]);
+    git(&repo, &["init", "-q", "-b", "trunk", "."]);
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-qm", "init", "--no-verify"]);
 
     let c = Ctx {
         root: root.clone(),
@@ -678,17 +665,4 @@ fn worktree() {
     }
     let _ = std::fs::remove_dir_all(&root);
     assert!(!failed, "a check failed: see the FAIL lines");
-}
-
-/// `cardinal tool <name>` for the script path the checks were written against (`next_issue.rs` is `next-issue`).
-fn tool_command(script: impl AsRef<std::path::Path>) -> std::process::Command {
-    let stem = script
-        .as_ref()
-        .file_stem()
-        .unwrap()
-        .to_string_lossy()
-        .replace('_', "-");
-    let mut cmd = std::process::Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.arg("tool").arg(stem);
-    cmd
 }

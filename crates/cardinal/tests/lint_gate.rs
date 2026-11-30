@@ -2,6 +2,10 @@
 //! a fake linter, a shell script that logs its runs, in a git project with no `Cargo.toml`.
 #![cfg(unix)]
 
+mod common;
+
+use common::git;
+
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -34,19 +38,6 @@ fn gate(project: &Path, stdin: &str) -> Outcome {
         code: out.status.code().unwrap_or(-1),
         stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
     }
-}
-
-fn git(project: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args(["-c", "user.email=t@t", "-c", "user.name=t"])
-        .args(args)
-        .current_dir(project)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .unwrap()
-        .success();
-    assert!(ok, "git {args:?} failed");
 }
 
 /// A committed git project whose `.claude/cardinal.toml` holds the `[project]` lines `config`, with the fake linter

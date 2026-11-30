@@ -1,27 +1,12 @@
 //! Behavior test for `cardinal tool deliverable-size`: the changed lines of a deliverable or an issue against the size
 //! limit of `issue-workflow`.
 
+mod common;
+
+use common::git;
+
 use std::path::Path;
 use std::process::Command;
-
-fn git(dir: &Path, args: &[&str]) {
-    let ok = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap()
-        .status
-        .success();
-    assert!(ok, "git {args:?} failed");
-}
 
 fn write(dir: &Path, path: &str, body: &str) {
     let file = dir.join(path);

@@ -1,29 +1,14 @@
 //! Behavior test for `cardinal tool release --json`: the release proposal a program reads instead of the text.
 
+mod common;
+
+use common::git;
+
 use std::path::Path;
 use std::process::{Command, Output};
 
 use serde_json::{json, Value};
 use tempfile::TempDir;
-
-fn git(dir: &Path, args: &[&str]) {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-            "-c",
-            "tag.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?} failed: {out:?}");
-}
 
 /// A repository on `main` with one first commit.
 fn repo() -> TempDir {

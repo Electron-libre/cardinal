@@ -2,6 +2,7 @@
 //! QUA-17): the sessions that made the commits of each done issue, their failed checks, typed messages, tokens and
 //! setup, and the summary per revision, setup and milestone.
 
+mod common;
 mod delivered_quality_common;
 
 use delivered_quality_common::*;

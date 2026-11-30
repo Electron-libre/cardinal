@@ -1,6 +1,7 @@
 //! Behavior test for rule `user-language` of `cardinal tool rule-breaches` (BRE-10, BRE-13, BRE-14): the replies not in
 //! the `user_language` of the project, the personal one first, `intermediate` apart from `final`.
 
+mod common;
 mod rule_breaches_common;
 
 use rule_breaches_common::*;

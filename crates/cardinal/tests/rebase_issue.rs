@@ -1,35 +1,13 @@
 //! Behavior test for `cardinal tool rebase-issue`: the rebase of the branch of a `merge pending` issue onto the trunk,
 //! in its worktree, against throwaway git repositories.
 
+mod common;
+
+use common::git;
+
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-
-fn git_out(dir: &Path, args: &[&str]) -> (bool, String) {
-    let out = Command::new("git")
-        .args([
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "user.name=t",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .unwrap();
-    (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stdout).trim_end().to_string(),
-    )
-}
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let (ok, out) = git_out(dir, args);
-    assert!(ok, "git {args:?} failed");
-    out
-}
 
 /// A repository `repo` on `trunk` with `ROADMAP.md` and `README.md`, a linked worktree `foo` on branch `foo`, and the
 /// claim `merge pending` of the issue `foo` on that branch.

@@ -1,6 +1,6 @@
 # 0036. The scratch directory of a session is the scratchpad of Claude Code
 
-Status: Proposed
+Status: Accepted
 Date: 2026-11-30
 
 ## Context
@@ -15,9 +15,10 @@ breached in 564 of 962 sessions, a write to the scratchpad counting as one. Chec
 
 ## Decision
 The hook stays and points `TMPDIR` at the scratchpad when its input names one, so `mktemp` and the system prompt
-agree on one directory; with none it creates `claude-scratch-<session id>` as before. It removes the scratchpad it
+agree on one directory; it makes the scratchpad again when missing (after `/clear`, the end of the former session
+removed it); with none, or one it cannot use, it creates `claude-scratch-<session id>` as before. It removes the scratchpad it
 exported when the session ends and sweeps those of dead sessions it marked. The rule `scratch-files` is dropped: the
-system prompt says where to write. BRE-24 accepts the temporary directory of Claude Code.
+system prompt says where to write. BRE-24 accepts a write in the scratchpad of a session.
 
 ## Consequences
 One directory per interactive session, removed at its end, which Claude Code alone does not do. A headless session

@@ -18,7 +18,7 @@ session gets one scratch directory, the scratchpad Claude Code names in its syst
 ### Behaviour
 
 - **SCR-1** (deterministic) `cardinal run session-scratch start`, run as a `SessionStart` hook, when its input has no `scratchpad_dir` (SCR-11), must create the directory `claude-scratch-<session_id>` (the `session_id` of its input) in the temporary directory of SCR-6, readable by its owner only, and append to the file named by `CLAUDE_ENV_FILE` the line `export TMPDIR='<that directory>'`, so the `Bash` commands of the session write their temporary files in it.
-- **SCR-2** (deterministic) `cardinal run session-scratch end`, run as a `SessionEnd` hook, must remove the directory of the `session_id` of its input with all it holds, and the `scratchpad_dir` of its input when it is the one `start` would export (SCR-11) and holds the `.cardinal-session` of SCR-7, unless it holds a file named `cardinal-keep` (SCR-5).
+- **SCR-2** (deterministic) `cardinal run session-scratch end`, run as a `SessionEnd` hook, must remove the directory of the `session_id` of its input with all it holds, and the absolute `scratchpad_dir` of its input when it is a directory (not a symbolic link) holding the `.cardinal-session` of SCR-7, unless it holds a file named `cardinal-keep` (SCR-5); the `.cardinal-session` goes last, so a removal cut short leaves a directory the sweep of SCR-3 still removes.
 - **SCR-3** (deterministic) `start` must also remove each other directory `claude-scratch-<id>` of the temporary directory whose recorded process (SCR-7) no longer runs, or that records none, and that nothing in it changed for 24 hours (its own modification time and that of each entry it holds), so the directory of a session killed before its `SessionEnd` goes; given a `scratchpad_dir` (SCR-11), the sweep also covers, the same way, each directory `<root>/<project>/<id>/scratchpad` that holds a `.cardinal-session`, `<root>` being the directory three levels above that `scratchpad_dir`, removing the `scratchpad` directory only; never a directory that holds `cardinal-keep`, nor one whose process runs, nor a scratchpad without `.cardinal-session` (one Cardinal never exported).
 - **SCR-4** (deterministic) `start` and `end` must exit 0 and print nothing whatever happens: an unreadable input, a missing `session_id` or one holding a character other than an ASCII letter, a digit, `-` or `_`, an unset `CLAUDE_ENV_FILE` or `CLAUDE_PID` (for `start`: no directory is created, since the sweep could not tell its session alive), a directory that cannot be created, read or removed (left as is), or a directory of the session that already exists and is not a directory of the user readable by them only (a symbolic link included: nothing exported), so that a broken hook never blocks a session.
 - **SCR-5** (deterministic) A directory holding a file named `cardinal-keep` must be left in place by `end` and by the sweep of SCR-3, so an artefact the user wants to read after the session survives it.
@@ -30,7 +30,7 @@ session gets one scratch directory, the scratchpad Claude Code names in its syst
 - **SCR-8** (deterministic) The managed entries of `.claude/settings.json` (`entries/.claude/settings.json` of the source, SYN-29) must hold `cardinal run session-scratch start` as a `SessionStart` hook and `cardinal run session-scratch end` as a `SessionEnd` hook.
 - **SCR-9** (deterministic) withdrawn: the rule `.claude/rules/scratch-files.md` is dropped, the system prompt of Claude Code names the scratchpad and `TMPDIR` points at it (SCR-11, ADR 0036).
 - **SCR-10** (deterministic) The source of Cardinal must declare the feature `session-scratch` (`features.toml`, specs/features.md), made of the two hook entries of SCR-8 and no file, with no `needs`.
-- **SCR-11** (deterministic) When the input of `start` has a `scratchpad_dir` (the scratchpad Claude Code names in its system prompt), absolute and an existing directory of the user readable by them only (not a symbolic link), `start` must export it as `TMPDIR` in the env file and record its process in it (SCR-7) instead of creating `claude-scratch-<session_id>`; a `scratchpad_dir` that fails one of these checks exports nothing and creates nothing (SCR-4).
+- **SCR-11** (deterministic) When the input of `start` has an absolute `scratchpad_dir` (the scratchpad Claude Code names in its system prompt), `start` must create it readable by its owner only when it is missing (the end of the former session removed it, `/clear`), and when it is then a directory of the user readable by them only (not a symbolic link), export it as `TMPDIR` in the env file and record its process in it (SCR-7) instead of creating `claude-scratch-<session_id>`; a `scratchpad_dir` that is relative or fails one of these checks gets no record, and `start` falls back to the directory of SCR-1.
 
 ## Scenarios
 
@@ -60,8 +60,12 @@ session gets one scratch directory, the scratchpad Claude Code names in its syst
 - (SCR-3, SCR-11) Given a scratchpad `<root>/p/a/scratchpad` recording a dead process and unchanged for two days, and
   `<root>/p/b/scratchpad` with no `.cardinal-session`, when a session whose scratchpad is `<root>/p/c/scratchpad`
   starts, then the first `scratchpad` is removed, its parent `<root>/p/a` kept, and the second left.
-- (SCR-11) Given a `scratchpad_dir` that is relative, missing, a symbolic link or readable by others, when `start`
-  runs, then nothing is exported nor created.
+- (SCR-11) Given a `scratchpad_dir` that is relative, a symbolic link or readable by others, when session `s` starts,
+  then `claude-scratch-s` is exported instead and the scratchpad holds no `.cardinal-session`.
+- (SCR-11) Given a `scratchpad_dir` that is missing, when `start` runs, then it is created readable by its owner only
+  and exported.
+- (SCR-2) Given a scratchpad whose mode the agent changed to 0755, when `end` runs, then it is removed; given one
+  holding a file `end` cannot remove, then its `.cardinal-session` is still there.
 - (SCR-2) Given a `scratchpad_dir` with no `.cardinal-session`, when `end` runs, then it is left.
 - (SCR-7) Given a directory of session `s` holding `out.log`, when `s` starts again (resumed) from process `q`, then
   `out.log` is kept and `.cardinal-session` names `q`.

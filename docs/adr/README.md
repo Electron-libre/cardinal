@@ -65,4 +65,4 @@ on purpose, anything a future reader would otherwise undo by accident.
 | [0033. The CLI and the UI share the rules of the worktree state](0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md) | Accepted |
 | [0034. The steering UI hands its terminal to the viewer and the editor](0034-the-steering-ui-hands-its-terminal-to-the-viewer-and-the-editor.md) | Accepted |
 | [0035. The harness leans on Claude Code where a built-in covers the need](0035-the-harness-leans-on-claude-code-where-a-built-in-covers-the-need.md) | Accepted |
-| [0036. The scratch directory of a session is the scratchpad of Claude Code](0036-the-scratch-directory-of-a-session-is-the-scratchpad-of-claude-code.md) | Proposed |
+| [0036. The scratch directory of a session is the scratchpad of Claude Code](0036-the-scratch-directory-of-a-session-is-the-scratchpad-of-claude-code.md) | Accepted |

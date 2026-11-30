@@ -61,6 +61,10 @@ the approach, with a fallback, since `claude -p` has no scratchpad (step 1 findi
    feature test and `just check-cardinal`; makes true SCR-9 (withdrawn), SCR-10 (~80 lines). (autonomous)
 3. [x] BRE-24 accepts `/tmp/claude-<digits>/`: verified by `tests/rule_breaches_scratch.rs`; makes true BRE-24
    (~40 lines). (autonomous)
+4. [x] Docs and fixes of the `high` review of the issue: a missing scratchpad made again (`/clear`), a rejected one
+   falls back to `claude-scratch-<id>`, the record removed last, `end` whatever the mode, BRE-24 limited to the
+   scratchpad itself, ADR 0036 accepted; verified by `tests/session_scratch.rs`, `tests/rule_breaches_scratch.rs`;
+   makes true SCR-11, SCR-2, BRE-24. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -93,3 +97,15 @@ the approach, with a fallback, since `claude -p` has no scratchpad (step 1 findi
 - checks: tests 3/3 `rule_breaches_scratch`, `project-check` green, 21 changed lines.
 - red: BRE-24: `cp x /tmp/claude-1000/p/s/scratchpad/y` gave the finding `/tmp/claude-1000`.
 - Code review: no findings.
+
+## Summary of deliverable 4
+- done: the fixes of the `high` review listed in the plan line; SCR-11, SCR-2, BRE-24 and their scenarios, ADR 0036
+  (accepted), architecture and evaluation docs follow.
+- checks: tests 18/18 `session_scratch`, 3/3 `rule_breaches_scratch`, `project-check` green, 214 changed lines.
+- red: SCR-11: a rejected scratchpad exported nothing (no fallback) and a missing one was not made; SCR-2: a
+  scratchpad set 0755 survived `end`; BRE-24: `touch /tmp/claude-1000/measure` gave no finding.
+- Code review `high` of the issue: 10 findings, 8 fixed here; not fixed: `cardinal-keep` unknown to the agent once
+  the rule is gone (decision 1 a of the plan); not filed: two terminals resuming one session id, where the end of
+  one removes the directory of the other (code-read only, as before this issue).
+- Code review `low` of the fixes: 1 finding, `export` gives true when the env file cannot be appended: kept on
+  purpose (a fallback fails on the same file, the sweep must run), said in its doc comment.

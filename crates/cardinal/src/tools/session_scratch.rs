@@ -36,24 +36,21 @@ pub(super) fn main(args: &[String]) -> u8 {
     let Some(session) = session_id(&event) else {
         return 0;
     };
-    let pad = event["scratchpad_dir"].as_str().map(PathBuf::from);
+    let pad = event["scratchpad_dir"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute());
     let root = temp_root();
     // an empty `TMPDIR` gives a relative path: the directory of the hook, not a temporary one (SCR-6)
-    let own = root
-        .is_absolute()
-        .then(|| root.join(format!("{PREFIX}{session}")));
-    match (args.first().map(String::as_str), pad) {
-        (Some("start"), Some(pad)) => start_pad(&pad, own.is_some().then_some(root.as_path())),
-        (Some("start"), None) => {
-            if let Some(own) = own {
-                start(&root, &own);
-            }
-        }
-        (Some("end"), pad) => {
+    let root = root.is_absolute().then_some(root);
+    let own = root.as_ref().map(|r| r.join(format!("{PREFIX}{session}")));
+    match args.first().map(String::as_str) {
+        Some("start") => start(pad.as_deref(), root.as_deref(), own.as_deref()),
+        Some("end") => {
             if let Some(own) = own {
                 end(&own);
             }
-            if let Some(pad) = pad.filter(|p| private(p) && p.join(OWNER).is_file()) {
+            if let Some(pad) = pad.filter(|p| marked(p)) {
                 end(&pad);
             }
         }
@@ -91,6 +88,11 @@ fn private(dir: &Path) -> bool {
             .is_ok_and(|m| m.is_dir() && m.permissions().mode() & 0o777 == 0o700)
 }
 
+/// Whether `dir` is a directory (not a link) holding the record of SCR-7: one Cardinal exported (SCR-2, SCR-3).
+fn marked(dir: &Path) -> bool {
+    fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) && dir.join(OWNER).is_file()
+}
+
 /// The env file and the process of the session, both required to export a directory (SCR-4).
 fn session_env() -> Option<(std::ffi::OsString, String)> {
     let env_file = std::env::var_os("CLAUDE_ENV_FILE")?;
@@ -99,8 +101,9 @@ fn session_env() -> Option<(std::ffi::OsString, String)> {
     Some((env_file, pid))
 }
 
-/// Records the process in `dir` (SCR-7) and exports `dir` as `TMPDIR`; false when `dir` is not the user's private
-/// directory or the record cannot be written, nothing exported then.
+/// Records the process in `dir` (SCR-7) and exports it as `TMPDIR`; false when `dir` is not the user's private
+/// directory or the record cannot be written, nothing exported then. A failed append to the env file still gives true:
+/// a fallback directory would fail on the same file, and the sweep of SCR-3 must run all the same.
 fn export(dir: &Path, env_file: &std::ffi::OsStr, pid: &str) -> bool {
     // a link, or a directory others may read or that is not the user's (the record cannot be written), is not exported
     if !private(dir) || fs::write(dir.join(OWNER), format!("{pid}\n")).is_err() {
@@ -112,40 +115,59 @@ fn export(dir: &Path, env_file: &std::ffi::OsStr, pid: &str) -> bool {
         .append(true)
         .open(env_file)
         .and_then(|mut f| writeln!(f, "export TMPDIR='{quoted}'"))
-        .is_ok()
+        .ok();
+    true
 }
 
-fn start(root: &Path, dir: &Path) {
+/// Exports the scratchpad Claude Code named (SCR-11), else the directory of SCR-1, then sweeps the scratchpads it
+/// marked and the scratch directories of the dead sessions (SCR-3).
+fn start(pad: Option<&Path>, root: Option<&Path>, own: Option<&Path>) {
     let Some((env_file, pid)) = session_env() else {
         return;
     };
-    fs::DirBuilder::new().mode(0o700).create(dir).ok();
-    if export(dir, &env_file, &pid) {
-        sweep(root, dir);
-    }
-}
-
-/// Exports the scratchpad Claude Code named (SCR-11), then sweeps the marked scratchpads of dead sessions and, when
-/// the hook has an absolute temporary directory, the scratch directories of SCR-1 (SCR-3).
-fn start_pad(pad: &Path, root: Option<&Path>) {
-    let Some((env_file, pid)) = session_env() else {
-        return;
-    };
-    if !export(pad, &env_file, &pid) {
-        return;
-    }
-    if let Some(pads) = pad.ancestors().nth(3) {
+    // a scratchpad removed by the end of the former session (`/clear`) is made again, its parents with it (SCR-11)
+    let on_pad = pad.filter(|p| {
+        let made = fs::DirBuilder::new().recursive(true).mode(0o700).create(p);
+        made.is_ok() && export(p, &env_file, &pid)
+    });
+    let exported = on_pad.or_else(|| {
+        own.filter(|o| {
+            fs::DirBuilder::new().mode(0o700).create(o).ok();
+            export(o, &env_file, &pid)
+        })
+    });
+    if let Some((pad, pads)) = on_pad.and_then(|p| Some((p, p.ancestors().nth(3)?))) {
         sweep_pads(pads, pad);
     }
-    if let Some(root) = root {
-        sweep(root, pad);
+    if let (Some(root), Some(exported)) = (root, exported) {
+        sweep(root, exported);
     }
 }
 
+/// Removes `dir` unless it is kept (SCR-5); its record of SCR-7 goes last, so a removal cut short leaves a directory
+/// the sweep still knows as Cardinal's (SCR-2).
 fn end(dir: &Path) {
-    if dir.is_dir() && !dir.join(KEEP).exists() {
-        fs::remove_dir_all(dir).ok();
+    if !dir.is_dir() || dir.join(KEEP).exists() {
+        return;
     }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name() == OWNER {
+            continue;
+        }
+        let path = entry.path();
+        let removed = if entry.file_type().is_ok_and(|t| t.is_dir()) {
+            fs::remove_dir_all(&path)
+        } else {
+            fs::remove_file(&path)
+        };
+        if removed.is_err() {
+            return;
+        }
+    }
+    fs::remove_dir_all(dir).ok();
 }
 
 /// Removes each `<root>/<project>/<id>/scratchpad` but `own` that Cardinal marked (`.cardinal-session`) and whose
@@ -160,10 +182,7 @@ fn sweep_pads(root: &Path, own: &Path) {
         };
         for session in sessions.flatten() {
             let pad = session.path().join("scratchpad");
-            let marked = pad != own
-                && fs::symlink_metadata(&pad).is_ok_and(|m| m.is_dir())
-                && pad.join(OWNER).is_file();
-            if marked {
+            if pad != own && marked(&pad) {
                 remove_if_stale(&pad);
             }
         }
@@ -182,7 +201,7 @@ fn remove_if_stale(dir: &Path) {
     if alive(pid.trim()) || changed_since(dir, cutoff) {
         return;
     }
-    fs::remove_dir_all(dir).ok();
+    end(dir);
 }
 
 /// Removes each scratch directory of `root` but `own` whose session is dead and that nothing changed in for a day,

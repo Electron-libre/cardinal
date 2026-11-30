@@ -10,7 +10,8 @@ use super::shell;
 /// The rule a literal write under `/tmp` breaks.
 pub(super) const RULE: &str = "scratch-outside-tmpdir";
 
-/// The prefix of the scratch directory of a session (SCR-1), the one place under `/tmp` a session may write to.
+/// The prefix of the scratch directory of a session (SCR-1), under `/tmp` the one place besides the scratchpad of
+/// Claude Code (SCR-11) a session may write to.
 const SESSION_PREFIX: &str = "claude-scratch-";
 
 /// The programs every argument of which is a path they write.
@@ -96,13 +97,18 @@ fn targets(command: &[String]) -> Vec<&str> {
     targets
 }
 
-/// `/tmp/<name>` for a path under `/tmp/` outside the scratch directory of a session and the temporary directory of
-/// Claude Code (`claude-<uid>`, which holds the scratchpad of a session, SCR-11).
+/// `/tmp/<name>` for a path under `/tmp/` outside the scratch directory of a session and the scratchpad of Claude Code
+/// (`/tmp/claude-<uid>/<project>/<session id>/scratchpad`, SCR-11).
 fn scratch_name(path: &str) -> Option<String> {
-    let name = path.strip_prefix("/tmp/")?.split('/').next()?;
-    let claude_code = name
+    let parts: Vec<&str> = path.strip_prefix("/tmp/")?.split('/').collect();
+    let name = parts[0];
+    let scratchpad = name
         .strip_prefix("claude-")
-        .is_some_and(|uid| !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()));
-    (!name.is_empty() && !name.starts_with(SESSION_PREFIX) && !claude_code)
+        .is_some_and(|uid| !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()))
+        && parts.len() > 3
+        && !parts[1].is_empty()
+        && !parts[2].is_empty()
+        && parts[3] == "scratchpad";
+    (!name.is_empty() && !name.starts_with(SESSION_PREFIX) && !scratchpad)
         .then(|| format!("/tmp/{name}"))
 }

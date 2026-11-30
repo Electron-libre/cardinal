@@ -388,7 +388,7 @@ fn a_session_with_a_scratchpad_writes_there_and_it_goes_at_its_end() {
 
 // spec: SCR-11, SCR-4
 #[test]
-fn a_scratchpad_that_is_not_private_and_absolute_is_neither_exported_nor_created() {
+fn a_scratchpad_that_cannot_be_used_falls_back_to_the_directory_of_the_hook() {
     let m = machine();
     let open = m.pad("o");
     std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -396,19 +396,66 @@ fn a_scratchpad_that_is_not_private_and_absolute_is_neither_exported_nor_created
     let link = m.tmp.join("claude-1000/p/l/scratchpad");
     std::fs::create_dir_all(link.parent().unwrap()).unwrap();
     std::os::unix::fs::symlink(&target, &link).unwrap();
-    let missing = m.tmp.join("claude-1000/p/m/scratchpad");
+    let mut exported = Vec::new();
     for (session, pad) in [
         ("o", open.as_path()),
         ("l", link.as_path()),
-        ("m", missing.as_path()),
         ("r", Path::new("claude-1000/p/r/scratchpad")),
     ] {
         assert_eq!(m.start_pad(session, pad).0, Some(0));
-        assert!(!m.scratch(session).exists(), "{session}");
+        assert!(m.scratch(session).is_dir(), "{session}");
+        exported.push(format!(
+            "export TMPDIR='{}'\n",
+            m.scratch(session).display()
+        ));
     }
-    assert_eq!(env_lines(&m), "");
-    assert!(!missing.exists());
+    assert_eq!(env_lines(&m), exported.concat());
     assert!(!target.join(".cardinal-session").exists());
+    assert!(!open.join(".cardinal-session").exists());
+}
+
+// spec: SCR-11
+#[test]
+fn a_missing_scratchpad_is_created_private_and_exported() {
+    // after `/clear`, the end of the former session removed its scratchpad; the new one may name a missing one
+    let m = machine();
+    let pad = m.tmp.join("claude-1000/p/n/scratchpad");
+    assert_eq!(m.start_pad("n", &pad).0, Some(0));
+    let mode = std::fs::metadata(&pad).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o700);
+    assert_eq!(
+        env_lines(&m),
+        format!("export TMPDIR='{}'\n", pad.display())
+    );
+    assert!(!m.scratch("n").exists());
+}
+
+// spec: SCR-2
+#[test]
+fn an_interrupted_end_leaves_the_record_for_the_sweep() {
+    let m = machine();
+    let pad = m.pad("s");
+    m.start_pad("s", &pad);
+    // a directory whose files cannot be removed stops the removal half way
+    let locked = pad.join("locked");
+    std::fs::create_dir(&locked).unwrap();
+    std::fs::write(locked.join("f"), "x").unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).unwrap();
+    assert_eq!(m.end_pad("s", &pad).0, Some(0));
+    let record = pad.join(".cardinal-session").is_file();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(record);
+}
+
+// spec: SCR-2
+#[test]
+fn the_end_removes_its_scratchpad_whatever_its_mode() {
+    let m = machine();
+    let pad = m.pad("s");
+    m.start_pad("s", &pad);
+    std::fs::set_permissions(&pad, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(m.end_pad("s", &pad).0, Some(0));
+    assert!(!pad.exists());
 }
 
 // spec: SCR-2

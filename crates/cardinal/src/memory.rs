@@ -208,18 +208,11 @@ fn rules(tree: &impl Tree, dir: &str, layout: &Layout) -> Vec<String> {
 /// Whether a rule's front matter, closed by its `---` line, has a top-level `paths` key: the rule loads on demand
 /// only.
 fn scoped(rule: &str) -> bool {
-    let mut lines = rule.lines();
-    if lines.next().map(str::trim) != Some("---") {
-        return false;
-    }
-    let mut paths = false;
-    for line in lines {
-        if line.trim() == "---" {
-            return paths;
-        }
-        paths |= line.split_once(':').is_some_and(|(key, _)| key == "paths");
-    }
-    false
+    crate::markdown::front_matter(rule).is_some_and(|(matter, _)| {
+        matter
+            .iter()
+            .any(|line| line.split_once(':').is_some_and(|(key, _)| key == "paths"))
+    })
 }
 
 /// The `@<path>` imports of a memory file, each once: in its text as the `CommonMark` lexer reads it, outside every

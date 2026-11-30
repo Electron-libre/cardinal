@@ -1,6 +1,6 @@
 //! The Markdown scanning of the tools: the fenced code blocks of QUA-12, read by hand, and one walk of `pulldown-cmark`
 //! that says of each line whether it lies in a code block or an HTML comment, where its code spans are and which
-//! paragraph it belongs to (RMP-1, CLR-8).
+//! paragraph it belongs to (RMP-1, CLR-8), and the front matter every tool splits a Markdown file by.
 
 use std::ops::Range;
 
@@ -52,6 +52,29 @@ pub(crate) fn open_fence<'a>(lines: impl IntoIterator<Item = &'a str>) -> Option
             next_fence(open.map(|(f, _)| f), line).map(|f| open.map_or((f, i), |(_, at)| (f, at)));
     }
     open.map(|(_, at)| at)
+}
+
+/// The front matter of `text`: the lines between a first line `---` and the next `---` line, without their line
+/// endings, and the byte offset of the body after the closing line. A delimiter is `---` followed by spaces or tabs
+/// at most (a CRLF ending read as such); an indented `---` delimits nothing. `None` when `text` opens no front matter
+/// or leaves it unclosed.
+pub(crate) fn front_matter(text: &str) -> Option<(Vec<&str>, usize)> {
+    let delimiter = |l: &str| l.trim_end() == "---";
+    let mut lines = text.split_inclusive('\n');
+    let first = lines.next()?;
+    if !delimiter(first) {
+        return None;
+    }
+    let (mut at, mut matter) = (first.len(), Vec::new());
+    for l in lines {
+        at += l.len();
+        if delimiter(l) {
+            return Some((matter, at));
+        }
+        let l = l.strip_suffix('\n').unwrap_or(l);
+        matter.push(l.strip_suffix('\r').unwrap_or(l));
+    }
+    None
 }
 
 /// What the `CommonMark` reading of a text says of one of its lines (RMP-1): whether it lies in a code block, whether it
@@ -266,4 +289,51 @@ fn html_comments(text: &str, block: Range<usize>) -> Vec<Range<usize>> {
         at = end;
     }
     comments
+}
+
+#[cfg(test)]
+mod tests {
+    use super::front_matter;
+
+    #[test]
+    fn front_matter_splits_the_lines_and_the_body() {
+        let text = "---\nid: ABC\nstatus: draft\n---\n# Body\n";
+        assert_eq!(
+            front_matter(text),
+            Some((
+                vec!["id: ABC", "status: draft"],
+                text.find("# Body").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn front_matter_delimiters_ignore_trailing_spaces_and_crlf() {
+        let text = "--- \r\npriority: low\r\n---\t\r\nbody\r\n";
+        assert_eq!(
+            front_matter(text),
+            Some((vec!["priority: low"], text.find("body").unwrap()))
+        );
+    }
+
+    #[test]
+    fn front_matter_needs_an_unindented_opening_and_closing_line() {
+        assert_eq!(front_matter(" ---\nid: ABC\n---\n"), None);
+        assert_eq!(front_matter("---\nid: ABC\n  ---\n"), None);
+    }
+
+    #[test]
+    fn front_matter_left_unclosed_is_none() {
+        assert_eq!(front_matter("---\nname: x\ndescription: y\n"), None);
+        assert_eq!(front_matter("# Title\n---\n"), None);
+        assert_eq!(front_matter(""), None);
+    }
+
+    #[test]
+    fn front_matter_closed_on_the_last_line_has_an_empty_body() {
+        assert_eq!(
+            front_matter("---\nid: ABC\n---"),
+            Some((vec!["id: ABC"], 15))
+        );
+    }
 }

@@ -44,10 +44,11 @@ readers. Pure refactor, no spec: only the delimiter rule of the edge cases moves
    `priority`, `on_hold`, `depends_on`, `milestone` move unchanged to `crates/cardinal/src/tools/issue_file.rs`,
    `next_issue`, `check_issue`, `delivered_quality` re-pointed; verified by the existing tests (`just check`).
    (autonomous)
-2. [ ] One front-matter reader: `markdown::front_matter(text)` returns the front-matter lines and the offset of the
+2. [x] One front-matter reader: `markdown::front_matter(text)` returns the front-matter lines and the offset of the
    body (`None` when the file opens none or leaves it unclosed), its `---` delimiter the line trimmed of its end
    (trailing spaces, CRLF), used by `issue_file`, `check_specs`, `memory::scoped`, `fixed_context::description_bytes`;
    verified by unit tests of `markdown.rs` (trailing spaces, CRLF, indented `---`, unclosed) and the existing tests.
+   (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -67,6 +68,23 @@ readers. Pure refactor, no spec: only the delimiter rule of the edge cases moves
 | code review | low |
 
 - red: none (pure move, the existing tests guard it)
+- Code review: no findings
+- not verified: nothing
+- decisions needed: none
+
+## Summary 2
+- done: `markdown::front_matter` splits the front matter for `issue_file`, `check_specs`, `memory::scoped` and
+  `fixed_context::description_bytes`; one delimiter rule (decisions 1 a, 2 a).
+
+| check | result |
+|---|---|
+| tests | `just check` green, 5 new unit tests in `markdown.rs` |
+| lint | clean |
+| specs | unchanged, check green |
+| docs | module doc of `markdown.rs` |
+| code review | low |
+
+- red: none (refactor, no spec id): the unit tests failed with `unresolved import super::front_matter` before the code
 - Code review: no findings
 - not verified: nothing
 - decisions needed: none

@@ -276,24 +276,12 @@ fn parse(
         bytes: text.len() as u64,
         intent: 0,
     };
-    let lines: Vec<&str> = text.lines().collect();
-    let close = lines
-        .iter()
-        .skip(1)
-        .position(|l| l.trim() == "---")
-        .map(|p| p + 1);
-    if lines.first().map(|l| l.trim()) != Some("---") || close.is_none() {
+    let Some((matter, _)) = crate::markdown::front_matter(text) else {
         problem(out, file, "no front matter (`---` ... `---`)");
         return spec;
-    }
-    read_front_matter(
-        root,
-        file,
-        &lines[1..close.unwrap_or(0)],
-        &mut spec,
-        out,
-        warn,
-    );
+    };
+    read_front_matter(root, file, &matter, &mut spec, out, warn);
+    let lines: Vec<&str> = text.lines().collect();
     let walk = crate::markdown::walk(&lines);
     let prose = walk.prose(&lines);
     for section in SECTIONS {

@@ -36,26 +36,7 @@ pub(super) fn names_section(line: &str, name: &str) -> bool {
 
 /// The text of the issue `text` after its front matter (all of it when it opens none): where its headings are read.
 pub(super) fn body(text: &str) -> &str {
-    &text[split_front_matter(text).map_or(0, |(_, _, body)| body)..]
-}
-
-/// The lines of the front matter of `text` (between a first line `---` and the next `---`, line endings kept) and
-/// the offsets of its closing line and of the body; `None` when the file opens no closed front matter.
-fn split_front_matter(text: &str) -> Option<(Vec<&str>, usize, usize)> {
-    let mut lines = text.split_inclusive('\n');
-    let first = lines.next()?;
-    if first.trim_end() != "---" {
-        return None;
-    }
-    let (mut at, mut matter) = (first.len(), Vec::new());
-    for l in lines {
-        if l.trim_end() == "---" {
-            return Some((matter, at, at + l.len()));
-        }
-        at += l.len();
-        matter.push(l);
-    }
-    None
+    &text[crate::markdown::front_matter(text).map_or(0, |(_, body)| body)..]
 }
 
 /// `value` without the single (a doubled `'` inside stands for one) or double quotes around it.
@@ -73,7 +54,7 @@ fn unquote(value: &str) -> String {
 
 /// The value of `key` in the front matter of `text`, unquoted.
 pub(super) fn front_matter(text: &str, key: &str) -> Option<String> {
-    let (matter, _, _) = split_front_matter(text)?;
+    let (matter, _) = crate::markdown::front_matter(text)?;
     matter
         .iter()
         .find_map(|l| l.strip_prefix(key)?.strip_prefix(':'))

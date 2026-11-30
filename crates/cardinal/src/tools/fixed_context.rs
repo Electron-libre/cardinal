@@ -119,13 +119,12 @@ impl Tree for CommitTree<'_> {
 /// a value over several lines (a `>` or `|` block, or continuation lines), blank lines included, counted with one byte
 /// per line break.
 pub(crate) fn description_bytes(skill: &str) -> u64 {
-    let mut lines = skill.lines();
-    if lines.next().map(str::trim) != Some("---") {
+    let Some((matter, _)) = crate::markdown::front_matter(skill) else {
         return 0;
-    }
+    };
     let mut values: Vec<Vec<&str>> = Vec::new();
     let mut counted = false;
-    for line in lines.take_while(|l| l.trim() != "---") {
+    for line in matter {
         if line.trim().is_empty() || line.starts_with(char::is_whitespace) {
             if counted {
                 values.last_mut().unwrap().push(line.trim());

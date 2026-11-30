@@ -43,3 +43,39 @@ Lean on Claude Code
 * `crates/cardinal/src/tools/session_scratch.rs`, `crates/cardinal/src/tools/scratch_writes.rs`,
   `files/.claude/rules/scratch-files.md`.
 * `inventory_the_overlaps_with_claude_code`, which may decide it first.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+One scratch directory per session: the hook exports the scratchpad of Claude Code as `TMPDIR` when its input names
+one (`scratchpad_dir`), else keeps its own; the rule `scratch-files` goes, BRE-24 accepts the scratchpad. Option 2 of
+the approach, with a fallback, since `claude -p` has no scratchpad (step 1 findings in ADR 0036).
+
+## Plan
+1. [x] Hook on the scratchpad: `start` exports and marks the `scratchpad_dir` of its input, `end` removes it, the
+   sweep covers the marked scratchpads of dead sessions; ADR 0036 and the spec drafts; verified by
+   `tests/session_scratch.rs`; makes true SCR-11, SCR-1, SCR-2, SCR-3, SCR-7, SCR-H3 (~300 lines). (autonomous)
+2. [ ] Drop the rule `scratch-files`: `files/` and its copy, `features.toml`, the docs that name it; verified by the
+   feature test and `just check-cardinal`; makes true SCR-9 (withdrawn), SCR-10 (~80 lines).
+3. [ ] BRE-24 accepts `/tmp/claude-<digits>/`: verified by `tests/rule_breaches_scratch.rs`; makes true BRE-24
+   (~40 lines).
+
+## Decisions
+- Mode: autonomous
+- Base commit: 397f0d16db387ef65b5a1508a95a5ed8b549e34d
+- `cardinal-keep` (SCR-5) stays, documented only in the spec (1 a).
+- The rule `scratch-files` is dropped, not slimmed (2 a).
+
+## Summary of deliverable 1
+- done: `start` exports and marks the `scratchpad_dir` of its input instead of creating `claude-scratch-<id>`, `end`
+  removes it, the sweep covers the marked scratchpads of dead sessions; architecture rows, ADR 0036, spec drafts.
+- checks: tests 15/15 `session_scratch`, `project-check` green, 353 changed lines, no file over its limit.
+- red: SCR-H3, SCR-11, SCR-3: `TMPDIR` exported `.../claude-scratch-s` instead of `.../claude-1000/p/s/scratchpad`;
+  the dead marked scratchpad was not swept.
+- Code review: 1 finding. A scratchpad not 0700 exports nothing, with no fallback to `claude-scratch-<id>`: not fixed, Claude Code
+  creates it 0700 (observed; its code refuses another mode for its temporary root) and SCR-11 refuses such a directory
+  on purpose.
+- not verified: the `scratchpad_dir` of an interactive session's `SessionEnd` input (read from the binary of Claude
+  Code 2.1.332 as a field of the common hook input; the scratchpad exists before `SessionStart` runs).

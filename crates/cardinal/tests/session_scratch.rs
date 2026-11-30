@@ -328,6 +328,131 @@ fn a_resumed_session_keeps_its_files() {
     );
 }
 
+/// A start or end event of `session` whose input names `scratchpad`.
+fn pad_event(session: &str, scratchpad: &Path) -> String {
+    serde_json::json!({"session_id": session, "scratchpad_dir": scratchpad, "hook_event_name": "SessionStart"})
+        .to_string()
+}
+
+impl Machine {
+    /// The scratchpad Claude Code made for `session` of project `p`, readable by its owner only.
+    fn pad(&self, session: &str) -> PathBuf {
+        let dir = self.tmp.join(format!("claude-1000/p/{session}/scratchpad"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        dir
+    }
+
+    fn start_pad(&self, session: &str, pad: &Path) -> (Option<i32>, String, String) {
+        run(
+            "start",
+            &pad_event(session, pad),
+            &self.tmp,
+            Some(&self.env_file),
+            &live(),
+        )
+    }
+
+    fn end_pad(&self, session: &str, pad: &Path) -> (Option<i32>, String, String) {
+        run(
+            "end",
+            &pad_event(session, pad),
+            &self.tmp,
+            Some(&self.env_file),
+            &live(),
+        )
+    }
+}
+
+// spec: SCR-H3, SCR-11, SCR-2, SCR-7
+#[test]
+fn a_session_with_a_scratchpad_writes_there_and_it_goes_at_its_end() {
+    let m = machine();
+    let pad = m.pad("s");
+    let silent = (Some(0), String::new(), String::new());
+    assert_eq!(m.start_pad("s", &pad), silent);
+    assert_eq!(
+        env_lines(&m),
+        format!("export TMPDIR='{}'\n", pad.display())
+    );
+    assert_eq!(
+        std::fs::read_to_string(pad.join(".cardinal-session")).unwrap(),
+        format!("{}\n", live())
+    );
+    assert!(!m.scratch("s").exists());
+    std::fs::write(pad.join("out.log"), "x").unwrap();
+    assert_eq!(m.end_pad("s", &pad), silent);
+    assert!(!pad.exists());
+    assert!(pad.parent().unwrap().is_dir());
+}
+
+// spec: SCR-11, SCR-4
+#[test]
+fn a_scratchpad_that_is_not_private_and_absolute_is_neither_exported_nor_created() {
+    let m = machine();
+    let open = m.pad("o");
+    std::fs::set_permissions(&open, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let target = m.pad("t");
+    let link = m.tmp.join("claude-1000/p/l/scratchpad");
+    std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let missing = m.tmp.join("claude-1000/p/m/scratchpad");
+    for (session, pad) in [
+        ("o", open.as_path()),
+        ("l", link.as_path()),
+        ("m", missing.as_path()),
+        ("r", Path::new("claude-1000/p/r/scratchpad")),
+    ] {
+        assert_eq!(m.start_pad(session, pad).0, Some(0));
+        assert!(!m.scratch(session).exists(), "{session}");
+    }
+    assert_eq!(env_lines(&m), "");
+    assert!(!missing.exists());
+    assert!(!target.join(".cardinal-session").exists());
+}
+
+// spec: SCR-2
+#[test]
+fn the_end_leaves_a_scratchpad_cardinal_never_exported() {
+    let m = machine();
+    let pad = m.pad("s");
+    std::fs::write(pad.join("out.log"), "x").unwrap();
+    assert_eq!(m.end_pad("s", &pad).0, Some(0));
+    assert!(pad.join("out.log").is_file());
+    // a kept one stays too
+    m.start_pad("k", &m.pad("k"));
+    let kept = m.pad("k");
+    std::fs::write(kept.join("cardinal-keep"), "").unwrap();
+    assert_eq!(m.end_pad("k", &kept).0, Some(0));
+    assert!(kept.is_dir());
+}
+
+// spec: SCR-3, SCR-11
+#[test]
+fn the_start_sweeps_the_marked_scratchpads_of_dead_sessions() {
+    let m = machine();
+    let marked = |session: &str, pid: Option<&str>, hours: u64| {
+        let pad = m.pad(session);
+        std::fs::write(pad.join("out.log"), "x").unwrap();
+        if let Some(pid) = pid {
+            std::fs::write(pad.join(".cardinal-session"), format!("{pid}\n")).unwrap();
+        }
+        age(&pad, hours);
+        pad
+    };
+    let dead = marked("a", Some(DEAD), 48);
+    let unmarked = marked("b", None, 48);
+    let running = marked("c", Some(&live()), 48);
+    let recent = marked("d", Some(DEAD), 1);
+    let own = m.pad("s");
+    assert_eq!(m.start_pad("s", &own).0, Some(0));
+    assert!(!dead.exists());
+    assert!(dead.parent().unwrap().is_dir());
+    for kept in [&unmarked, &running, &recent, &own] {
+        assert!(kept.is_dir(), "{}", kept.display());
+    }
+}
+
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

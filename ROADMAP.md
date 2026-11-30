@@ -108,6 +108,6 @@ The work done before this file existed is in `issues/done/`.
 - State: in issues
 - Issues:
   - [inventory_the_overlaps_with_claude_code](issues/done/inventory_the_overlaps_with_claude_code.md)
-  - [write_scratch_files_to_the_scratchpad_of_claude_code](issues/write_scratch_files_to_the_scratchpad_of_claude_code.md)
+  - [write_scratch_files_to_the_scratchpad_of_claude_code](issues/done/write_scratch_files_to_the_scratchpad_of_claude_code.md)
   - [slim_the_issue_workflow_skill](issues/done/slim_the_issue_workflow_skill.md)
   - [drop_the_instructions_the_claude_code_prompt_already_gives](issues/drop_the_instructions_the_claude_code_prompt_already_gives.md)

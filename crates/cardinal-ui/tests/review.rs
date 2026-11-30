@@ -404,3 +404,47 @@ fn a_new_tab_that_fails_is_named() {
     assert_eq!(code, Some(1));
     assert!(err.contains("zellij action new-tab"), "{err}");
 }
+
+// spec: SUR-2
+#[test]
+fn a_worktree_directory_gone_is_named() {
+    let p = project("foo");
+    std::fs::remove_dir_all(&p.ws).unwrap();
+    let (code, _, err) = p.review("foo", true);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains(&format!("foo: worktree {} gone", p.ws.display())),
+        "{err}"
+    );
+    assert_eq!(p.log(), "");
+}
+
+// spec: SUR-2, SUR-3
+#[test]
+fn a_git_status_that_fails_is_named_not_taken_for_a_session_at_work() {
+    let mut p = project("foo");
+    let pid = p.session(true, false);
+    std::fs::write(p.ws.join(".git"), "gitdir: /nonexistent\n").unwrap();
+    let (code, _, err) = p.review("foo", true);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("git status"), "{err}");
+    assert!(!err.contains("works in"), "{err}");
+    assert!(alive(pid), "the session still runs");
+}
+
+// spec: SUR-2
+#[test]
+fn the_usage_line_names_review() {
+    let p = project("foo");
+    let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .args(["--bogus"])
+        .current_dir(&p.repo)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("--review <stem>"),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

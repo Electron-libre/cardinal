@@ -22,6 +22,9 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
         .find(|w| w.branch.as_deref() == Some(branch.as_str()))
         .ok_or_else(|| format!("{stem}: no linked worktree on branch {branch}"))?;
     let path = Path::new(&target.path);
+    if !path.exists() {
+        return Err(format!("{stem}: worktree {} gone", path.display()));
+    }
     match pulls::pull(root, &branch) {
         Some(pull) if pull.state == "open" => {}
         Some(pull) => {
@@ -43,17 +46,16 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
     if skill_tab::running(root, &tab, &message) {
         return Err(format!("a tab {tab} is already open"));
     }
+    // a git that fails is named, never taken for a session at work
+    git(path, &["status", "--porcelain"])?;
+    // the end alone decides whether the session only waits: one back at work meanwhile is refused, never left running
+    let mut done = end::end_waiting(root, stem, &branch)?;
     if let Some(session) = target.session.as_ref().filter(|s| s.alive) {
-        let clean = git(path, &["status", "--porcelain"]).is_ok_and(|out| out.trim().is_empty());
-        if session.waiting.is_none() || !clean {
-            return Err(format!(
-                "session {} works in {}",
-                session.id,
-                path.display()
-            ));
+        if !done.contains(&format!("ended session {}", session.id)) {
+            let works = format!("session {} works in {}", session.id, path.display());
+            return Err(end::failed(&done, works));
         }
     }
-    let mut done = end::end_waiting(root, stem, &branch)?;
     let dir = skill_tab::open(path, &tab, &message).map_err(|e| end::failed(&done, e))?;
     done.push(format!("started the review of {stem} in {dir}"));
     Ok(done.join("; "))

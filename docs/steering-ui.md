@@ -376,16 +376,16 @@ while its tab still runs that `claude` (`zellij action list-panes`).
 
 ### Review of a pull request
 
-`w` on an issue of the queue, or `cardinal-ui --review <stem>`, on an issue closed on its branch (`merge pending`) whose pull request is open, opens a
-zellij tab `review-<stem>` in the linked worktree that has that branch checked out, running `claude
-"/review-pull-request <stem>"`: the skill reviews the pull request, fixes and pushes; its report names the
-`/merge-pull-request` the user then types in the same tab, where the merge waits for their confirmation. The session
+`w` on an issue of the queue, or `cardinal-ui --review <stem>`, on an issue closed on its branch (`merge pending`) whose
+pull request is open, opens a zellij tab `review-<stem>` in the linked worktree that has that branch checked out,
+running `claude "/review-pull-request <stem>"`: the skill reviews the pull request, fixes and pushes; its report names
+the `/merge-pull-request` the user then types in the same tab, where the merge waits for their confirmation. The session
 of the issue that only waits for the user in that worktree (its wait mark, a clean worktree) is ended first, its tab
-closed, as before the rebase of a merge; the line then starts with what that end did. Nothing opens (exit 1, saying
-why) outside zellij, on an issue not `merge pending`, a branch no linked worktree has checked out, a pull request
-merged, closed or not read (`gh pr list --head <branch>`, 10 s), a worktree without `skill:review-pull-request`, a
-`review-<stem>` tab still running that `claude`, or a session at work there (no wait mark) or a dirty worktree.
-The end of the worktree (`e`) closes that tab too.
+closed, as before the rebase of a merge; the line then starts with what that end did. Nothing opens (exit 1, saying why)
+outside zellij, on an issue not `merge pending`, a branch no linked worktree has checked out or whose directory is gone,
+a pull request merged, closed or not read (`gh pr list --head <branch>`, 10 s), a worktree without
+`skill:review-pull-request`, a `review-<stem>` tab still running that `claude`, or a session at work there (no wait
+mark) or a dirty worktree. The end of the worktree (`e`) closes that tab too.
 
 ### Help line, palette and status line
 

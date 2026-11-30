@@ -60,6 +60,8 @@ merge stays a message the user types in that tab (the skill was split in two). T
 2. [x] The key `w`, its help line and palette entry, run as a task; verified by the tests of `keys.rs`, `help.rs` and
    a `--print` of the help line; makes true SUR-1, SUA-6, SUA-15, SUP-1, STU-3. (autonomous)
 3. [x] The end of SUE-4 also closes the tab `review-<stem>`; verified by `tests/end.rs`; makes true SUE-4. (autonomous)
+4. [x] The fixes of the `high` review: the waiting session decided once, by the end; a worktree directory gone and a
+   failing `git status` named; `--review` in the usage line; verified by `tests/review.rs`; makes true SUR-2, SUR-3. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -130,3 +132,26 @@ merge stays a message the user types in that tab (the skill was split in two). T
 - not verified: a real zellij session.
 - decisions needed: none.
 
+## Deliverable 4: the fixes of the `high` review
+- done: `--review` runs `git status` in the worktree (a failure is named), lets `end::end_waiting` alone decide
+  whether the session only waits and refuses `session <id> works in <path>` when it did not end it, names a worktree
+  directory gone (added to SUR-2); `--review <stem>` in the usage line.
+
+| check | result |
+|---|---|
+| tests | `tests/review.rs` 14 pass (3 new) |
+| lint, project check | pass |
+| specs | `check-specs`: no line on the specs changed |
+| docs | `docs/steering-ui.md` |
+| code review | see below |
+
+- red: SUR-2, SUR-3: `the skill review-pull-request is turned off` for a directory gone; exit 0 with a git that fails
+  in the worktree; the usage line without `--review <stem>`.
+- `high` review: 5 findings. Fixed here: the race of a session back at work between the check and the end, the
+  usage line, the directory gone, the failing `git status`. Not fixed: a closed review tab counted as the signal of
+  the lock's session (`end.rs`): with the race fixed, the review tab's `claude` is the lock's session; were it not,
+  the end refuses after 10 s and removes nothing.
+- not verified: the race itself (no deterministic test: the fix makes one place decide).
+- Code review (`low`): no findings (its doubt on a dirty worktree: `end_waiting` ends no session there, the test
+  of a dirty worktree passes).
+- decisions needed: none.

@@ -51,7 +51,7 @@ mod zellij;
 use std::path::Path;
 
 const USAGE: &str =
-    "usage: cardinal-ui [--print | --start <stem> | --merge <stem> | --end <stem> | --end-merged | --release | --prioritize | --audit | --cut <milestone>]";
+    "usage: cardinal-ui [--print | --start <stem> | --merge <stem> | --review <stem> | --end <stem> | --end-merged | --release | --prioritize | --audit | --cut <milestone>]";
 
 /// Reads the project, with whether a measure runs and the error of the last one.
 fn read(measuring: bool, measure_error: Option<String>) -> screen::View {

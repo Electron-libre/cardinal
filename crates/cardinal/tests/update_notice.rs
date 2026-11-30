@@ -140,8 +140,10 @@ fn an_empty_or_relative_cache_home_reads_the_cache_of_home() {
     // `$HOME/.cache` is the cache `update` filled through the absolute `XDG_CACHE_HOME` of the home
     std::os::unix::fs::symlink(home.cache(), home.path().join(".cache")).unwrap();
 
-    // the second run reads the record the first one wrote
     for value in ["cache", ""] {
+        for record in records(&home) {
+            std::fs::remove_file(record).unwrap();
+        }
         let run = hook_env(&home, root.path(), &[("XDG_CACHE_HOME", value)]);
 
         assert_eq!(run.stdout, notice("v5.1.0"), "XDG_CACHE_HOME={value:?}");

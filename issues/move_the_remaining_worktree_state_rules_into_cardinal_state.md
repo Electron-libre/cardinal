@@ -74,6 +74,10 @@ gives an empty trunk in both callers of `list.first()`: no behaviour change ther
    `session-wait`, `workspace-lock`, `rebase-issue` and the UI's `session_of`; verified by a round-trip unit test
    and the existing tests of SWT and STU-13 (refactor). (autonomous)
 
+4. [x] Fixes of the `high` review: the UPN-10 test queries with each value, the crate doc lists every shared rule,
+   `Wait::text` writes one line per key, `work` says why it reads only the session, the install script header names
+   the cache rule; verified by `project-check` and the unit test of `Wait`. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: ac25fc31ab4191319749a41ace05cfd048091e54
@@ -129,5 +133,33 @@ done: `Wait` (`parse`/`text`), `LOCK_FILE` and `WAIT_FILE` in `cardinal-state`, 
 
 red: none (refactor: the unit test failed to compile before the code, `cannot find struct Wait`)
 Code review: no findings
+not verified: none
+decisions needed: none
+
+## Summary of deliverable 4 (high review of the issue)
+done: fixes of the `high` review of `ac25fc3..HEAD`; docs of the whole issue checked by `update-docs` (no further
+change: `docs/architecture.md`, `docs/steering-ui.md`, `CLAUDE.md` already updated; ADR 0033 unchanged, its decision
+covers the added rules).
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` passes |
+| lint | clippy `-D warnings` clean |
+| specs | `check-specs` passes |
+| docs | install script header (and its synced copy), `cardinal-state` crate doc |
+| code review | high: 6 findings; low on the fixes: no findings |
+
+red: none (review fixes; the multiline case of the `Wait` test was written with its fix)
+Code review: 6 findings
+- UPN-10 test read the record of the first run for the empty value: fixed, each value runs on an empty record directory.
+- crate doc of `cardinal-state` out of date: fixed.
+- `Wait::text` wrote a newline of the session or reason as is: fixed, one line per key; the caller keeps its own
+  replace to compare with an earlier mark.
+- `work` reads only the `session` line while the other readers use `Wait::parse`: kept on purpose (a mark of the
+  session with a bad `since` must still go at its end, no reader shows it), said in its doc.
+- `end.rs` (`end_waiting`, `end_on`) still finds the worktree of a branch by hand: not fixed, they search the UI's own
+  `source::Worktree` (session and merge state, a `String` path), a one-line equality; sharing it needs a generic
+  predicate for no rule beyond `==`. not filed: no case shows a drift.
+- install script header named `~/.cache` only: fixed (pre-existing).
 not verified: none
 decisions needed: none

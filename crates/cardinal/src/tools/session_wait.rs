@@ -71,6 +71,7 @@ fn reason(event: &serde_json::Value) -> String {
 /// Writes the mark whole: a temporary file beside it, renamed over it (SWT-3); a mark of the same session keeps the
 /// time its wait began (SWT-1).
 fn wait(mark: &Path, session: &str, reason: &str) {
+    // as `Wait::text` writes it, to compare with the session of an earlier mark
     let session = session.replace('\n', " ");
     let earlier = fs::read_to_string(mark)
         .ok()
@@ -94,7 +95,8 @@ fn wait(mark: &Path, session: &str, reason: &str) {
     }
 }
 
-/// Removes the mark when it names `session` (SWT-2).
+/// Removes the mark when it names `session` (SWT-2), also one with no valid `since` that `Wait::parse` refuses: no
+/// reader shows it, and it must not outlive the wait of its session.
 fn work(mark: &Path, session: &str) {
     let Ok(text) = fs::read_to_string(mark) else {
         return;

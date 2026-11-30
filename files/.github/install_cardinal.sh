@@ -1,9 +1,9 @@
 #!/usr/bin/env sh
 # Put on the CI path the `cardinal` of the revision `.claude/cardinal.toml` pins, without Rust when the source
 # publishes it (ADR 0010): the release asset of the commit, checked against its SHA-256, goes where `cardinal run`
-# looks for it (`~/.cache/cardinal/bin/<commit>/<target>`). Otherwise `cargo install`: from the git
-# source at `rev` (into that same place when `rev` is a commit, so `cardinal run` does not build it again), or from the
-# crate of a local source in this repository. Run from the top of the work tree by the jobs of `cardinal.yml`.
+# looks for it (`<cache>/cardinal/bin/<commit>/<target>`, `<cache>` an absolute `XDG_CACHE_HOME`, else `~/.cache`).
+# Otherwise `cargo install`: from the git source at `rev` (into that same place when `rev` is a commit, so `cardinal
+# run` does not build it again), or from the crate of a local source in this repository. Run from the top of the work tree by the jobs of `cardinal.yml`.
 set -eu
 
 config=.claude/cardinal.toml

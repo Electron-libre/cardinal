@@ -35,3 +35,43 @@ expected outcome: each text below matches the code (or the code is changed where
 
 # Resources
 * `docs/architecture.md`, `entries/.claude/settings.json`, `crates/cardinal/src/check.rs`
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+Make `docs/architecture.md`, CLS-7, SYN-23, SYN-28, UPN-11 and the comment of `check-commits` say what the code
+does; no behaviour changes. The `CI=false` case gets a test for each of the three requirements that read `CI`.
+Out of scope: splitting `specs/sync.md`, which `check-specs` says outgrows a `spec_max_*` bound.
+
+## Plan
+1. [x] Docs and specs in step: the UI module table gains `clock.rs` and `limits.rs`, the allow rules name
+   `Bash(cardinal check)`, the tools of "Parallel issues" name `rebase-issue`; CLS-7 cites the line of NXT-12;
+   SYN-23, SYN-28 and UPN-11 state the `CI` rule of `in_ci`; the comment of `check-commits` no longer says the CI
+   runs it (then `just sync`); verified by tests that run `check`, `sync` and the hook with `CI=false` and get the
+   gate report, the retention warning and the notice; makes true SYN-23, SYN-28, UPN-11 (amended), CLS-7 (reworded). (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: dad5be45165a43adc2cffbb5bcfe3e016b147206
+- `specs/sync.md` is not split here (answer 1 a).
+- The amended specs stay `accepted`: the requirements are reworded, not added, and stay traced.
+
+## Summary of deliverable 1
+- done: architecture doc (UI modules `limits.rs` and `clock.rs`, allow rule `Bash(cardinal check)`, `rebase-issue`),
+  CLS-7, SYN-23, SYN-28, UPN-11 and the comment of `check-commits` in step with the code; `CI` set to an empty
+  value, `0` or `false` tested for the three requirements that read it.
+
+| check | result |
+|---|---|
+| tests | pass (`project-check`) |
+| lint | pass |
+| specs | pass (`check-specs`, warnings of other specs only) |
+| docs | updated (`docs/architecture.md`), stale names grepped |
+| code review | low, see below |
+
+- red: none (the code already read `CI` that way: the new tests lock the rule, they were green before any change)
+- Code review: no findings
+- not verified: none
+- decisions needed: none

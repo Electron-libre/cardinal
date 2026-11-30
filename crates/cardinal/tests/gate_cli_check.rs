@@ -35,6 +35,11 @@ fn check_reports_a_missing_or_modified_gate() {
     assert_problems(&check(&home, &root, false), &[MISSING]);
     // a fresh clone of a CI run has no git hooks
     assert_problems(&check(&home, &root, true), &[]);
+    // an empty `CI`, `0` or `false` is no CI run
+    for value in ["", "0", "FALSE", " false "] {
+        let run = home.harness_env(root.path(), &["check"], &[("CI", value)]);
+        assert_problems(&run, &[MISSING]);
+    }
 
     // a hook of the user without ours is a missing gate too
     user_hook(&root, 0);

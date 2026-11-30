@@ -212,6 +212,15 @@ fn says_nothing_of_the_retention_under_ci() {
         assert_eq!(run.code, Some(0), "{args:?}: {run:?}");
         assert!(retention(&run).is_empty(), "{args:?}: {run:?}");
     }
+    // an empty `CI`, `0` or `false` is no CI run
+    for value in ["", "0", "False"] {
+        let mut cmd = home.command();
+        cmd.args(["check", "--root"])
+            .arg(root.path())
+            .env("CI", value);
+        let run = output(cmd, "");
+        assert!(!retention(&run).is_empty(), "CI={value:?}: {run:?}");
+    }
 }
 
 // spec: FEA-28

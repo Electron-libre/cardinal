@@ -348,6 +348,11 @@ fn ci_a_linked_worktree_or_uncommitted_work_print_nothing() {
     assert_eq!(hook(&home, root.path()).stdout, notice("v5.1.0"));
 
     assert_eq!(hook_env(&home, root.path(), &[("CI", "true")]).stdout, "");
+    // an empty `CI`, `0` or `false` is no CI run
+    for value in ["", "0", "false"] {
+        let run = hook_env(&home, root.path(), &[("CI", value)]);
+        assert_eq!(run.stdout, notice("v5.1.0"), "CI={value:?}");
+    }
 
     let resumed = serde_json::json!({"cwd": root.path(), "source": "resume"}).to_string();
     assert_eq!(hook_input(&home, root.path(), &[], &resumed).stdout, "");

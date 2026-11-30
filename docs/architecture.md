@@ -181,7 +181,7 @@ FEA-23, FEA-35, RDH-6, UPN-12, SCR-10, [`features.md`](../specs/features.md)); `
 Claude Code runs a hook only once declared in `.claude/settings.json`, which is seeded and then owned by the project.
 The source therefore declares what it manages in `entries/.claude/settings.json`: the hooks above, the
 `permissions.deny` rules of the review waiver, its recipe and its tool ([ADR 0007](adr/0007-sync-manages-entries-of-the-seeded-settings.md),
-`crates/cardinal/src/entries.rs`) and the `permissions.allow` rule `Bash(cardinal run *)` the managed skills need
+`crates/cardinal/src/entries.rs`) and the `permissions.allow` rules `Bash(cardinal run *)` and `Bash(cardinal check)` the managed skills need
 ([ADR 0013](adr/0013-sync-manages-the-allow-rules-too.md)), narrowed by the `permissions.ask` rules
 `Bash(cardinal run release *.*)` and `Bash(just release *.*)`: the agent proposes a release unprompted, it writes one only once the user approves. `sync` adds the entries the settings lack, removes those
 the source dropped when they are unchanged, records them in the lock, and leaves every other key as the project wrote
@@ -213,7 +213,7 @@ object store ([ADR 0003](adr/0003-one-worktree-per-issue.md),
 [workflow.md](workflow.md#parallel-issues); the design:
 
 - **Tool**: `cardinal run worktree` (`cardinal run worktree open`, `cardinal run worktree close`), `issue-claim`, `workspace-lock`,
-  `next-issue` and `close-issue`.
+  `next-issue`, `close-issue` and `rebase-issue`.
 - **Taken** is the worktree itself, or a branch holding commits not on the main branch (PAR-3): `next-issue` reads
   `git for-each-ref` and `git worktree list`, so every worktree sees it and no file needs cleaning. Whether a branch
   is merged is one rule, `merge_state` of `worktree.rs` (`merge-base --is-ancestor`, `git cherry`, `git merge-tree
@@ -310,6 +310,8 @@ flowchart LR
 | `timeline.rs` | the band `by issue` of the charts: five series of the done issues of `issues.tsv` (time, input tokens, tool calls, fixes after, findings), one column per issue the newest last, in eighths of a cell, from the series `t` picks (SUC-7 to SUC-9) |
 | `print.rs` | renders `--print` into a buffer: the queue, the worktrees and the table of the measures, as plain text |
 | `status.rs` | the status line: the messages of the actions, the failed notification and the ignored theme lines, each of its kind (an error, a task done, the others), drawn in its role on rows of its own above the help line, wrapped at the width of the screen (SUS-3) |
+| `limits.rs` | the usage limits of the Claude plan at the right end of the top border of the worktrees panel, read at each read of the project from the usage file `cardinal tool status-line` writes, `limits unknown` when it cannot be read (STU-37) |
+| `clock.rs` | the local time `HH:MM` of a wait, a measure or a limit, its date before it when it is not today (STU-13, STU-37) |
 | `theme.rs` | the colors of the roles of the screen, read once from the theme file of the user, the lines it ignored named |
 | `terminal.rs` | the terminal loop: the reads of the project every 2 s and on `r`, one at a time, the keys of the screen, and the starts, the merges, the ends and the release, review, audit and cut starts on threads of `panics.rs`; the terminal handed to the viewer or the editor of `o` and `O`, then taken back |
 | `notify.rs` | the waits new since the last read, each notified by `notify-send` (or `CARDINAL_UI_NOTIFY`) on a thread of `panics.rs`, the first failure kept for the status line |

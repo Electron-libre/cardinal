@@ -112,7 +112,7 @@ What happens once the agent closes an issue on its branch depends on `merge_back
 
 | `merge_back` | The issue shows | Then |
 |---|---|---|
-| `"pull-request"` (default) | `merge pending` and `pr #<n> open`, until the host merged the pull request | `w` on the issue: review the pull request in a tab of its worktree, then type `/merge-pull-request` there; `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
+| `"pull-request"` (default) | `merge pending` and `pr #<n> open`, until the host merged the pull request | `w` on the issue: review the pull request in a tab of its worktree, then type `/merge-pull-request` there; once it reads `pr #<n> merged`, `f` on the issue pulls the trunk from its remote and cleans up, or `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
 | `"local"` | `merge pending` | `f` on the issue: the screen fast-forwards the trunk of the main worktree to the branch, rebased first when another issue was merged since, then cleans up |
 
 `f` refuses, saying why on the status line, when the main worktree is dirty or detached, a live session holds it, the
@@ -330,6 +330,13 @@ rebase-issue <stem>`, then `cardinal run project-check` in the worktree of the b
 live session in that worktree or a pushed branch merges nothing, the rebase aborted, and a failing project check keeps
 the rebase but merges nothing. The status line says what was merged or why nothing was. The next read drops the claim
 (CLM-6).
+
+When the pull request of the branch was merged on the host (`gh` reads it `merged`), it pulls the trunk instead:
+`git fetch`, then `git merge --ff-only` to the remote branch the trunk tracks, then `cardinal check` (`pulled <stem>
+(pr #<n>) into <trunk> from <remote branch>`). It pulls nothing when the trunk tracks no remote branch, the remote
+branch does not hold the close of the issue, or the trunk has commits the remote lacks (push or drop them first). A
+squash or a rebase on the host leaves the branch out of the trunk's history: the end below still counts it merged,
+by the rule of `worktree close`.
 
 ### End a merged worktree
 

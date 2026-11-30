@@ -3,11 +3,14 @@
 //! Nothing is merged from a detached, dirty or locked main worktree; a branch the trunk cannot fast-forward to is
 //! first rebased by `cardinal run rebase-issue` and checked by `cardinal run project-check` in its worktree (SUM-3),
 //! once the session of that worktree that only waits for the merge ended (SUM-4);
-//! the UI's own git commands run with the main worktree as their directory, never a linked one.
+//! when the pull request of the branch was merged on the host, the trunk is instead fast-forwarded to the remote
+//! branch it tracks (SUM-5); the UI's own git commands run with the main worktree as their directory, never a linked
+//! one.
 
 use std::path::{Path, PathBuf};
 
 use crate::end;
+use crate::pulls;
 use crate::source::{self, free_main_worktree, git, Taken};
 
 /// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`.
@@ -73,6 +76,9 @@ pub fn merge(root: &Path, stem: &str) -> Result<String, String> {
 /// The merge of `merge`, with the branch of the claim it merged when it succeeded (SUE-1).
 pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String> {
     let branch = pending_branch(root, stem)?;
+    if let Some(pull) = pulls::pull(root, &branch).filter(|p| p.state == "merged") {
+        return pull_trunk(root, stem, pull.number).map(|pulled| (branch, pulled));
+    }
     // the full name: a tag of the same name would win over the branch
     let head = format!("refs/heads/{branch}");
     if !source::holds_close(root, &branch, stem)? {
@@ -100,13 +106,57 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
     } else {
         format!("merged {stem} ({branch}) into {trunk}")
     };
+    check(&main, merged)
+        .map(|merged| (branch, merged))
+        .map_err(|e| end::failed(&ended, e))
+}
+
+/// Runs `cardinal check` in the main worktree `main` once `done` moved the trunk: `done`, or `done` with the line of
+/// the check that failed (SUM-2).
+fn check(main: &Path, done: String) -> Result<String, String> {
     let check = "cardinal check";
-    match source::run(check, &source::cardinal(), &["check"], &main) {
-        Ok((_, _, 0)) => Ok((branch, merged)),
-        Ok((_, err, code)) => Err(end::failed(
-            &ended,
-            format!("{merged}; {}", source::failure(check, code, &err)),
-        )),
-        Err(e) => Err(end::failed(&ended, format!("{merged}; {e}"))),
+    match source::run(check, &source::cardinal(), &["check"], main) {
+        Ok((_, _, 0)) => Ok(done),
+        Ok((_, err, code)) => Err(format!("{done}; {}", source::failure(check, code, &err))),
+        Err(e) => Err(format!("{done}; {e}")),
     }
+}
+
+/// Fast-forwards the trunk of the main worktree to the remote branch it tracks, once fetched, for the issue `stem`
+/// whose pull request `#number` was merged on the host, then runs `cardinal check`; else why not (SUM-5).
+fn pull_trunk(root: &Path, stem: &str, number: u64) -> Result<String, String> {
+    let (main, trunk) = free_main_worktree(root)?;
+    // `for-each-ref` reads the branch itself, never a tag of the same name
+    let head = format!("refs/heads/{trunk}");
+    let upstream = git(
+        &main,
+        &[
+            "for-each-ref",
+            "--format=%(upstream) %(upstream:short) %(upstream:remotename)",
+            &head,
+        ],
+    )?;
+    let mut fields = upstream.split_whitespace();
+    let (Some(full), Some(name), Some(remote)) = (fields.next(), fields.next(), fields.next())
+    else {
+        return Err(format!(
+            "{trunk} tracks no remote branch: set its upstream first"
+        ));
+    };
+    // the remote of the trunk, whatever the default remote of the repository
+    git(&main, &["fetch", "--quiet", remote])?;
+    let close = format!("{full}:issues/done/{stem}.md");
+    if source::git_run(&main, &["cat-file", "-e", &close])?.2 != 0 {
+        return Err(format!("{name} does not hold the close of {stem}"));
+    }
+    if !source::is_ancestor(&main, "HEAD", full)? {
+        return Err(format!(
+            "{trunk} has commits {name} lacks: push or drop them first"
+        ));
+    }
+    git(&main, &["merge", "--ff-only", "--quiet", full])?;
+    check(
+        &main,
+        format!("pulled {stem} (pr #{number}) into {trunk} from {name}"),
+    )
 }

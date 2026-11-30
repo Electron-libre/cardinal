@@ -53,9 +53,9 @@ moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of sco
    keeps PAR-3, PAR-6 true; ~250 lines (a move counted twice).
 2. [x] The end of SUE-1 accepts a branch squash- or rebase-merged into the trunk and refuses one git cannot judge;
    verified by a test of `cardinal-ui --end` on a squash-merged worktree; makes true SUE-3; ~200 lines. (autonomous)
-3. [ ] `f` and `--merge` pull the trunk from its remote when the pull request is merged on the host, refused without
+3. [x] `f` and `--merge` pull the trunk from its remote when the pull request is merged on the host, refused without
    an upstream, a close on the remote or with local commits; verified by tests of `cardinal-ui --merge` with a local
-   bare remote and a fake `gh`; makes true SUM-1, SUM-2, SUM-5, STU-3; ~400 lines.
+   bare remote and a fake `gh`; makes true SUM-1, SUM-2, SUM-5, STU-3; ~400 lines. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -94,3 +94,22 @@ moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of sco
 - Code review: no findings.
 - not verified: the `Unknown` line of the end has no test (git cannot be made to fail on one step from the binary;
   the rule's own unit test covers `Unknown`).
+
+## Deliverable 3
+- done: the merge reads the pull request of the branch with `gh` (one call); `merged` pulls the trunk of the main
+  worktree (`git fetch`, `git merge --ff-only` to the remote branch `for-each-ref` names as its upstream), then
+  `cardinal check`; the key `f` chains the end as after a merge. Specs SUM and SUE set `accepted`.
+
+| check | result |
+|---|---|
+| tests | `project-check` green (`TMPDIR=/tmp`); 6 tests in `tests/merge_pulled.rs` against a local bare remote |
+| lint | clean |
+| specs | SUM-H4, SUM-1, SUM-5, STU-3 traced |
+| docs | `docs/steering-ui.md`, `docs/workflow.md`, `docs/architecture.md` |
+| code review | `low`: 1 finding, fixed |
+
+- red: SUM-H4, SUM-5: `cardinal-ui: merged foo (foo) into trunk; cardinal check: exit 1: boom` and `bad call: run
+  rebase-issue foo` (the local merge ran instead of the pull).
+- Code review: 1 finding. Fixed: `git fetch` named the remote the trunk tracks (`%(upstream:remotename)`), not the
+  default one.
+- not verified: a real `gh` against a real host (faked); a trunk whose upstream is a local branch (remote `.`).

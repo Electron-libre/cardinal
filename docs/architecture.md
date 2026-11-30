@@ -268,7 +268,7 @@ git. The lock of each worktree it reads itself, through the rules it shares with
 list` and the worktree of a branch, the repository of EVA-7, the cache directory of the user and that of STU-18, which `cardinal tool status-line` writes the usage limits into, the failure line of a command that exited non-zero, RBI-4 and STU-6, and whether a branch is merged into the trunk, PAR-6 and SUE-3), so the two never disagree on which
 session holds a worktree ([ADR 0033](adr/0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md)). It drives zellij from outside to start a session on an issue ([ADR
 0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md)), and runs `git merge --ff-only` in the main worktree to
-merge an issue closed on its branch (SUM-1), after `cardinal run rebase-issue` and `project-check` when the branch diverged (SUM-3), its waiting session ended first (SUM-4), then ends the session, the tab and the worktree that issue left (SUE-3), or
+merge an issue closed on its branch (SUM-1), after `cardinal run rebase-issue` and `project-check` when the branch diverged (SUM-3), its waiting session ended first (SUM-4), or fast-forwards the trunk to its remote branch when the pull request was merged on the host (SUM-5), then ends the session, the tab and the worktree that issue left (SUE-3), or
 starts in the main worktree a release session, a review of the priorities, an audit of the code or the cut of a milestone into issues (SUA-4, SUA-16, SUA-23, SUA-19). It is not managed content and a consumer does not need it; the
 release workflow does not build it.
 

@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use cardinal_state::merge::Merge;
+
 use crate::source::{self, git, main_worktree};
 
 /// How long the session may take to end once signalled (SUE-4).
@@ -223,10 +225,19 @@ pub fn end_on(root: &Path, stem: &str, branch: &str) -> Result<String, String> {
         format!("refs/heads/{branch}"),
         format!("refs/heads/{trunk}"),
     );
-    if !source::is_ancestor(&main, &head, &trunk_head)? {
-        return Err(format!(
-            "{branch} has commits {trunk} lacks: merge them first"
-        ));
+    // a squash or a rebase merged on the host is merged too, as `worktree close` judges it (PAR-6)
+    match source::merge_state(&main, &head, &trunk_head) {
+        Merge::Merged => {}
+        Merge::NotMerged => {
+            return Err(format!(
+                "{branch} has commits {trunk} lacks: merge them first"
+            ))
+        }
+        Merge::Unknown => {
+            return Err(format!(
+                "git cannot tell whether {branch} is merged into {trunk}"
+            ))
+        }
     }
     // `worktree close` refuses it too, but only once the tab and the session are ended (SUE-3)
     if target.locked {

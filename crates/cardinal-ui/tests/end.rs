@@ -584,6 +584,24 @@ fn a_branch_with_commits_the_trunk_lacks_keeps_its_session() {
     );
 }
 
+// spec: SUE-3
+#[test]
+fn a_branch_squash_merged_into_the_trunk_ends() {
+    let p = project(false);
+    std::fs::write(p.ws.join("work"), "w").unwrap();
+    git(&p.ws, &["add", "work"]);
+    git(&p.ws, &["commit", "-qm", "work", "--no-verify"]);
+    // the host squashes `foo` into one commit, after another commit on the trunk
+    std::fs::write(p.repo.join("other"), "o").unwrap();
+    git(&p.repo, &["add", "other"]);
+    git(&p.repo, &["commit", "-qm", "other", "--no-verify"]);
+    git(&p.repo, &["merge", "-q", "--squash", "foo"]);
+    git(&p.repo, &["commit", "-qm", "foo (#12)", "--no-verify"]);
+    let (code, out, err) = p.end(&p.repo, "foo", true);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert_eq!(p.closes(), p.closed());
+}
+
 // spec: SUE-3, SUE-5
 #[test]
 fn a_merged_worktree_whose_directory_is_gone_ends() {

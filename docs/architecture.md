@@ -217,8 +217,9 @@ object store ([ADR 0003](adr/0003-one-worktree-per-issue.md),
   `next-issue`, `close-issue` and `rebase-issue`.
 - **Taken** is the worktree itself, or a branch holding commits not on the main branch (PAR-3): `next-issue` reads
   `git for-each-ref` and `git worktree list`, so every worktree sees it and no file needs cleaning. Whether a branch
-  is merged is one rule, `merge_state` of `worktree.rs` (`merge-base --is-ancestor`, `git cherry`, `git merge-tree
-  --write-tree`), shared with `cardinal run worktree close`; when git cannot tell, both count the branch as not merged. A leftover branch with neither is listed `Stale:` for `cardinal run worktree close` to clean (PAR-4,
+  is merged is one rule, `merge_state` of `cardinal-state` (`merge-base --is-ancestor`, `git cherry`, `git merge-tree
+  --write-tree`), shared with `cardinal run worktree close` and the end of a merged worktree in `cardinal-ui` (SUE-3);
+  when git cannot tell, each counts the branch as not merged. A leftover branch with neither is listed `Stale:` for `cardinal run worktree close` to clean (PAR-4,
   PAR-6).
 - **Claim**: `cardinal run issue-claim issues/<stem>.md` takes the ref `refs/cardinal/claims/<stem>` by
   compare-and-swap (`git update-ref <ref> <blob> ""`) for the session of `CLAUDE_CODE_SESSION_ID` and its process

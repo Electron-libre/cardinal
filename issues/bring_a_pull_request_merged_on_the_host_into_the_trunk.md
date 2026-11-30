@@ -51,8 +51,8 @@ moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of sco
 1. [ ] Move `merge_state` (PAR-6) from `crates/cardinal/src/tools/worktree.rs` into `crates/cardinal-state`, used by
    `worktree close` and `next-issue`, no change of behaviour; verified by its moved unit tests and `project-check`;
    keeps PAR-3, PAR-6 true; ~250 lines (a move counted twice).
-2. [ ] The end of SUE-1 accepts a branch squash- or rebase-merged into the trunk and refuses one git cannot judge;
-   verified by a test of `cardinal-ui --end` on a squash-merged worktree; makes true SUE-3; ~200 lines.
+2. [x] The end of SUE-1 accepts a branch squash- or rebase-merged into the trunk and refuses one git cannot judge;
+   verified by a test of `cardinal-ui --end` on a squash-merged worktree; makes true SUE-3; ~200 lines. (autonomous)
 3. [ ] `f` and `--merge` pull the trunk from its remote when the pull request is merged on the host, refused without
    an upstream, a close on the remote or with local commits; verified by tests of `cardinal-ui --merge` with a local
    bare remote and a fake `gh`; makes true SUM-1, SUM-2, SUM-5, STU-3; ~400 lines.
@@ -76,3 +76,21 @@ moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of sco
 | code review | see below |
 
 - red: none (a move, no behaviour change).
+
+## Deliverable 2
+- done: the end of SUE-1 judges the branch with the shared `merge_state` instead of `merge-base --is-ancestor`: a
+  squash or rebase merged on the host ends, a commit made after the merge is still refused, a branch git cannot judge
+  gets its own line.
+
+| check | result |
+|---|---|
+| tests | `project-check` green (`TMPDIR=/tmp`) |
+| lint | clean |
+| specs | SUE-3 traced by `a_branch_squash_merged_into_the_trunk_ends` |
+| docs | `docs/architecture.md` names the UI among the users of the rule |
+| code review | `low`: no findings |
+
+- red: SUE-3: `cardinal-ui: foo has commits trunk lacks: merge them first` (exit 1 on a squash-merged branch).
+- Code review: no findings.
+- not verified: the `Unknown` line of the end has no test (git cannot be made to fail on one step from the binary;
+  the rule's own unit test covers `Unknown`).

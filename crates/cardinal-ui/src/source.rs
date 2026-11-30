@@ -232,6 +232,15 @@ pub fn is_ancestor(dir: &Path, ancestor: &str, descendant: &str) -> Result<bool,
     }
 }
 
+/// Whether the revision `head` is merged into the revision `trunk` in the repository of `dir`, by the rule of
+/// `worktree close` (PAR-6): an ancestor, a rebase or a squash (SUE-3).
+pub fn merge_state(dir: &Path, head: &str, trunk: &str) -> cardinal_state::merge::Merge {
+    let answer = |args: &[&str]| {
+        git_run(dir, args).map_or((None, String::new()), |(out, _, code)| (Some(code), out))
+    };
+    cardinal_state::merge::merge_state(answer, head, trunk)
+}
+
 /// The document `cardinal run <tool> --json` prints in `dir`, checked (STU-6), and its stderr; exit code 1 is
 /// accepted when `problems` is set (the problems of the issue files of `next-issue`).
 pub fn document(

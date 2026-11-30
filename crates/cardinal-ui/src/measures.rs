@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use crate::panics::{self, Caught};
-use crate::source::{cardinal, failure, parse, run};
+use crate::source::{cardinal, failure, git, parse, run};
 
 /// The age past which a measure is taken again (STU-17).
 pub const STALE: Duration = Duration::from_secs(3600);
@@ -48,9 +48,11 @@ fn fnv(bytes: &[u8]) -> u64 {
 /// holds its git common directory when that is a `.git`, else the top level of `root`; `root` outside a git
 /// repository (STU-17).
 fn main_worktree(root: &Path) -> PathBuf {
-    let git = |args: &[&str]| match run("git", Path::new("git"), args, root) {
-        Ok((out, _, 0)) if !out.trim().is_empty() => Some(PathBuf::from(out.trim())),
-        _ => None,
+    let git = |args: &[&str]| {
+        git(root, args)
+            .ok()
+            .filter(|out| !out.trim().is_empty())
+            .map(|out| PathBuf::from(out.trim()))
     };
     let Some(common) = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"]) else {
         return root.to_path_buf();

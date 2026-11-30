@@ -6,6 +6,8 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use cardinal_state::failure;
+
 /// A git command that did not succeed.
 #[derive(Debug)]
 pub(crate) struct Failure {
@@ -78,14 +80,6 @@ pub(crate) fn exec(mut cmd: Command, input: Option<&[u8]>) -> Result<Vec<u8>, Fa
         text: failure(&name, code, &stderr),
         stderr,
     })
-}
-
-/// The failure line of RBI-4: `name` (`git <args>`), its exit code and the first line of `stderr`.
-fn failure(name: &str, code: i32, stderr: &str) -> String {
-    match stderr.lines().find(|l| !l.trim().is_empty()) {
-        Some(first) => format!("{name}: exit {code}: {}", first.trim()),
-        None => format!("{name}: exit {code}"),
-    }
 }
 
 /// `git <args>` of `cmd`, without the leading `-c <setting>` that only say how it runs (a `-c` of the subcommand,

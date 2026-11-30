@@ -59,7 +59,10 @@ fn outside_a_repository_the_worktrees_panel_shows_an_error() {
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout);
-    assert!(text.contains("git worktree list: exit"), "{text}");
+    assert!(
+        text.contains("git worktree list --porcelain: exit"),
+        "{text}"
+    );
     assert_eq!(out.status.code(), Some(1));
 }
 

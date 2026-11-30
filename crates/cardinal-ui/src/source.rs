@@ -171,10 +171,36 @@ pub fn run(
 }
 
 /// The error line of a failed run: the exit code and the first line of stderr (STU-6).
-pub fn failure(name: &str, code: i32, err: &str) -> String {
-    match err.lines().find(|l| !l.trim().is_empty()) {
-        Some(first) => format!("{name}: exit {code}: {}", first.trim()),
-        None => format!("{name}: exit {code}"),
+pub use cardinal_state::failure;
+
+/// Runs `git args` in `dir`, named `git <args>`: its stdout, stderr and exit code; the error line of STU-6 when it
+/// cannot run. Every git command of the UI goes through it.
+pub fn git_run(dir: &Path, args: &[&str]) -> Result<(String, String, i32), String> {
+    run(&git_name(args), Path::new("git"), args, dir)
+}
+
+/// The name of `git args` in an error line.
+fn git_name(args: &[&str]) -> String {
+    format!("git {}", args.join(" "))
+}
+
+/// Runs `git args` in `dir`: its stdout, or the error line of STU-6.
+pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let (out, err, code) = git_run(dir, args)?;
+    if code != 0 {
+        return Err(failure(&git_name(args), code, &err));
+    }
+    Ok(out)
+}
+
+/// Whether `ancestor` is an ancestor of `descendant` in the repository of `dir` (`git merge-base --is-ancestor`);
+/// the error line of STU-6 when git cannot run or cannot answer.
+pub fn is_ancestor(dir: &Path, ancestor: &str, descendant: &str) -> Result<bool, String> {
+    let args = ["merge-base", "--is-ancestor", ancestor, descendant];
+    match git_run(dir, &args)? {
+        (_, _, 0) => Ok(true),
+        (_, _, 1) => Ok(false),
+        (_, err, code) => Err(failure(&git_name(&args), code, &err)),
     }
 }
 
@@ -231,10 +257,7 @@ pub fn array(v: &Value) -> &[Value] {
 fn release(dir: &Path, roadmap: &Value) -> Result<Value, String> {
     static LAST: std::sync::Mutex<Memo<Result<Value, String>>> = std::sync::Mutex::new(Memo::new());
     let read = || document("release", &[], dir, false).map(|(doc, _)| doc);
-    let git = |args: &[&str]| match run("git", Path::new("git"), args, dir) {
-        Ok((out, _, 0)) => Some(out),
-        _ => None,
-    };
+    let git = |args: &[&str]| git(dir, args).ok();
     let key = git(&["rev-parse", "HEAD"]).zip(git(&["for-each-ref", "refs/tags"]));
     match key {
         Some((head, tags)) => {
@@ -344,8 +367,7 @@ pub fn queue(dir: &Path, tabs: &[String]) -> Result<Queue, String> {
 /// The path of the file `name` of the git directory of the worktree `path`.
 pub fn git_path(path: &Path, name: &str) -> Option<PathBuf> {
     let args = ["rev-parse", "--path-format=absolute", "--git-path", name];
-    let (out, _, code) = run("git", Path::new("git"), &args, path).ok()?;
-    (code == 0).then(|| PathBuf::from(out.trim()))
+    git(path, &args).ok().map(|out| PathBuf::from(out.trim()))
 }
 
 /// The path of the file `name` of the git directory of the worktree `path` of the repository of `repo`, also when
@@ -356,10 +378,7 @@ pub fn worktree_git_path(repo: &Path, path: &Path, name: &str) -> Option<PathBuf
         return git_path(path, name);
     }
     let args = ["rev-parse", "--path-format=absolute", "--git-common-dir"];
-    let (out, _, code) = run("git", Path::new("git"), &args, repo).ok()?;
-    if code != 0 {
-        return None;
-    }
+    let out = git(repo, &args).ok()?;
     let dot_git = path.join(".git");
     std::fs::read_dir(Path::new(out.trim()).join("worktrees"))
         .ok()?
@@ -404,21 +423,12 @@ fn session_of(repo: &Path, path: &Path) -> Option<Session> {
 pub fn holds_close(dir: &Path, trunk: &str, stem: &str) -> Result<bool, String> {
     let close = format!("refs/heads/{trunk}:issues/done/{stem}.md");
     let args = ["cat-file", "-e", &close];
-    Ok(run("git cat-file", Path::new("git"), &args, dir)?.2 == 0)
+    Ok(git_run(dir, &args)?.2 == 0)
 }
 
 /// The worktrees of the repository of `dir`, in the order of `git worktree list --porcelain` (STU-7).
 pub fn worktrees(dir: &Path) -> Result<Vec<Worktree>, String> {
-    let name = "git worktree list";
-    let (out, err, code) = run(
-        name,
-        Path::new("git"),
-        &["worktree", "list", "--porcelain"],
-        dir,
-    )?;
-    if code != 0 {
-        return Err(failure(name, code, &err));
-    }
+    let out = git(dir, &["worktree", "list", "--porcelain"])?;
     let all = cardinal_state::worktree::parse(&out);
     let trunk = cardinal_state::worktree::main_record(&all)
         .ok()
@@ -450,8 +460,8 @@ pub fn worktrees(dir: &Path) -> Result<Vec<Worktree>, String> {
 /// The root of the work tree of `dir`, `dir` itself outside a git repository (STU-5).
 pub fn root(dir: &Path) -> PathBuf {
     let args = ["rev-parse", "--show-toplevel"];
-    match run("git", Path::new("git"), &args, dir) {
-        Ok((out, _, 0)) if !out.trim().is_empty() => PathBuf::from(out.trim()),
+    match git(dir, &args) {
+        Ok(out) if !out.trim().is_empty() => PathBuf::from(out.trim()),
         _ => dir.to_path_buf(),
     }
 }

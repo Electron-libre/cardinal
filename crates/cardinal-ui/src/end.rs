@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use crate::merge::{git, main_worktree};
+use crate::merge::main_worktree;
 use crate::source;
+use crate::source::git;
 
 /// How long the session may take to end once signalled (SUE-4).
 const WAIT: Duration = Duration::from_secs(10);
@@ -201,13 +202,11 @@ pub fn end_on(root: &Path, stem: &str, branch: &str) -> Result<String, String> {
             "{trunk} does not hold the close of {stem}: merge it first"
         ));
     }
-    let ancestor = [
-        "merge-base",
-        "--is-ancestor",
-        &format!("refs/heads/{branch}"),
-        &format!("refs/heads/{trunk}"),
-    ];
-    if source::run("git merge-base", Path::new("git"), &ancestor, &main)?.2 != 0 {
+    let (head, trunk_head) = (
+        format!("refs/heads/{branch}"),
+        format!("refs/heads/{trunk}"),
+    );
+    if !source::is_ancestor(&main, &head, &trunk_head)? {
         return Err(format!(
             "{branch} has commits {trunk} lacks: merge them first"
         ));

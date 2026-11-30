@@ -2,8 +2,8 @@
 //! lock and its wait mark, the `key value` lines of a lock, a claim or a wait mark (`Wait`), and whether the session
 //! that wrote a lock or a claim still runs (WSL-1, CLM-11, STU-7); `worktree`: the worktrees of `git worktree list`,
 //! the main one, the worktree of a branch and the repository a worktree resolves to (EVA-7); `cache`: the cache
-//! directory of the user (BIN-2, UPN-10, SUZ-3) and that of `cardinal-ui` (STU-18, STL-3). Runs no git: each binary
-//! runs it through its own runner. Depends on nothing but `std`.
+//! directory of the user (BIN-2, UPN-10, SUZ-3) and that of `cardinal-ui` (STU-18, STL-3); the failure line of a
+//! command that exited non-zero (RBI-4, STU-6). Runs no git: each binary runs it through its own runner. Depends on nothing but `std`.
 
 pub mod cache;
 pub mod worktree;
@@ -20,6 +20,16 @@ const PID_REUSE_MARGIN: Duration = Duration::from_secs(2);
 pub fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines()
         .find_map(|l| l.strip_prefix(key)?.strip_prefix(' '))
+}
+
+/// The failure line of a command `name` that exited with `code` (RBI-4, STU-6): its exit code and the first non-blank
+/// line of its `stderr`.
+#[must_use]
+pub fn failure(name: &str, code: i32, stderr: &str) -> String {
+    match stderr.lines().find(|l| !l.trim().is_empty()) {
+        Some(first) => format!("{name}: exit {code}: {}", first.trim()),
+        None => format!("{name}: exit {code}"),
+    }
 }
 
 /// The lock of a worktree in its git directory (WSL-9).
@@ -161,6 +171,19 @@ mod tests {
                     .parse::<u64>()
                     .is_ok()
             })
+    }
+
+    #[test]
+    fn a_failure_line_names_the_command_its_exit_code_and_the_first_stderr_line() {
+        assert_eq!(
+            failure(
+                "git status",
+                128,
+                "\n  fatal: not a git repository  \nhint: x\n"
+            ),
+            "git status: exit 128: fatal: not a git repository"
+        );
+        assert_eq!(failure("notify", 1, " \n"), "notify: exit 1");
     }
 
     #[test]

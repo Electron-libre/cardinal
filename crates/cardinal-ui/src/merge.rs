@@ -8,17 +8,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::end;
-use crate::source::{self, Taken};
-
-/// Runs `git args` in `dir`: its stdout, or the failure line of SUM-2.
-pub fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let name = format!("git {}", args.join(" "));
-    let (out, err, code) = source::run(&name, Path::new("git"), args, dir)?;
-    if code != 0 {
-        return Err(source::failure(&name, code, &err));
-    }
-    Ok(out)
-}
+use crate::source::{self, git, Taken};
 
 /// The main worktree of the repository of `dir` and its branch, `None` when detached.
 pub fn main_worktree(dir: &Path) -> Result<(PathBuf, Option<String>), String> {
@@ -111,26 +101,18 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
         ));
     }
     let (main, trunk) = free_main_worktree(root)?;
-    let ancestor = "git merge-base --is-ancestor";
-    let (_, err, code) = source::run(
-        ancestor,
-        Path::new("git"),
-        &["merge-base", "--is-ancestor", "HEAD", &head],
-        &main,
-    )?;
+    let fast_forward = source::is_ancestor(&main, "HEAD", &head)?;
     // what the end of the waiting session did before the rebase, named in any failure that follows (SUM-4)
     let mut ended = Vec::new();
-    let rebased = match code {
-        0 => false,
-        1 => {
-            ended = end::end_waiting(root, stem, &branch)?;
-            rebase(&main, stem, &branch, &trunk)
-                // the rebase and its check take minutes: the main worktree is checked again before the merge
-                .and_then(|()| free_main_worktree(root))
-                .map_err(|e| end::failed(&ended, e))?;
-            true
-        }
-        _ => return Err(source::failure(ancestor, code, &err)),
+    let rebased = if fast_forward {
+        false
+    } else {
+        ended = end::end_waiting(root, stem, &branch)?;
+        rebase(&main, stem, &branch, &trunk)
+            // the rebase and its check take minutes: the main worktree is checked again before the merge
+            .and_then(|()| free_main_worktree(root))
+            .map_err(|e| end::failed(&ended, e))?;
+        true
     };
     git(&main, &["merge", "--ff-only", "--quiet", &head]).map_err(|e| end::failed(&ended, e))?;
     let merged = if rebased {

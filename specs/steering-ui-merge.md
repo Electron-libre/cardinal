@@ -1,6 +1,6 @@
 ---
 id: SUM
-status: accepted
+status: draft
 adrs: [0022, 0030, 0031]
 ---
 
@@ -17,13 +17,15 @@ project is not ready for it; the end of what the merge left is SUE.
 
 ### Behaviour
 
-- **SUM-1** (deterministic) The key `f` on the issue selected in the queue, when a claim in the state `merge pending` takes it (CLM-7), must fast-forward the trunk (the branch of the main worktree, the first one `git worktree list --porcelain` lists) to the branch of that claim with `git merge --ff-only refs/heads/<branch>` run in the main worktree, then run `cardinal check` there, and say on the status line `merged <stem> (<branch>) into <trunk>`; on another issue, or when SUM-2 refuses, it merges nothing and says why on the status line.
+- **SUM-1** (deterministic) The key `f` on the issue selected in the queue, when a claim in the state `merge pending` takes it (CLM-7), must fast-forward the trunk (the branch of the main worktree, the first one `git worktree list --porcelain` lists) to the branch of that claim with `git merge --ff-only refs/heads/<branch>` run in the main worktree, then run `cardinal check` there, and say on the status line `merged <stem> (<branch>) into <trunk>`, or, when the pull request of that branch was merged on the host, bring the trunk up to its remote branch as SUM-5 says; on another issue, or when SUM-2 refuses, it merges nothing and says why on the status line.
 
 ### Contract
 
 - **SUM-2** (deterministic) `cardinal-ui --merge <stem>` must do the merge of SUM-1 on the issue `<stem>` and exit 0, or print on stderr why it does not and exit 1, running no `git merge` when: `<stem>` is not open or no claim in the state `merge pending` takes it (`<stem>: not merge pending`); `<branch>` does not hold `issues/done/<stem>.md` (`<branch> does not hold the close of <stem>: commit it first`); the repository is bare (`no main worktree: the repository is bare`); the main worktree has no branch checked out (`main worktree not on a branch`); `git status --porcelain` lists anything there (`main worktree has uncommitted changes or untracked files`); its lock (STU-7) names a session whose process runs (`session <id> works in the main worktree`); the trunk is not an ancestor of `<branch>` and SUM-3 refuses or fails (its line); a git command it runs fails (its command, its exit code and the first line of its stderr). A `cardinal check` that fails after the merge keeps the merge, exits 1 and prints `merged <stem> (<branch>) into <trunk>; cardinal check: exit <n>: <first line of its stderr>`, the line that names the install it needs. The key `f` shows the same message on the status line.
 - **SUM-3** (deterministic) When the trunk is not an ancestor of `<branch>` once every other check of SUM-2 passed, the merge must first run `cardinal run rebase-issue <stem>` (RBI-1) in the main worktree, then `cardinal run project-check` in the worktree that has `<branch>` checked out, then the checks of the main worktree of SUM-2 again, and fast-forward only once all pass, saying `rebased and merged <stem> (<branch>) into <trunk>`; a `rebase-issue` that exits non-zero merges nothing and its first stderr line is the message (a conflict leaves the rebase aborted, RBI-3); a `project-check` that exits non-zero keeps the rebase, merges nothing and says `rebased <branch> onto <trunk>; project-check: exit <n>: <first line of its stderr>`.
 - **SUM-4** (deterministic) Before the `rebase-issue` of SUM-3, when the lock (STU-7) of the worktree that has `<branch>` checked out names a session whose process runs, that the wait mark of SWT-3 of that worktree names, and `git status --porcelain` lists nothing there, the merge ends that session with the steps of SUE-4 that come before its `worktree close` (its tab or its pane closed, else `SIGHUP`, then the wait of 10 seconds), then run `rebase-issue`; a session no wait mark names, or one in a worktree `git status --porcelain` lists anything in, is not ended, and the refusal of `rebase-issue` (RBI-4) is the message. A step of that end that fails merges nothing, its line after what the steps before it did; once the session ended, a refusal or a failure of what follows (SUM-2, SUM-3) starts with what the end did (`closed tab <stem>; ended session <id>; <line>`, or `ended session <id>; <line>`), so the user knows the session must be resumed to settle it. The end of SUE-1 chained after the merge then finds the tab closed and the session ended.
+
+- **SUM-5** (deterministic) When the newest pull request whose head is `<branch>`, read by the merge itself as SUQ-8 reads it, is `merged`, the merge of SUM-1 and SUM-2 must, once `<stem>` is merge pending and the main worktree passes the checks of SUM-2 (bare, not on a branch, dirty, locked), bring the trunk up to the remote branch it tracks instead of merging `<branch>`: `git fetch --quiet` in the main worktree, then `git merge --ff-only --quiet <upstream>`, then `cardinal check`, saying `pulled <stem> (pr #<n>) into <trunk> from <upstream>` (`<upstream>` as `git rev-parse --abbrev-ref <trunk>@{upstream}` names it, `origin/main`); it runs no fetch when the trunk tracks no remote branch (`<trunk> tracks no remote branch: set its upstream first`), and no `git merge` when, after the fetch, `<upstream>` does not hold `issues/done/<stem>.md` (`<upstream> does not hold the close of <stem>`) or the trunk has commits `<upstream>` lacks (`<trunk> has commits <upstream> lacks: push or drop them first`); a git command that fails is its line (SUM-2), and a `cardinal check` that fails keeps the pull, exits 1 and prints `pulled <stem> (pr #<n>) into <trunk> from <upstream>; cardinal check: exit <n>: <first line of its stderr>`. It neither requires `<branch>` to hold the close, nor rebases it (SUM-3), nor ends its session first (SUM-4); the end of SUE-1 is chained after it as after a merge. A pull request that is not `merged`, or none (`gh` absent, failing, silent), leaves the merge of SUM-1.
 
 ## Scenarios
 
@@ -39,6 +41,10 @@ project is not ready for it; the end of what the merge left is SUE.
   the tab `foo` the UI opened, when the user presses `f` on it, then the tab `foo` is closed and the session ended
   before `foo` is rebased, the trunk points at the rebased `foo`, the worktree is removed, and the status line reads
   `rebased and merged foo (foo) into trunk; ended foo`.
+- **SUM-H4** (happy; SUM-1, SUM-5) Given an issue `foo` closed on branch `foo`, its claim `merge pending`, its pull
+  request `#12` squash-merged on the host, and a clean main worktree on `trunk` tracking `origin/trunk`, when the user
+  presses `f` on `foo`, then `trunk` points at `origin/trunk`, `cardinal check` ran, the worktree of `foo` is removed
+  and the status line reads `pulled foo (pr #12) into trunk from origin/trunk; ended foo`.
 - (SUM-2) Given a ready issue `bar` nothing takes, when `cardinal-ui --merge bar` runs, then it exits 1 with `bar:
   not merge pending` and the trunk is unchanged.
 - (SUM-2) Given a tracked file modified, or an untracked file, in the main worktree, when `cardinal-ui --merge foo`
@@ -71,7 +77,17 @@ project is not ready for it; the end of what the merge left is SUE.
 - (SUM-2) Given `cardinal-ui` run in a linked worktree, when it merges, then the trunk of the main worktree moves and
   the linked worktree is unchanged.
 
+- (SUM-5) Given the pull request of `foo` merged and a trunk that tracks no remote branch, when `cardinal-ui --merge
+  foo` runs, then it exits 1 with `trunk tracks no remote branch: set its upstream first` and runs no fetch.
+- (SUM-5) Given the pull request of `foo` merged and a local commit on `trunk` the remote lacks, when `cardinal-ui
+  --merge foo` runs, then it exits 1 with `trunk has commits origin/trunk lacks: push or drop them first` and the
+  trunk is unchanged.
+- (SUM-5) Given the pull request of `foo` merged and a remote trunk without `issues/done/foo.md`, when `cardinal-ui
+  --merge foo` runs, then it exits 1 with `origin/trunk does not hold the close of foo` and the trunk is unchanged.
+- (SUM-5) Given the pull request of `foo` open, when `cardinal-ui --merge foo` runs, then it merges the branch `foo`
+  as SUM-1 says and fetches nothing.
+
 ## Non-goals
 
 - Settling in the UI a conflict `rebase-issue` refuses (RBI-3), rebasing in a worktree a running session holds (a waiting one is ended first, SUM-4), ending a session at work,
-  merging anything but a fast-forward, or pushing the trunk: the conflict is the issue session's, the push the user's.
+  merging anything but a fast-forward, pulling a trunk whose pull request is not merged on the host, or pushing the trunk: the conflict is the issue session's, the push the user's.

@@ -36,3 +36,43 @@ Review and merge a pull request by the agent
 * `specs/steering-ui-merge.md`, `specs/steering-ui-end.md`, `specs/issue-claim.md` (CLM-6)
 * `crates/cardinal-ui/src/merge.rs`, `crates/cardinal-ui/src/end.rs`
 * `issues/done/handle_squash_merged_issue_branches.md`, `issues/done/judge_a_merged_branch_through_one_function.md`
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+`f` and `--merge` on a `merge pending` issue whose pull request reads `merged` fetch and fast-forward the trunk of the
+main worktree to the remote branch it tracks, then `cardinal check` and the end of SUE-1 (SUM-5). The end must accept a
+branch squash- or rebase-merged on the host: its check "has commits the trunk lacks" uses the merge rule of PAR-6,
+moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of scope: pushing, merging on the host.
+
+## Plan
+1. [ ] Move `merge_state` (PAR-6) from `crates/cardinal/src/tools/worktree.rs` into `crates/cardinal-state`, used by
+   `worktree close` and `next-issue`, no change of behaviour; verified by its moved unit tests and `project-check`;
+   keeps PAR-3, PAR-6 true; ~250 lines (a move counted twice).
+2. [ ] The end of SUE-1 accepts a branch squash- or rebase-merged into the trunk and refuses one git cannot judge;
+   verified by a test of `cardinal-ui --end` on a squash-merged worktree; makes true SUE-3; ~200 lines.
+3. [ ] `f` and `--merge` pull the trunk from its remote when the pull request is merged on the host, refused without
+   an upstream, a close on the remote or with local commits; verified by tests of `cardinal-ui --merge` with a local
+   bare remote and a fake `gh`; makes true SUM-1, SUM-2, SUM-5, STU-3; ~400 lines.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 928e4d1faa356a4dd685fb087aea10390bbe0c64
+- The merge reads the pull request with `gh` itself, one call per merge (answer 1 a).
+- A branch git cannot judge is refused by the end with its own line (answer 2 a).
+
+## Deliverable 1
+- done: `merge_state` and `Merge` moved into `cardinal-state::merge`, git run through the runner the caller hands it;
+  `worktree close` and `next-issue` call it through a thin adapter in `worktree.rs`.
+
+| check | result |
+|---|---|
+| tests | `project-check` green (with `TMPDIR=/tmp`: the session's temp path holds the word `merged`, which a test of STU-23 reads) |
+| lint | clean |
+| specs | PAR-3, PAR-6 unchanged, their unit test moved; SUM, SUE drafts committed with this deliverable |
+| docs | `cardinal-state` crate doc names the module |
+| code review | see below |
+
+- red: none (a move, no behaviour change).

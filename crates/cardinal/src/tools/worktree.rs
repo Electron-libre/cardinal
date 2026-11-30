@@ -209,61 +209,20 @@ fn designate(cwd: &Path, main: &Path, all: &[Worktree], arg: &str) -> Result<Tar
     Err(none())
 }
 
-/// Whether a branch is merged into the trunk, as far as git can tell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Merge {
-    Merged,
-    NotMerged,
-    /// git could not compare them (a revision it cannot resolve, a git before 2.38 that lacks `merge-tree
-    /// --write-tree`): each caller decides what that means for it.
-    Unknown,
-}
+pub(super) use cardinal_state::merge::Merge;
 
-/// Whether the revision `head` is merged into the revision `trunk`, the one rule of `close` (PAR-6) and of the issues
-/// `next-issue` counts as taken (PAR-3): its tip is an ancestor of `trunk`, or every commit has a patch-equivalent
-/// there (a rebase), or merging it into `trunk` would change no file (a squash of any number of commits: the merge
-/// tree is then the tree of `trunk`).
+/// Whether the revision `head` is merged into the revision `trunk` in the repository of `dir` (PAR-3, PAR-6), by the
+/// rule of `cardinal_state::merge`, git run through this crate's runner.
 pub(super) fn merge_state(dir: &Path, head: &str, trunk: &str) -> Merge {
-    if git_ok(dir, &["merge-base", "--is-ancestor", head, trunk]) {
-        return Merge::Merged;
-    }
-    // A rebase leaves every commit with a patch-equivalent (`-`) on trunk.
-    if git(dir, &["cherry", trunk, head]).is_ok_and(|c| !c.lines().any(|l| l.starts_with('+'))) {
-        return Merge::Merged;
-    }
-    let mut cmd = crate::git::command(dir);
-    cmd.args(["merge-tree", "--write-tree", trunk, head]);
-    match crate::git::exec(cmd, None) {
-        Ok(out) => {
-            let tree = String::from_utf8_lossy(&out)
-                .lines()
-                .next()
-                .map(str::to_string);
-            match git(
-                dir,
-                &["rev-parse", "--verify", "-q", &format!("{trunk}^{{tree}}")],
-            ) {
-                Ok(trunk_tree) if tree.as_deref() == Some(trunk_tree.as_str()) => Merge::Merged,
-                Ok(_) => Merge::NotMerged,
-                Err(_) => Merge::Unknown,
-            }
+    let run = |args: &[&str]| {
+        let mut cmd = crate::git::command(dir);
+        cmd.args(args);
+        match crate::git::exec(cmd, None) {
+            Ok(out) => (Some(0), String::from_utf8_lossy(&out).into_owned()),
+            Err(failure) => (failure.code, String::new()),
         }
-        // exit 1: a conflict, so the merge would change trunk, or a revision git cannot resolve
-        Err(failure) if failure.code == Some(1) => {
-            let commit = |rev: &str| {
-                git_ok(
-                    dir,
-                    &["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")],
-                )
-            };
-            if commit(head) && commit(trunk) {
-                Merge::NotMerged
-            } else {
-                Merge::Unknown
-            }
-        }
-        Err(_) => Merge::Unknown,
-    }
+    };
+    cardinal_state::merge::merge_state(run, head, trunk)
 }
 
 fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
@@ -405,66 +364,5 @@ pub(super) fn main(args: &[String]) -> u8 {
             eprintln!("{e}");
             1
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{merge_state, Merge};
-    use std::path::Path;
-
-    fn git(dir: &Path, args: &[&str]) {
-        let ok = std::process::Command::new("git")
-            .args([
-                "-c",
-                "user.email=t@t",
-                "-c",
-                "user.name=t",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args(args)
-            .current_dir(dir)
-            .output()
-            .unwrap()
-            .status
-            .success();
-        assert!(ok, "git {args:?} failed");
-    }
-
-    // spec: PAR-3, PAR-6 (internal: git cannot be made to fail on one step only from the binary)
-    #[test]
-    fn a_branch_is_merged_not_merged_or_unknown() {
-        let repo = tempfile::tempdir().unwrap();
-        let dir = repo.path();
-        git(dir, &["init", "-q", "-b", "trunk", "."]);
-        std::fs::write(dir.join("a.txt"), "a\n").unwrap();
-        git(dir, &["add", "-A"]);
-        git(dir, &["commit", "-qm", "a", "--no-verify"]);
-        git(dir, &["checkout", "-q", "-b", "x"]);
-        std::fs::write(dir.join("x.txt"), "x\n").unwrap();
-        git(dir, &["add", "-A"]);
-        git(dir, &["commit", "-qm", "x", "--no-verify"]);
-        assert_eq!(
-            merge_state(dir, "refs/heads/x", "refs/heads/gone"),
-            Merge::Unknown
-        );
-        assert_eq!(
-            merge_state(dir, "refs/heads/x", "refs/heads/trunk"),
-            Merge::NotMerged
-        );
-        assert_eq!(
-            merge_state(dir, "refs/heads/trunk", "refs/heads/x"),
-            Merge::Merged
-        );
-        // the trunk rewrites the file of `x`: merging `x` conflicts (exit 1 of `merge-tree`), so it is not merged
-        git(dir, &["checkout", "-q", "trunk"]);
-        std::fs::write(dir.join("x.txt"), "trunk\n").unwrap();
-        git(dir, &["add", "-A"]);
-        git(dir, &["commit", "-qm", "trunk x", "--no-verify"]);
-        assert_eq!(
-            merge_state(dir, "refs/heads/x", "refs/heads/trunk"),
-            Merge::NotMerged
-        );
     }
 }

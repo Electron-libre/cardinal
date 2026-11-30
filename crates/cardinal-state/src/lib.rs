@@ -1,11 +1,13 @@
 //! The rules `cardinal` and `cardinal-ui` both apply to the state of a worktree on disk (ADR 0033): the names of its
 //! lock and its wait mark, the `key value` lines of a lock, a claim or a wait mark (`Wait`), and whether the session
 //! that wrote a lock or a claim still runs (WSL-1, CLM-11, STU-7); `worktree`: the worktrees of `git worktree list`,
-//! the main one, the worktree of a branch and the repository a worktree resolves to (EVA-7); `cache`: the cache
+//! the main one, the worktree of a branch and the repository a worktree resolves to (EVA-7); `merge`: whether a branch
+//! is merged into the trunk (PAR-3, PAR-6, SUE-3); `cache`: the cache
 //! directory of the user (BIN-2, UPN-10, SUZ-3) and that of `cardinal-ui` (STU-18, STL-3); the failure line of a
-//! command that exited non-zero (RBI-4, STU-6). Runs no git: each binary runs it through its own runner. Depends on nothing but `std`.
+//! command that exited non-zero (RBI-4, STU-6). Runs no git of its own: each binary hands it its runner. Depends on nothing but `std`.
 
 pub mod cache;
+pub mod merge;
 pub mod worktree;
 
 use std::path::Path;

@@ -57,8 +57,8 @@ merge stays a message the user types in that tab (the skill was split in two). T
 ## Plan
 1. [x] `--review <stem>` in a module `review.rs`: the refusals, the end of the waiting session (shared with SUM-4),
    the tab; verified by `tests/review.rs` with fake `gh` and `zellij`; makes true SUR-2, SUR-3, SUR-4. (autonomous)
-2. [ ] The key `w`, its help line and palette entry, run as a task; verified by the tests of `keys.rs`, `help.rs` and
-   a `--print` of the help line; makes true SUR-1, SUA-6, SUA-15, SUP-1, STU-3.
+2. [x] The key `w`, its help line and palette entry, run as a task; verified by the tests of `keys.rs`, `help.rs` and
+   a `--print` of the help line; makes true SUR-1, SUA-6, SUA-15, SUP-1, STU-3. (autonomous)
 3. [ ] The end of SUE-4 also closes the tab `review-<stem>`; verified by `tests/end.rs`; makes true SUE-4.
 
 ## Decisions
@@ -87,4 +87,24 @@ merge stays a message the user types in that tab (the skill was split in two). T
   `--review` unknown).
 - Code review: no findings.
 - not verified: a real zellij and `gh` (fakes only).
+- decisions needed: none.
+
+## Deliverable 2: the key `w`
+- done: `w` on a `merge pending` issue whose pull request is open (in zellij) runs the start of deliverable 1 as a
+  task; `w review` on the help line after `f merge` and in the palette; `w` off an issue of the queue says `w acts on
+  an issue of the queue: select one` (added to SUR-1); SUR, SUA and SUP `accepted`; docs: the keys and the merge
+  back tables of `docs/steering-ui.md`.
+
+| check | result |
+|---|---|
+| tests | `cardinal-ui` 131 unit pass (the `w` job test in `review.rs`, keeping `keys.rs` at 796 lines); `tests/pulls.rs` new binary test passes |
+| lint, project check | pass |
+| specs | `check-specs`: no line on the specs changed |
+| docs | updated |
+| code review | see below |
+
+- red: SUR-1, SUA-15, SUP-1: the unit tests did not build (`Action::Review`, `Keys::review` missing); the `--print`
+  test found no `w review` on the help line.
+- Code review: no findings.
+- not verified: the key in a real zellij session.
 - decisions needed: none.

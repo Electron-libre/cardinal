@@ -209,6 +209,7 @@ mod tests {
         v.keys = Keys {
             start: vec![true],
             merge: vec![true],
+            review: vec![true],
             cut: Vec::new(),
             merged: vec![false, true],
             release: true,
@@ -229,6 +230,7 @@ mod tests {
                 "i summary",
                 "s start",
                 "f merge",
+                "w review",
                 "E end merged",
                 "v release",
                 "p prioritize",
@@ -260,6 +262,7 @@ mod tests {
         milestone.rows[0] = crate::keys::Row::Milestone("Two".to_string());
         milestone.keys.start = vec![false];
         milestone.keys.merge = vec![false];
+        milestone.keys.review = vec![false];
         milestone.keys.cut = vec![true];
         assert_eq!(
             labels(&commands(Some(&milestone), queue, false))[..3],
@@ -472,7 +475,7 @@ mod tests {
     fn on_a_short_screen_the_list_scrolls_to_keep_the_highlight_drawn() {
         let all = commands(Some(&every_key()), Selection::default(), false);
         let mut p = Palette::default();
-        for _ in 0..8 {
+        for _ in 0..9 {
             p.key(&press(KeyCode::Down), &all);
         }
         assert_eq!(p.shown(&all)[p.highlighted(&p.shown(&all))].name, "charts");

@@ -26,6 +26,9 @@ pub enum Row {
 /// Why `s` and `f` act on nothing with the selection on a milestone (STU-14).
 const ON_A_MILESTONE: &str = "s and f act on an issue: select one";
 
+/// Why `w` runs nothing off an issue of the queue (SUR-1).
+const REVIEW_AN_ISSUE: &str = "w acts on an issue of the queue: select one";
+
 /// Why `c` acts on nothing with the selection on an issue or a worktree (SUA-19).
 const NOT_A_MILESTONE: &str = "c acts on a milestone: select its heading";
 
@@ -123,6 +126,8 @@ pub enum Action {
     Next,
     Start,
     Merge,
+    /// `w`: starts the review of the open pull request of the selected issue (SUR-1).
+    Review,
     End,
     EndMerged,
     Release,
@@ -154,6 +159,7 @@ pub enum Action {
 pub enum Task {
     Start,
     Merge,
+    Review,
     End,
     EndMerged,
     Release,
@@ -167,6 +173,7 @@ pub(crate) fn task(action: &Action, stem: &str) -> Option<(Task, String)> {
     match action {
         Action::Start => Some((Task::Start, format!("starting {stem}…"))),
         Action::Merge => Some((Task::Merge, format!("merging {stem}…"))),
+        Action::Review => Some((Task::Review, format!("starting the review of {stem}…"))),
         Action::End => Some((Task::End, format!("ending {stem}…"))),
         Action::EndMerged => Some((Task::EndMerged, "ending the merged worktrees…".to_string())),
         Action::Release => Some((Task::Release, "starting the release…".to_string())),
@@ -205,6 +212,11 @@ pub(crate) fn job(
         (Action::Start | Action::Merge, Focus::Worktrees) => {
             return Err("s and f act on the queue: Tab to it".to_string())
         }
+        (Action::Review, Focus::Queue) => match v.rows.get(sel.row) {
+            Some(Row::Milestone(_)) => return Err(REVIEW_AN_ISSUE.to_string()),
+            _ => v.stem(sel.row).map(str::to_string),
+        },
+        (Action::Review, Focus::Worktrees) => return Err(REVIEW_AN_ISSUE.to_string()),
         (Action::End, Focus::Worktrees) => match v.worktrees.get(sel.worktree) {
             Some((path, None)) => return Err(format!("{path}: detached, no issue to end")),
             Some((_, Some(branch))) => Some(branch.clone()),
@@ -240,6 +252,7 @@ pub fn action(key: &KeyEvent) -> Action {
         KeyCode::Char('n') => Action::Next,
         KeyCode::Char('s') => Action::Start,
         KeyCode::Char('f') => Action::Merge,
+        KeyCode::Char('w') => Action::Review,
         KeyCode::Char('e') => Action::End,
         KeyCode::Char('E') => Action::EndMerged,
         KeyCode::Char('v') => Action::Release,
@@ -382,6 +395,7 @@ pub(crate) mod tests {
     #[test]
     fn f_merges_the_selected_issue() {
         assert_eq!(action(&press(KeyCode::Char('f'))), Action::Merge);
+        assert_eq!(action(&press(KeyCode::Char('w'))), Action::Review);
         assert_eq!(
             task(&Action::Merge, "foo").map(|(_, s)| s),
             Some("merging foo…".to_string())
@@ -614,7 +628,7 @@ pub(crate) mod tests {
     }
 
     /// A view of the queue `rows`, a milestone written `#name`, drawn on the lines `lines`.
-    fn queue(rows: &[&str], lines: &[usize]) -> View {
+    pub(crate) fn queue(rows: &[&str], lines: &[usize]) -> View {
         let mut v = view(&[], &[]);
         v.rows = rows
             .iter()

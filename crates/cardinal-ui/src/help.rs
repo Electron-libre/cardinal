@@ -13,22 +13,26 @@ use crate::source::{State, Taken};
 const ALWAYS: &str = ": commands  ↑↓ select  tab panel  q quit";
 
 /// The actions of the keys that act on what is selected, the only ones the help line lists besides `ALWAYS`.
-const OF_THE_SELECTION: [Action; 6] = [
+const OF_THE_SELECTION: [Action; 7] = [
     Action::Summary,
     Action::Next,
     Action::Start,
     Action::Merge,
+    Action::Review,
     Action::End,
     Action::Cut,
 ];
 
-/// The keys of the tasks that would act in a read (SUA-1, SUM-1, SUA-4, SUA-16, SUA-23, SUE-1, SUE-2).
+/// The keys of the tasks that would act in a read (SUA-1, SUM-1, SUR-1, SUA-4, SUA-16, SUA-23, SUE-1, SUE-2).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Keys {
     /// For each row of the queue: whether `s` would start its issue (SUA-1), never on a milestone.
     pub start: Vec<bool>,
     /// For each row of the queue: whether `f` would merge its issue (SUM-1), never on a milestone.
     pub merge: Vec<bool>,
+    /// For each row of the queue: whether `w` would start the review of its pull request, in zellij one `merge
+    /// pending` whose pull request reads `open` (SUR-1).
+    pub review: Vec<bool>,
     /// For each row of the queue: whether `c` would cut its milestone, in zellij one `shaped` or `idea` (SUA-19).
     pub cut: Vec<bool>,
     /// For each worktree, in the order of its panel: whether its row reads `merged`, so `e` would end it (SUE-1).
@@ -64,9 +68,15 @@ impl Keys {
                 matches!(&i.taken, Some(Taken::Claim { state, .. }) if state == "merge pending")
             })
         };
+        let review = |row| {
+            zellij
+                && merge(row)
+                && issue(row).is_some_and(|i| i.pull.as_ref().is_some_and(|p| p.state == "open"))
+        };
         Self {
             start: rows.iter().map(start).collect(),
             merge: rows.iter().map(merge).collect(),
+            review: rows.iter().map(review).collect(),
             cut: rows.iter().map(|r| zellij && cuttable(state, r)).collect(),
             merged: state
                 .worktrees
@@ -109,6 +119,11 @@ pub(crate) fn offered(v: &View, sel: Selection, busy: bool) -> Vec<(&'static str
     let tasks = [
         (queue && at(&keys.start, sel.row), "s start", Action::Start),
         (queue && at(&keys.merge, sel.row), "f merge", Action::Merge),
+        (
+            queue && at(&keys.review, sel.row),
+            "w review",
+            Action::Review,
+        ),
         (
             !queue && at(&keys.merged, sel.worktree),
             "e end",
@@ -182,6 +197,7 @@ mod tests {
         v.keys = Keys {
             start: vec![true, false],
             merge: vec![false, true],
+            review: Vec::new(),
             cut: Vec::new(),
             merged: vec![false, true, false],
             release: false,
@@ -218,6 +234,7 @@ mod tests {
         v.keys = Keys {
             start: vec![false],
             merge: vec![true],
+            review: Vec::new(),
             cut: Vec::new(),
             merged: vec![false, true],
             release: false,
@@ -250,6 +267,7 @@ mod tests {
         v.keys = Keys {
             start: vec![false, true],
             merge: vec![false, false],
+            review: Vec::new(),
             cut: vec![true, false],
             ..Keys::default()
         };
@@ -311,6 +329,58 @@ mod tests {
         assert_eq!(Keys::of(&s, &rows, false).cut, [false; 4], "outside zellij");
     }
 
+    // spec: SUR-1 (internal: a pull request merged or not read, on the data of a read rather than a host)
+    #[test]
+    fn w_reviews_only_an_open_pull_request_in_zellij() {
+        use crate::source::{Issue, Milestones, Queue};
+        let pending = |state: &'static str, pull: bool| Issue {
+            stem: "b".into(),
+            title: None,
+            goal: None,
+            priority: None,
+            state: "ready".into(),
+            milestone: None,
+            depends_on: Vec::new(),
+            taken: Some(Taken::Claim {
+                state: "merge pending".into(),
+                worktree: "/w".into(),
+                branch: "b".into(),
+                alive: false,
+            }),
+            tab: false,
+            pull: pull.then_some(crate::pulls::Pull { number: 3, state }),
+        };
+        let state = |issue: Issue| State {
+            milestones: Ok(Milestones::default()),
+            queue: Ok(Queue {
+                next: None,
+                issues: vec![issue],
+                problems: Vec::new(),
+            }),
+            worktrees: Ok(Vec::new()),
+            measure: Vec::new(),
+            measuring: false,
+            measure_error: None,
+            charts: crate::charts::charts(None),
+            issues: crate::timeline::Timeline::default(),
+            limits: String::new(),
+        };
+        let rows = [Row::Issue("b".to_string())];
+        let review = |issue, zellij| Keys::of(&state(issue), &rows, zellij).review;
+        assert_eq!(review(pending("open", true), true), [true]);
+        assert_eq!(review(pending("merged", true), true), [false]);
+        assert_eq!(
+            review(pending("open", true), false),
+            [false],
+            "outside zellij"
+        );
+        assert_eq!(
+            review(pending("open", false), true),
+            [false],
+            "no pull request read"
+        );
+    }
+
     // spec: SUA-15 (internal: a task runs only in a screen that needs a real terminal)
     #[test]
     fn no_key_of_a_task_while_one_runs() {
@@ -318,6 +388,7 @@ mod tests {
         v.keys = Keys {
             start: vec![true],
             merge: vec![true],
+            review: vec![true],
             cut: Vec::new(),
             merged: vec![false, true],
             release: true,

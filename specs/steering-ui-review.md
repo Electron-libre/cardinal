@@ -1,6 +1,6 @@
 ---
 id: SUR
-status: draft
+status: accepted
 adrs: [0022, 0030, 0038]
 ---
 
@@ -16,7 +16,7 @@ for the user in the same tab.
 
 ### Behaviour
 
-- **SUR-1** (deterministic) In a zellij session, the key `w` on the issue selected in the queue, when a claim in the state `merge pending` takes it and its pull request reads `open` (SUQ-8), must start in the linked worktree that has the branch of that claim checked out, in a new zellij tab named `review-<stem>`, an interactive `claude` whose first message is `/review-pull-request <stem>`, so the review, its fixes and their push stay with `skill:review-pull-request`, whose report names the `/merge-pull-request` the user then types in the same tab; the session of the issue still waiting for the user in that worktree is ended first (SUR-3); on another issue, or when SUR-2 refuses, it starts nothing and says why on the status line. The help line (SUA-15) and the palette (SUP-1) offer `w review` in a zellij session on such an issue, none while a task runs (SUA-6).
+- **SUR-1** (deterministic) In a zellij session, the key `w` on the issue selected in the queue, when a claim in the state `merge pending` takes it and its pull request reads `open` (SUQ-8), must start in the linked worktree that has the branch of that claim checked out, in a new zellij tab named `review-<stem>`, an interactive `claude` whose first message is `/review-pull-request <stem>`, so the review, its fixes and their push stay with `skill:review-pull-request`, whose report names the `/merge-pull-request` the user then types in the same tab; the session of the issue still waiting for the user in that worktree is ended first (SUR-3); on the heading of a milestone or with the worktrees panel selected, it starts nothing and says `w acts on an issue of the queue: select one`; on another issue, or when SUR-2 refuses, it starts nothing and says why on the status line. The help line (SUA-15) and the palette (SUP-1) offer `w review` in a zellij session on such an issue, none while a task runs (SUA-6).
 
 ### Contract
 

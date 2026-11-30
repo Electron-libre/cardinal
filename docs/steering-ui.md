@@ -112,7 +112,7 @@ What happens once the agent closes an issue on its branch depends on `merge_back
 
 | `merge_back` | The issue shows | Then |
 |---|---|---|
-| `"pull-request"` (default) | its branch, until the host merged the pull request | `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
+| `"pull-request"` (default) | `merge pending` and `pr #<n> open`, until the host merged the pull request | `w` on the issue: review the pull request in a tab of its worktree, then type `/merge-pull-request` there; `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
 | `"local"` | `merge pending` | `f` on the issue: the screen fast-forwards the trunk of the main worktree to the branch, rebased first when another issue was merged since, then cleans up |
 
 `f` refuses, saying why on the status line, when the main worktree is dirty or detached, a live session holds it, the
@@ -169,6 +169,7 @@ trends with their sample, never a pass or a fail: [`skill:evaluate-harness`](eva
 | `o`, `O` | an issue or a milestone | read its document in the viewer, edit it in the editor |
 | `s` | a ready issue, in zellij | start its session in a worktree and a tab, or resume one that ended |
 | `f` | an issue `merge pending` | merge its branch into the trunk, then clean up |
+| `w` | an issue `merge pending` whose pull request is open, in zellij | review the pull request in a tab of its worktree |
 | `e` | a merged worktree | end its session and tab, remove the worktree and its branch |
 | `E` | any | `e` on every merged worktree |
 | `c` | a milestone `shaped` or `idea`, in zellij | cut it into issues in a tab |
@@ -193,7 +194,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | `--print` | prints the screen once as text, the table of the measures under the worktrees (exit 1 when a panel could not be read) |
 | `--start <stem>` | `s` (from a shell of the zellij session) |
 | `--merge <stem>` | `f` |
-| `--review <stem>` | starts the review of the open pull request of a `merge pending` issue (below) |
+| `--review <stem>` | `w` |
 | `--end <stem>`, `--end-merged` | `e`, `E` |
 | `--release`, `--prioritize`, `--audit`, `--cut <milestone>` | `v`, `p`, `a`, `c` |
 
@@ -375,7 +376,7 @@ while its tab still runs that `claude` (`zellij action list-panes`).
 
 ### Review of a pull request
 
-`cardinal-ui --review <stem>`, on an issue closed on its branch (`merge pending`) whose pull request is open, opens a
+`w` on an issue of the queue, or `cardinal-ui --review <stem>`, on an issue closed on its branch (`merge pending`) whose pull request is open, opens a
 zellij tab `review-<stem>` in the linked worktree that has that branch checked out, running `claude
 "/review-pull-request <stem>"`: the skill reviews the pull request, fixes and pushes; its report names the
 `/merge-pull-request` the user then types in the same tab, where the merge waits for their confirmation. The session
@@ -387,13 +388,13 @@ merged, closed or not read (`gh pr list --head <branch>`, 10 s), a worktree with
 
 ### Help line, palette and status line
 
-`s`, `f`, `e`, `c`, `E`, `v`, `p` and `a` start nothing, and show no refusal, while a start, a merge, an end, a
+`s`, `f`, `w`, `e`, `c`, `E`, `v`, `p` and `a` start nothing, and show no refusal, while a start, a merge, an end, a
 release start, a review start, an audit start or a cut start runs, and `q` then quits once it ended, printing the
 result of that task.
 
 The help line under the panels offers `: commands`, the arrows, `Tab` and `q`, then `i` on an issue or a milestone of
 the queue, `n` while the issue `next-issue` offers is not selected, and only the keys of the tasks that would act on
-what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending`, `e` on a merged
+what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending`, `w` on one whose pull request is open (in zellij), `e` on a merged
 worktree, `c` on a milestone it would cut (in zellij), none of them while a task runs; a key it leaves out still
 refuses with its reason when pressed, and `--print` shows the line of the issue the screen opens on. The keys that act
 whatever the selection (`E` while a worktree is merged, `v` while a milestone awaits its release in zellij, `p` while

@@ -58,3 +58,34 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
     done.push(format!("started the review of {stem} in {dir}"));
     Ok(done.join("; "))
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::keys::tests::queue;
+    use crate::keys::{job, Action, Focus, Selection, Task};
+
+    // spec: SUR-1 (internal: the selection moves only in a screen that needs a real terminal)
+    #[test]
+    fn w_reviews_an_issue_of_the_queue_never_a_heading_nor_a_worktree() {
+        let v = queue(&["#One", "a", "#Two", "c"], &[0, 1, 3, 4]);
+        let at = |focus, row| Selection {
+            focus,
+            row,
+            worktree: 0,
+        };
+        let refused = Err("w acts on an issue of the queue: select one".to_string());
+        assert_eq!(job(&Action::Review, at(Focus::Queue, 2), Some(&v)), refused);
+        assert_eq!(
+            job(&Action::Review, at(Focus::Worktrees, 3), Some(&v)),
+            refused
+        );
+        assert_eq!(
+            job(&Action::Review, at(Focus::Queue, 3), Some(&v)),
+            Ok(Some((
+                Task::Review,
+                "starting the review of c…".to_string(),
+                "c".to_string()
+            )))
+        );
+    }
+}

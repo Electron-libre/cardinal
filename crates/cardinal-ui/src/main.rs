@@ -152,6 +152,7 @@ fn run_task(task: keys::Task, stem: &str) -> Result<String, String> {
     match task {
         keys::Task::Start => start_in_project(stem),
         keys::Task::Merge => merge_then_end(stem),
+        keys::Task::Review => review::start(&source::root(Path::new(".")), stem),
         keys::Task::End => end::end(&source::root(Path::new(".")), stem),
         keys::Task::Release => release::start(&source::root(Path::new("."))),
         keys::Task::Prioritize => prioritize::start(&source::root(Path::new("."))),

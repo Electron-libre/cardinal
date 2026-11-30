@@ -168,3 +168,29 @@ fn a_pending_merge_with_no_branch_asks_gh_nothing() {
     assert!(!out.contains("pr #"), "{out}");
     assert_eq!(calls(&p), "");
 }
+
+// spec: SUR-1
+#[test]
+fn in_zellij_a_pending_merge_whose_pull_request_is_open_offers_its_review() {
+    let p = project();
+    let gh = gh(&p, ANSWERS);
+    let queue = queue();
+    let cardinal = p.cardinal(&ok(&queue), &ok(ROADMAP));
+    let zellij = p.zellij("[]", 0);
+    let envs: &[(&str, Option<&Path>)] = &[
+        ("CARDINAL_UI_GH", Some(gh.as_path())),
+        ("ZELLIJ", Some(Path::new("0"))),
+        ("CARDINAL_UI_ZELLIJ", Some(zellij.as_path())),
+    ];
+    // the screen starts on `a`, whose pull request `#12` is open
+    let (code, out, err) = ui_env(&p.repo, &cardinal, envs, &["--print"]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(
+        out.contains(": commands  ↑↓ select  tab panel  q quit  i summary  f merge  w review"),
+        "{out}"
+    );
+    // outside zellij, no `w review`
+    let (_, out, _) = print(&p, Some(&gh));
+    assert!(out.contains("q quit  i summary  f merge"), "{out}");
+    assert!(!out.contains("w review"), "{out}");
+}

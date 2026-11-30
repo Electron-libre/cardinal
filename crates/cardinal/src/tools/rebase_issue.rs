@@ -60,7 +60,7 @@ fn refusal(wt: &Path, branch: &str, trunk: &str) -> Result<Option<String>, Strin
         )));
     }
     let gitdir = git(wt, &["rev-parse", "--absolute-git-dir"])?;
-    let path = Path::new(&gitdir).join("cardinal-session");
+    let path = Path::new(&gitdir).join(cardinal_state::LOCK_FILE);
     if let Some(lock) = cardinal_state::Lock::read(&path) {
         let caller = std::env::var("CLAUDE_CODE_SESSION_ID").unwrap_or_default();
         if lock.session != caller && lock.runs(&path) {

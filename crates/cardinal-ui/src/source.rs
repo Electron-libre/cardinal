@@ -4,7 +4,7 @@
 //! be read gives the line its panel shows instead (STU-6).
 
 pub use cardinal_state::alive;
-use cardinal_state::{field, Lock};
+use cardinal_state::{Lock, Wait, LOCK_FILE, WAIT_FILE};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -383,19 +383,14 @@ pub fn session(path: &Path) -> Option<Session> {
 /// directory `path` is gone.
 fn session_of(repo: &Path, path: &Path) -> Option<Session> {
     let file = |name| std::fs::read_to_string(worktree_git_path(repo, path, name)?).ok();
-    let lock = worktree_git_path(repo, path, "cardinal-session")?;
+    let lock = worktree_git_path(repo, path, LOCK_FILE)?;
     let holder = Lock::read(&lock)?;
     let alive = holder.runs(&lock);
     let Lock { session: id, pid } = holder;
-    let waiting = file("cardinal-waiting")
-        .filter(|mark| alive && field(mark, "session") == Some(id.as_str()))
-        .and_then(|mark| {
-            let since = field(&mark, "since")?.parse().ok()?;
-            Some((
-                since,
-                field(&mark, "reason").unwrap_or_default().to_string(),
-            ))
-        });
+    let waiting = file(WAIT_FILE)
+        .and_then(|mark| Wait::parse(&mark))
+        .filter(|w| alive && w.session == id)
+        .and_then(|w| Some((i64::try_from(w.since).ok()?, w.reason)));
     Some(Session {
         id,
         pid,

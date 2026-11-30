@@ -13,8 +13,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-/// The name of the mark in the git directory of a worktree (SWT-3).
-const MARK: &str = "cardinal-waiting";
+use cardinal_state::{Wait, WAIT_FILE};
 
 pub(super) fn main(args: &[String]) -> u8 {
     let mut input = String::new();
@@ -45,7 +44,12 @@ pub(super) fn main(args: &[String]) -> u8 {
 fn mark_path(cwd: &Path) -> Option<PathBuf> {
     crate::git::run(
         cwd,
-        &["rev-parse", "--path-format=absolute", "--git-path", MARK],
+        &[
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            WAIT_FILE,
+        ],
     )
     .ok()
     .filter(|path| !path.is_empty())
@@ -68,20 +72,22 @@ fn reason(event: &serde_json::Value) -> String {
 /// time its wait began (SWT-1).
 fn wait(mark: &Path, session: &str, reason: &str) {
     let session = session.replace('\n', " ");
-    let earlier = fs::read_to_string(mark).ok().and_then(|text| {
-        (cardinal_state::field(&text, "session") == Some(session.as_str()))
-            .then(|| {
-                text.lines()
-                    .find_map(|l| l.strip_prefix("since ")?.parse::<u64>().ok())
-            })
-            .flatten()
-    });
+    let earlier = fs::read_to_string(mark)
+        .ok()
+        .and_then(|text| Wait::parse(&text))
+        .filter(|w| w.session == session)
+        .map(|w| w.since);
     let since = earlier.unwrap_or_else(|| {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| d.as_secs())
     });
-    let text = format!("session {session}\nsince {since}\nreason {reason}\n");
+    let text = Wait {
+        session,
+        since,
+        reason: reason.to_string(),
+    }
+    .text();
     let tmp = mark.with_extension(format!("{}.tmp", std::process::id()));
     if fs::write(&tmp, text).is_ok() && fs::rename(&tmp, mark).is_err() {
         fs::remove_file(&tmp).ok();

@@ -70,9 +70,9 @@ gives an empty trunk in both callers of `list.first()`: no behaviour change ther
 2. [x] Cache base: `cache::base()` (absolute `XDG_CACHE_HOME`, else `$HOME/.cache`) used by `cardinal`'s
    `cache_dir`, the UI's zellij reader and `ui_dir`; verified by a binary test of `update-notice` with a relative
    `XDG_CACHE_HOME`, a unit test of the pure rule; makes true BIN-2, UPN-10, SUZ-3. (autonomous)
-3. [ ] Wait mark and file names: `Wait` (`parse`/`text`) and the constants `LOCK_FILE`, `WAIT_FILE` used by
+3. [x] Wait mark and file names: `Wait` (`parse`/`text`) and the constants `LOCK_FILE`, `WAIT_FILE` used by
    `session-wait`, `workspace-lock`, `rebase-issue` and the UI's `session_of`; verified by a round-trip unit test
-   and the existing tests of SWT and STU-13 (refactor).
+   and the existing tests of SWT and STU-13 (refactor). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -113,4 +113,21 @@ back to `accepted`.
 red: BIN-2: `left: "cache/cardinal/bin/…/cardinal"` (the binary of the relative cache ran); SUZ-3: `left: "c list-panes…" right: "b list-panes…"`; UPN-10: the notice was empty (the clone looked up under the relative cache)
 Code review: no findings
 not verified: the install script with a relative `XDG_CACHE_HOME` (no test drives it, `sh -n` only)
+decisions needed: none
+
+## Summary of deliverable 3
+done: `Wait` (`parse`/`text`), `LOCK_FILE` and `WAIT_FILE` in `cardinal-state`, used by `session-wait`,
+`workspace-lock`, `rebase-issue` and the UI's `session_of`; no literal of either name left in the sources.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` passes |
+| lint | clippy `-D warnings` clean |
+| specs | `check-specs` passes |
+| docs | `docs/architecture.md`, `CLAUDE.md` |
+| code review | low: no findings |
+
+red: none (refactor: the unit test failed to compile before the code, `cannot find struct Wait`)
+Code review: no findings
+not verified: none
 decisions needed: none

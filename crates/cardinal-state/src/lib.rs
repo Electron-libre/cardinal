@@ -1,5 +1,5 @@
-//! The rules `cardinal` and `cardinal-ui` both apply to the state of a worktree on disk (ADR 0033): the `key value`
-//! lines of a lock, a claim or a mark, and whether the session that wrote a lock or a claim still runs (WSL-1, CLM-11,
+//! The rules `cardinal` and `cardinal-ui` both apply to the state of a worktree on disk (ADR 0033): the names of its
+//! lock and its wait mark, the `key value` lines of a lock, a claim or a mark, and whether the session that wrote a lock or a claim still runs (WSL-1, CLM-11,
 //! STU-7), and the cache directory of `cardinal-ui` (STU-18, STL-3). Runs no git: each binary runs it through its own
 //! runner. Depends on nothing but `std`.
 
@@ -18,6 +18,42 @@ const PID_REUSE_MARGIN: Duration = Duration::from_secs(2);
 pub fn field<'a>(text: &'a str, key: &str) -> Option<&'a str> {
     text.lines()
         .find_map(|l| l.strip_prefix(key)?.strip_prefix(' '))
+}
+
+/// The lock of a worktree in its git directory (WSL-9).
+pub const LOCK_FILE: &str = "cardinal-session";
+
+/// The wait mark of a worktree in its git directory (SWT-3).
+pub const WAIT_FILE: &str = "cardinal-waiting";
+
+/// The wait mark of a session (SWT-3): the session that waits for the user, since when (seconds since the Unix
+/// epoch) and why.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wait {
+    pub session: String,
+    pub since: u64,
+    pub reason: String,
+}
+
+impl Wait {
+    /// The mark of `text`, `None` without its `session` line or a `since` line of a number; no `reason` reads empty.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(Wait {
+            session: field(text, "session")?.to_string(),
+            since: field(text, "since")?.parse().ok()?,
+            reason: field(text, "reason").unwrap_or_default().to_string(),
+        })
+    }
+
+    /// The text of the mark file.
+    #[must_use]
+    pub fn text(&self) -> String {
+        format!(
+            "session {}\nsince {}\nreason {}\n",
+            self.session, self.since, self.reason
+        )
+    }
 }
 
 /// The holder of the lock of a worktree (WSL-9): the file `cardinal-session` of its git directory.
@@ -147,6 +183,28 @@ mod tests {
     }
 
     #[test]
+    fn a_wait_needs_its_session_and_its_time_and_round_trips() {
+        let wait = Wait::parse("session s1\nsince 42\nreason stop\n").unwrap();
+        assert_eq!(
+            wait,
+            Wait {
+                session: "s1".into(),
+                since: 42,
+                reason: "stop".into()
+            }
+        );
+        assert_eq!(Wait::parse(&wait.text()), Some(wait));
+        assert_eq!(
+            Wait::parse("session s1\nsince 42\n").map(|w| w.reason),
+            Some(String::new()),
+            "no reason"
+        );
+        assert_eq!(Wait::parse("since 42\n"), None);
+        assert_eq!(Wait::parse("session s1\n"), None);
+        assert_eq!(Wait::parse("session s1\nsince x\n"), None);
+    }
+
+    #[test]
     fn a_pid_that_runs_is_alive_and_a_bad_one_is_not() {
         assert!(alive(&std::process::id().to_string()));
         assert!(!alive(""));
@@ -159,7 +217,7 @@ mod tests {
     #[test]
     fn a_lock_written_before_its_process_started_is_stale() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("cardinal-session");
+        let path = dir.path().join(LOCK_FILE);
         let lock = Lock {
             session: "s".into(),
             pid: std::process::id().to_string(),

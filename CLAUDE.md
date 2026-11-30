@@ -16,7 +16,7 @@ Cardinal, the shared agent harness (skills, hooks, scripts, recipes, CI) of the 
   (declare a new hook here).
 - `features.toml`: the features of the managed content a project may turn off (`disabled`, `specs/features.md`).
 - `crates/cardinal/`: the `cardinal` binary (`init`, `sync`, `check`, `update`, `upgrade`, `run` for the tools of `src/tools/`).
-- `crates/cardinal-state/`: the rules `cardinal` and `cardinal-ui` share on the state of a worktree (lock lines, stale
+- `crates/cardinal-state/`: the rules `cardinal` and `cardinal-ui` share on the state of a worktree (the files and lines of its lock and wait mark, stale
   rule, `git worktree list`, its main worktree and the worktree of a branch, the repository of a worktree, the cache directory of the user and of `cardinal-ui`), ADR 0033.
 - `fixtures/replay/`: the project `just replay <rev> <runs>` copies to run headless (`claude -p`, billed) against a
   revision and grade: its issue is handed with a validated plan, its held-out test is in `grade/` (`skipped_dirs`).

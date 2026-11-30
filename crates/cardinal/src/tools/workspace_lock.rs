@@ -32,7 +32,7 @@ fn lock_path(cwd: &Path) -> Option<PathBuf> {
             "rev-parse",
             "--path-format=absolute",
             "--git-path",
-            "cardinal-session",
+            cardinal_state::LOCK_FILE,
         ],
     )
     .ok()

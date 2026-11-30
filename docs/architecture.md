@@ -262,7 +262,7 @@ actions in [`specs/steering-ui-actions.md`](../specs/steering-ui-actions.md), th
 [`specs/steering-ui-zellij.md`](../specs/steering-ui-zellij.md)): it reads a project only through the JSON
 documents of the tools of its pinned revision (NXT-19, RMP-8, REL-15, REP-21), checked by their `version`, and through
 git. The lock of each worktree it reads itself, through the rules it shares with `cardinal` in the std-only crate
-`crates/cardinal-state` (the `key value` lines, the stale rule of WSL-1 and STU-7, the main worktree of `git worktree
+`crates/cardinal-state` (the names of the lock and the wait mark, the wait mark of SWT-3 and the `key value` lines, the stale rule of WSL-1 and STU-7, the main worktree of `git worktree
 list` and the worktree of a branch, the repository of EVA-7, the cache directory of the user and that of STU-18, which `cardinal tool status-line` writes the usage limits into), so the two never disagree on which
 session holds a worktree ([ADR 0033](adr/0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md)). It drives zellij from outside to start a session on an issue ([ADR
 0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md)), and runs `git merge --ff-only` in the main worktree to

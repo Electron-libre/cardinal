@@ -17,8 +17,8 @@ and a context peak and `input_tokens` per issue that fall, measured before and a
   review waiver, the merge back.
 * Inventory of 2026-11-30 (ADR 0035): `issue-workflow` was called 881 times in 858 of 1,313 sessions; the decision
   is to slim it. Plan mode does not replace its plan in the issue (it survives `/clear` and carries a signature),
-  reviews already go through `/code-review`; "read memory" in step 1 is redundant with the auto memory Claude Code
-  loads; "autonomous mode" keeps its name next to the "auto mode" of Claude Code (validated).
+  reviews already go through `/code-review`; "memory" in step 1 is narrowed to the memory files the `MEMORY.md` index
+  points to (auto memory loads the index only); "autonomous mode" keeps its name next to the "auto mode" of Claude Code (validated).
 
 # Approach
 1. Measure: the context peak and `input_tokens` of the issue sessions of the last revisions (`cardinal-report`).

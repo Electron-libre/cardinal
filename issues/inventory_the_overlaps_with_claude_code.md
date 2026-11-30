@@ -22,7 +22,7 @@ decisions recorded in an ADR, and one issue filed per validated cut.
   never to merge.
 * The fixed context the harness adds to a session of this repository is about 6 KB: 1.7 KB of rules
   (`files/.claude/rules/`) and 3.9 KB of skill descriptions; the skill bodies are 71 KB, `issue-workflow` 27.5 KB of it.
-* Hooks: 18 entries over 9 events in `entries/.claude/settings.json`.
+* Hooks: 18 entries over 8 events in `entries/.claude/settings.json`.
 
 # Approach
 1. List each part with what it does, the built-in it may overlap and how often it fires or is called (transcripts:
@@ -84,3 +84,30 @@ Code review: no findings
 not verified: the counts come from the transcripts of this machine only.
 
 decisions needed: none
+2. [x] Fixes of the `high` review: ADR 0035 covers the `worktree` tool, the recipes and the CI, decides the question
+   tool, narrows "memory", credits the attribution check, leaves the `session-scratch` choice to its issue, drops
+   `citations` (not a tool), counts 8 events; verified by `cardinal run project-check`. (autonomous)
+
+## Summary of deliverable 2
+done: the 9 findings of the `high` review fixed in ADR 0035 and in the Findings of this issue.
+
+| check | result |
+|---|---|
+| tests, lint, specs (`cardinal run project-check`) | pass |
+| docs | the ADR only |
+| code review (`low`) | no findings |
+
+red: none (a document, no test)
+
+Code review (`high`, whole issue): 9 findings, all fixed: the `worktree` tool, the recipes and the CI added; 8
+events, not 9; `citations` removed; the attribution credited to its check; the `EnterWorktree` ban marked not
+measured; the `session-scratch` decision left to its issue; "memory" narrowed to the files of the index; the
+question tool decided.
+
+Code review (`low`): no findings
+
+not verified: none
+
+decisions needed: none
+
+Issue done: both deliverables committed; the cuts are the three issues of the milestone.

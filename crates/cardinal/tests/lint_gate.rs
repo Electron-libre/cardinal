@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::git;
+use common::{git, LoggingCargo};
 
 use std::fs;
 use std::io::Write;
@@ -19,9 +19,14 @@ struct Outcome {
 }
 
 fn gate(project: &Path, stdin: &str) -> Outcome {
+    gate_with_path(project, stdin, &std::env::var("PATH").unwrap_or_default())
+}
+
+fn gate_with_path(project: &Path, stdin: &str, path: &str) -> Outcome {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cardinal"))
         .args(["tool", "lint-gate"])
         .env("CLAUDE_PROJECT_DIR", project)
+        .env("PATH", path)
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -122,13 +127,37 @@ fn an_empty_or_blank_lint_command_disables_the_gate() {
 
 // spec: CLG-7
 #[test]
-fn a_configuration_that_does_not_parse_falls_back_to_clippy() {
-    // clippy needs a `Cargo.toml`: none here, so nothing runs
-    let root = project("lint_command = \"sh lint.sh\"\nlint_files = [");
-    let dir = root.path();
-    fs::write(dir.join("a.ts"), "let a = 2;\n").unwrap();
-    assert_eq!(gate(dir, "{}").code, 0);
-    assert_eq!(runs(dir), 0);
+fn a_configuration_that_does_not_parse_or_mistypes_a_key_falls_back_to_clippy() {
+    for config in [
+        "lint_command = \"sh lint.sh\"\nlint_files = [",
+        "lint_command = 1",
+        "lint_command = \"sh lint.sh\"\nlint_files = \"*.ts\"",
+    ] {
+        let root = project(config);
+        let dir = root.path().canonicalize().unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+        git(&dir, &["add", "-A"]);
+        git(&dir, &["commit", "-qm", "cargo"]);
+        let cargo = LoggingCargo::new();
+
+        // the default lints only `.rs` files: the `.ts` change runs nothing
+        fs::write(dir.join("a.ts"), "let a = 2;\n").unwrap();
+        let out = gate_with_path(&dir, "{}", &cargo.path_var());
+        assert_eq!((out.code, cargo.log()), (0, String::new()), "{config}");
+
+        fs::write(dir.join("a.rs"), "fn a() {}\n").unwrap();
+        let out = gate_with_path(&dir, "{}", &cargo.path_var());
+        assert_eq!(out.code, 0, "{config}: {}", out.stderr);
+        assert_eq!(
+            cargo.log(),
+            format!(
+                "{} clippy --workspace --all-targets --message-format=short -- -D warnings\n",
+                dir.display()
+            ),
+            "{config}"
+        );
+        assert_eq!(runs(&dir), 0, "{config}: the declared command ran");
+    }
 }
 
 // spec: CLG-8

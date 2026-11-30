@@ -141,6 +141,7 @@ mod tests {
         dir
     }
 
+    // spec: RBI-4 (internal: every git command of `rebase-issue` fails through this line, and a binary case would need a git that fails past the checks before it)
     #[test]
     fn a_failure_names_the_command_its_exit_code_and_the_first_stderr_line() {
         let dir = repo();

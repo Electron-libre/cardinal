@@ -37,3 +37,49 @@ requirement states is removed.
 
 # Resources
 * `crates/cardinal/tests/rust_hooks.rs` (fake cargo), `crates/cardinal/tests/common/mod.rs`
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+Strengthen five tests so each fails when the behaviour of its requirement is removed; tests only, no spec or code
+change (unless a test reveals a defect). Out of scope: other weak tests the audit did not name.
+
+## Plan
+1. [x] Prove the fallbacks and the warnings: a fake `cargo` logging its arguments (shared in `tests/common`), a `.rs`
+   edit in a project with a `Cargo.toml` under a configuration that does not parse and one with a key of another
+   type, asserting `cargo fmt --all` (FMT-1) and `cargo clippy --workspace --all-targets -- -D warnings` (CLG-7) ran
+   and the declared command did not; PCK-4: a traced accepted spec with no behaviour section, exit 0 and its warning
+   on stderr; RBI-4: the unit test of the failure line of `git.rs` traced as an internal proof with its reason;
+   STL-1: the internal test rounds 12.5 to 13 %; verified by these tests failing with the behaviour removed (the
+   `eprintln!` of the warnings, the fallback) and `cardinal run project-check`; makes true FMT-1, CLG-7, PCK-4, RBI-4,
+   STL-1 (proof strengthened). (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: 9d96fbb902291e1b3f40f038027ccc222b882a76
+
+## Summary of deliverable 1
+
+done: the fallback tests of FMT-1 and CLG-7 observe `cargo fmt --all` and `cargo clippy` (a broken configuration and
+two keys of another type), PCK-4 asserts the grouped and the per-file warnings after a passing check, RBI-4 is traced
+internally, STL-1 rounds 12.5.
+
+| check | result |
+|---|---|
+| tests | pass; each new assertion red with its behaviour removed (fallback, `eprintln!` of the warnings, `round`) |
+| lint | pass |
+| specs | pass |
+| docs | header of `tests/common/mod.rs` names the fake cargo; nothing else describes these tests |
+| code review | no findings |
+
+red: FMT-1, CLG-7, PCK-4, STL-1: the tests strengthen a passing behaviour, so red only under mutation: the cargo log
+empty for FMT-1 and CLG-7, the warning missing from stderr for PCK-4, `5h 12%` for STL-1; RBI-4: none (a trace added
+to an existing test).
+
+Code review: no findings
+
+not verified: none
+
+decisions needed: none

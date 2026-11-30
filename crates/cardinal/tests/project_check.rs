@@ -148,6 +148,42 @@ fn checks_the_specs_after_a_passing_command_unless_turned_off() {
     );
 }
 
+// spec: PCK-4
+#[test]
+fn prints_the_warnings_of_the_specs_after_a_passing_check() {
+    let root = project("[project]\ncheck_command = \"true\"\n");
+    untraced_spec(root.path());
+    fs::create_dir_all(root.path().join("tests")).unwrap();
+    fs::write(
+        root.path().join("tests/rerun.rs"),
+        "// spec: RER-1\n#[test]\nfn reuses() {}\n",
+    )
+    .unwrap();
+    // a draft spec warns of its own problems one line each
+    fs::write(
+        root.path().join("specs/draft.md"),
+        "---\nid: DRA\nstatus: draft\nadrs: []\n---\n\n# Draft\n\n## Intent\n\nLater.\n\n## Requirements\n\n\
+         - **DRA-1** (deterministic) A run must log.\n\n## Scenarios\n\n- (DRA-1) Given a, when b, then c.\n\n\
+         ## Non-goals\n\n- None.\n",
+    )
+    .unwrap();
+    let ok = Command::new("git")
+        .args(["add", "-A"])
+        .current_dir(root.path())
+        .status()
+        .unwrap()
+        .success();
+    assert!(ok);
+    let out = check(root.path(), &[]);
+    assert_eq!((out.code, out.stdout.as_str()), (0, ""), "{}", out.stderr);
+    for warning in [
+        "holds no behaviour: specs/rerun.md",
+        "warning: specs/draft.md: no behaviour",
+    ] {
+        assert!(out.stderr.contains(warning), "{warning}: {}", out.stderr);
+    }
+}
+
 // spec: PCK-5
 #[test]
 fn takes_no_argument() {

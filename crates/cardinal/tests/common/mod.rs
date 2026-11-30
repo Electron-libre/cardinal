@@ -12,6 +12,8 @@
 //! global and system git configuration files. `tool_command_without_user_files` also hides the user-level files of
 //! Claude Code.
 //!
+//! `LoggingCargo` is a passing `cargo` that logs its directory and arguments, for the hooks that fall back to cargo.
+//!
 //! The fakes are shell scripts: these tests run on Unix.
 #![allow(dead_code)]
 
@@ -400,4 +402,46 @@ pub fn gated(home: &Home) -> (TempDir, TempDir) {
     put(source.path(), "seed/.claude/settings.json", "{}");
     home.git(root.path(), &["init", "--quiet", "-b", "main"]);
     (source, root)
+}
+
+/// A fake `cargo` in a directory of its own: each run appends its directory and arguments to its log and passes.
+pub struct LoggingCargo {
+    dir: TempDir,
+}
+
+impl LoggingCargo {
+    pub fn new() -> Self {
+        let dir = tempdir().unwrap();
+        let cargo = dir.path().join("cargo");
+        fs::write(
+            &cargo,
+            format!(
+                "#!/bin/sh\necho \"$PWD $*\" >> '{}'\n",
+                dir.path().join("cargo.log").display()
+            ),
+        )
+        .unwrap();
+        let ok = Command::new("chmod")
+            .arg("+x")
+            .arg(&cargo)
+            .status()
+            .unwrap()
+            .success();
+        assert!(ok);
+        LoggingCargo { dir }
+    }
+
+    /// The `PATH` that runs this `cargo` first.
+    pub fn path_var(&self) -> String {
+        format!(
+            "{}:{}",
+            self.dir.path().display(),
+            std::env::var("PATH").unwrap_or_default()
+        )
+    }
+
+    /// The runs, one `<directory> <arguments>` line each.
+    pub fn log(&self) -> String {
+        fs::read_to_string(self.dir.path().join("cargo.log")).unwrap_or_default()
+    }
 }

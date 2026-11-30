@@ -109,8 +109,8 @@ mod tests {
     #[test]
     fn the_share_is_rounded_to_the_nearest_integer() {
         let limits = limits(&json!({"rate_limits": {
-            "five_hour": {"used_percentage": 99.6, "resets_at": 1},
+            "five_hour": {"used_percentage": 12.5, "resets_at": 1},
             "seven_day": {"used_percentage": 0.4, "resets_at": 1}}}));
-        assert_eq!(line(&limits), "5h 100% · 7d 0%");
+        assert_eq!(line(&limits), "5h 13% · 7d 0%");
     }
 }

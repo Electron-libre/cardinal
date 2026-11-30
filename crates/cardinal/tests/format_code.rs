@@ -2,6 +2,10 @@
 //! `.claude/cardinal.toml`: a fake formatter, a shell script that logs its directory and arguments.
 #![cfg(unix)]
 
+mod common;
+
+use common::LoggingCargo;
+
 use std::fs;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
@@ -17,9 +21,14 @@ struct Outcome {
 }
 
 fn hook(project: &Path, stdin: &str) -> Outcome {
+    hook_with_path(project, stdin, &std::env::var("PATH").unwrap_or_default())
+}
+
+fn hook_with_path(project: &Path, stdin: &str, path: &str) -> Outcome {
     let mut child = Command::new(env!("CARGO_BIN_EXE_cardinal"))
         .args(["tool", "format-code"])
         .env("CLAUDE_PROJECT_DIR", project)
+        .env("PATH", path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -147,11 +156,30 @@ fn a_declared_format_leaves_the_claude_directories_alone() {
 
 // spec: FMT-1
 #[test]
-fn a_configuration_that_does_not_parse_falls_back_to_cargo_fmt() {
-    // the default formats only `.rs` files: the `.ts` edit runs nothing
-    let root = project("format_command = \"sh fmt.sh\"\nformat_files = [");
-    let dir = root.path();
-    fs::write(dir.join("src/a.ts"), "x\n").unwrap();
-    assert_eq!(hook(dir, &edit(&dir.join("src/a.ts"))).code, 0);
-    assert_eq!(log(dir), "");
+fn a_configuration_that_does_not_parse_or_mistypes_a_key_falls_back_to_cargo_fmt() {
+    for config in [
+        "format_command = \"sh fmt.sh\"\nformat_files = [",
+        "format_command = 1",
+        "format_command = \"sh fmt.sh\"\nformat_files = \"*.rs\"",
+    ] {
+        let root = project(config);
+        let dir = root.path().canonicalize().unwrap();
+        fs::write(dir.join("Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+        fs::write(dir.join("src/a.rs"), "fn a(){}\n").unwrap();
+        fs::write(dir.join("src/a.ts"), "x\n").unwrap();
+        let cargo = LoggingCargo::new();
+
+        // the default formats only `.rs` files: the `.ts` edit runs nothing
+        let out = hook_with_path(&dir, &edit(&dir.join("src/a.ts")), &cargo.path_var());
+        assert_eq!((out.code, cargo.log()), (0, String::new()), "{config}");
+
+        let out = hook_with_path(&dir, &edit(&dir.join("src/a.rs")), &cargo.path_var());
+        assert_eq!(out.code, 0, "{config}: {}", out.stderr);
+        assert_eq!(
+            cargo.log(),
+            format!("{} fmt --all\n", dir.join("src").display()),
+            "{config}"
+        );
+        assert_eq!(log(&dir), "", "{config}: the declared command ran");
+    }
 }

@@ -74,6 +74,36 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
         "the push stays the user's (REL-8)",
     ),
     (
+        "merge-pull-request",
+        "checked out in this worktree",
+        "the agent never creates nor enters a worktree (ADR 0011)",
+    ),
+    (
+        "merge-pull-request",
+        "`/code-review medium",
+        "the pull request is reviewed before its merge (ADR 0038)",
+    ),
+    (
+        "merge-pull-request",
+        "never a force push",
+        "the fixes are pushed on top of the reviewed branch, never rewriting it",
+    ),
+    (
+        "merge-pull-request",
+        "`gh pr checks",
+        "the merge waits for the checks of the host",
+    ),
+    (
+        "merge-pull-request",
+        "question tool",
+        "the user confirms the merge and picks its method (ADR 0038)",
+    ),
+    (
+        "merge-pull-request",
+        "`gh pr merge",
+        "the merge runs under the ask rule of the fragment",
+    ),
+    (
         "create-issue",
         "commit the issue files alone",
         "the user no longer types \"commit\" after each new issue",

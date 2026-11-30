@@ -191,7 +191,8 @@ and the `workspace-lock` hooks keep one session per worktree:
 | `cardinal run rebase-issue <stem>` | from any worktree, rebases the branch of an issue closed on its branch (`merge pending`) onto the trunk, in the worktree that has it checked out, so its fast-forward can run; a conflict whose hunks only add lines on both sides (two issues added to one list of `ROADMAP.md`) is settled, the trunk's lines first; any other conflict aborts the rebase and names its files. It refuses a dirty worktree, one another running session holds (a `pid` another process took since the lock was written counts as ended), and a pushed branch ([specs/rebase-issue.md](../specs/rebase-issue.md)) |
 
 The steps around them (merge, close) are in [workflow.md](workflow.md#parallel-issues). Once an issue is closed on
-its branch, the agent pushes it and opens its pull request; `merge_back = "local"` in the `[project]` table of
+its branch, the agent pushes it and opens its pull request, which `/merge-pull-request` run in that worktree reviews,
+fixes and merges once the user confirms it (each merge asks the user's permission, ask rule `Bash(gh pr merge *)`); `merge_back = "local"` in the `[project]` table of
 `.claude/cardinal.toml` makes it stop instead on the `git merge --ff-only <branch>` the user runs in the main worktree.
 
 A worktree the former `start-issue` left under `.claude/worktrees/` is still inside the main one: remove it with

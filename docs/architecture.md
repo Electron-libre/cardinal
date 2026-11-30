@@ -37,7 +37,7 @@ flowchart LR
 |---|---|---|---|
 | Managed | `files/` | skills, `.claude/rules/` (always-on rules, loaded at launch with no import), `.claude/.gitignore` (ignores the personal configuration), `cardinal/cardinal.just` and the `cardinal/<part>.just` it imports when present (the recipes of a part a feature may leave out), `AGENTS.md`, `specs/README.md`, the CI workflow and its `install_cardinal.sh` | the source: an edit in a project is a conflict |
 | Seeded | `seed/` | `.claude/cardinal.toml` defaults, `.claude/settings.json`, `.claude/update-docs-map.md`, `justfile`, `ROADMAP.md` (the milestones the `roadmap` key points at), `CHANGELOG.md` (the header of the sections `release` writes) | the project, from the first copy |
-| Entries | `entries/.claude/settings.json` | the hooks, the deny rules of the review waiver, the allow rule of `cardinal run` and the ask rules of `release` | the source, inside a file the project owns ("Hooks and their declaration") |
+| Entries | `entries/.claude/settings.json` | the hooks, the deny rules of the review waiver, the allow rule of `cardinal run`, the ask rules of `release` and of `gh pr merge` | the source, inside a file the project owns ("Hooks and their declaration") |
 
 `.claude/cardinal.lock` records the hash of each managed file and each managed entry as written, and the format of
 the source it was synced from. A managed file whose hash differs from the lock was edited locally: `sync` reports a
@@ -183,7 +183,8 @@ The source therefore declares what it manages in `entries/.claude/settings.json`
 `permissions.deny` rules of the review waiver, its recipe and its tool ([ADR 0007](adr/0007-sync-manages-entries-of-the-seeded-settings.md),
 `crates/cardinal/src/entries.rs`) and the `permissions.allow` rules `Bash(cardinal run *)` and `Bash(cardinal check)` the managed skills need
 ([ADR 0013](adr/0013-sync-manages-the-allow-rules-too.md)), narrowed by the `permissions.ask` rules
-`Bash(cardinal run release *.*)` and `Bash(just release *.*)`: the agent proposes a release unprompted, it writes one only once the user approves. `sync` adds the entries the settings lack, removes those
+`Bash(cardinal run release *.*)` and `Bash(just release *.*)`: the agent proposes a release unprompted, it writes one only once the user approves; and
+`Bash(gh pr merge *)`: `skill:merge-pull-request` merges a pull request only once the user approves ([ADR 0038](adr/0038-the-agent-merges-a-pull-request-only-on-a-confirmed-step.md)). `sync` adds the entries the settings lack, removes those
 the source dropped when they are unchanged, records them in the lock, and leaves every other key as the project wrote
 it (SYN-29 to SYN-36). There is no separate file to own instead: Claude Code reads one shared settings file per
 project, besides the personal `settings.local.json`.

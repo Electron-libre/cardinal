@@ -54,3 +54,43 @@ Review and merge a pull request by the agent
 # Hints
 * The agent never creates or enters a worktree: the skill runs where the branch is checked out, or stops.
 * An `allow` rule of a consumer (`Bash(gh *)`) may win over the `ask` rule: check it before relying on it.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+A managed skill `merge-pull-request <stem|pr>`, run in the worktree that has the branch checked out: `/code-review` of
+the pull request, fixes committed through the review gate and pushed (no force, no rebase), checks waited for, merge
+confirmed by the question tool then by the `ask` rule `Bash(gh pr merge *)`. Out of scope: the UI key, bringing the
+merged trunk into the main worktree, deleting the branch or the worktree.
+
+## Plan
+1. [x] Skill and ask rule: `files/.claude/skills/merge-pull-request/SKILL.md` (refusals: no or closed/merged pull
+   request, branch not checked out here, uncommitted changes; review, fixes, push, checks, confirmed merge, report),
+   `Bash(gh pr merge *)` in `permissions.ask` of `entries/.claude/settings.json`, the "Merge back" of
+   `issue-workflow/details.md` pointing to the skill, ADR 0038; verified by `REQUIRED_PASSAGES` of
+   `crates/cardinal/tests/skills.rs` and `the_repository_settings_ask_before_the_release_writes_only` (renamed) of
+   `settings_entries_cli.rs`. (autonomous)
+2. [ ] Feature `merge-pull-request` in `features.toml` (the skill's files, the ask rule stays); verified by
+   `the_file_only_features_are_their_files`; makes true FEA-27.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 95108bced63c2ea2aacf83aaad3e8a2b52e3e39f
+- 1 a: the skill is the feature `merge-pull-request` (its files only); the ask rule stays.
+- 2 b: the pull request is reviewed at `/code-review medium`.
+- 3 a: the methods the repository allows (`gh repo view`) are the options of the confirmation question; no key.
+- 4 a: no `--delete-branch`; the report names what is left.
+- Spec: FEA-27 amended rather than a new FEA-41 (the spec would pass its 40 requirements).
+- The skill and the ask rule need no spec of their own: the ask rules of the fragment are the repository's policy,
+  tested as such (the release's are not specified either).
+
+## Summary of deliverable 1
+- done: skill `merge-pull-request`, ask rule `Bash(gh pr merge *)`, "Merge back" pointing to the skill, ADR 0038
+  (Proposed), docs (README, architecture, usage, workflow, ADR index); FEA-27 amended in draft for deliverable 2.
+- red: none traced (harness content): `skills` failed on the 6 missing passages of `merge-pull-request`,
+  `the_repository_settings_ask_before_the_release_writes_and_the_merge_only` on the ask list lacking the merge rule.
+- not verified: a real merge (this repository merges locally; it needs a project in `pull-request` mode on GitHub);
+  the precedence of the ask rule over a broader allow rule (`Bash(gh *)`) of a consumer, taken from the docs of Claude Code.
+- Code review: no findings.

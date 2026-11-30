@@ -561,14 +561,15 @@ fn sync_appends_a_managed_ask_rule_records_it_and_removes_it_once_dropped() {
 
 /// The policy of this repository's fragment, not a requirement of `sync`.
 #[test]
-fn the_repository_settings_ask_before_the_release_writes_only() {
+fn the_repository_settings_ask_before_the_release_writes_and_the_merge_only() {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let fragment: Value =
         serde_json::from_str(&fs::read_to_string(repo.join(FRAGMENT)).unwrap()).unwrap();
-    // `just release <version>` is matched as typed, not as the `cardinal run release` its recipe runs
+    // `just release <version>` is matched as typed, not as the `cardinal run release` its recipe runs; the merge of a
+    // pull request is confirmed whatever the mode (ADR 0038)
     assert_eq!(
         fragment["permissions"]["ask"],
-        json!([ASK, "Bash(just release *.*)"])
+        json!([ASK, "Bash(just release *.*)", "Bash(gh pr merge *)"])
     );
     assert!(fragment["permissions"]["allow"]
         .as_array()

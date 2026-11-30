@@ -67,3 +67,4 @@ on purpose, anything a future reader would otherwise undo by accident.
 | [0035. The harness leans on Claude Code where a built-in covers the need](0035-the-harness-leans-on-claude-code-where-a-built-in-covers-the-need.md) | Accepted, partly superseded by 0037 |
 | [0036. The scratch directory of a session is the scratchpad of Claude Code](0036-the-scratch-directory-of-a-session-is-the-scratchpad-of-claude-code.md) | Accepted |
 | [0037. The harness repeats nothing of the system prompt of Claude Code](0037-the-harness-repeats-nothing-of-the-system-prompt-of-claude-code.md) | Accepted |
+| [0038. The agent merges a pull request only on a confirmed step](0038-the-agent-merges-a-pull-request-only-on-a-confirmed-step.md) | Proposed |

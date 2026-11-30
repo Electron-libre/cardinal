@@ -19,6 +19,9 @@ useless removed.
   breach, so a write to the scratchpad of Claude Code (`/tmp/claude-<uid>/...`) is one.
 * The system prompt says a reboot or routine cleanup can clear the scratchpad; nothing says Claude Code removes it
   at the end of the session, which SCR-2 does for `$TMPDIR`.
+* Inventory of 2026-11-30 (ADR 0035): over 1,313 sessions, `scratch-outside-tmpdir` was breached in 564 of the
+  962 sessions it applied to, 3,241 writes; the decision is to lean on the scratchpad (option 1 or 2 below, chosen
+  by step 1).
 
 # Approach
 1. Check what Claude Code does with its scratchpad: when it is set, whether it is removed, whether it is exported
@@ -36,6 +39,7 @@ useless removed.
 Lean on Claude Code
 
 # Resources
+* `docs/adr/0035-the-harness-leans-on-claude-code-where-a-built-in-covers-the-need.md` (the inventory).
 * `crates/cardinal/src/tools/session_scratch.rs`, `crates/cardinal/src/tools/scratch_writes.rs`,
   `files/.claude/rules/scratch-files.md`.
 * `inventory_the_overlaps_with_claude_code`, which may decide it first.

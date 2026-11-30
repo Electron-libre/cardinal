@@ -15,6 +15,10 @@ and a context peak and `input_tokens` per issue that fall, measured before and a
   for all the skill bodies; the next largest `SKILL.md` is `write-spec`, 7,009 bytes.
 * `SKILL.md` holds branches that most issues never take: autonomous mode, chaining several issues, the advisor, the
   review waiver, the merge back.
+* Inventory of 2026-11-30 (ADR 0035): `issue-workflow` was called 881 times in 858 of 1,313 sessions; the decision
+  is to slim it. Plan mode does not replace its plan in the issue (it survives `/clear` and carries a signature),
+  reviews already go through `/code-review`; "read memory" in step 1 is redundant with the auto memory Claude Code
+  loads; "autonomous mode" keeps its name next to the "auto mode" of Claude Code (validated).
 
 # Approach
 1. Measure: the context peak and `input_tokens` of the issue sessions of the last revisions (`cardinal-report`).
@@ -26,6 +30,7 @@ and a context peak and `input_tokens` per issue that fall, measured before and a
 Lean on Claude Code
 
 # Resources
+* `docs/adr/0035-the-harness-leans-on-claude-code-where-a-built-in-covers-the-need.md` (the inventory).
 * `files/.claude/skills/issue-workflow/`, `tests/skills.rs` (the checks on the skill texts), `specs/cardinal-verdicts.md`.
 
 # Hints

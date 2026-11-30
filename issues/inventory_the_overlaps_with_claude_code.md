@@ -16,7 +16,8 @@ decisions recorded in an ADR, and one issue filed per validated cut.
   `/fewer-permission-prompts`, auto memory, a scratchpad directory per session named in its system prompt, a
   question tool and plan mode.
 * `issue-workflow` already reviews through `/code-review` (steps 3.5 and the `high` review) and the questions go
-  through the question tool (`ask_the_user_through_the_question_tool`).
+  through the question tool (`ask_the_user_through_the_question_tool`). [Corrected on 2026-11-30: that issue was
+  abandoned, the questions are still asked in text.]
 * `/ship` and `/steward` are started only by a line the user types; the agent cannot invoke them, and they are told
   never to merge.
 * The fixed context the harness adds to a session of this repository is about 6 KB: 1.7 KB of rules
@@ -42,3 +43,44 @@ Lean on Claude Code
   named to the user instead.
 * The gates (review gate, lint gate, workspace lock) enforce, where a built-in only advises: an overlap of purpose is
   not a duplicate.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+Set every skill, rule, hook and tool of the harness against Claude Code 2.1.332 with a decision and its evidence
+(transcripts of 1,313 sessions), record it in ADR 0035, and hand the cuts to the issues of the milestone. The three
+cuts found are the three issues already filed, so no new issue: they get the evidence and decisions instead.
+Correction: the question tool is not used, `ask_the_user_through_the_question_tool` was abandoned.
+
+## Plan
+1. [x] Inventory and decisions: ADR 0035 accepted with the validated decisions and its line in the ADR index; the
+   three issues of the milestone amended with the evidence and decisions that concern them; verified by
+   `just check` and `cardinal run check-issue` on each amended issue. (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: 2602f7637162b6a60027e2a8ba2df9233c2f8c79
+- The name "autonomous mode" stays, next to the "auto mode" of Claude Code.
+- `/steward` is not named to the user after a merge back.
+- Every decision of ADR 0035 validated as proposed.
+
+## Summary of deliverable 1
+done: ADR 0035 (inventory and decisions) accepted and indexed; the three issues of the milestone carry its evidence
+and decisions; the wrong finding on the question tool corrected.
+
+| check | result |
+|---|---|
+| tests, lint, specs (`cardinal run project-check`) | pass |
+| issues (`cardinal run check-issue`) | pass on the three amended issues |
+| docs | no other doc cites the ADRs of the harness content; nothing to update |
+| code review (`low`) | no findings |
+
+red: none (a document, no test)
+
+Code review: no findings
+
+not verified: the counts come from the transcripts of this machine only.
+
+decisions needed: none

@@ -15,6 +15,9 @@ tools). The expected outcome: each such paraphrase removed, or cut to what the h
   `files/AGENTS.md`; a repetition, if any, is a paraphrase.
 * The rule `reports-to-the-user` and the stops of the skills cover ground the system prompt of Claude Code also
   covers (the format of a report, faithful outcomes).
+* Inventory of 2026-11-30 (ADR 0035, Claude Code 2.1.332): `reports-to-the-user.md` is to be slimmed to what the
+  system prompt does not say. Two rules contradict the system prompt on purpose and stay: `no-ai-attribution.md`
+  (0 breaches in 934 sessions) and the ban on `EnterWorktree` of `issue-workflow`.
 
 # Approach
 1. Run `skill:audit-instructions` on the managed content against the system prompt of the current Claude Code.
@@ -25,6 +28,7 @@ tools). The expected outcome: each such paraphrase removed, or cut to what the h
 Lean on Claude Code
 
 # Resources
+* `docs/adr/0035-the-harness-leans-on-claude-code-where-a-built-in-covers-the-need.md` (the inventory).
 * `files/.claude/rules/`, `files/.claude/skills/`, `files/AGENTS.md`, `skill:audit-instructions`.
 
 # Hints

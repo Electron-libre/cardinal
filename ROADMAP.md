@@ -32,7 +32,7 @@ The work done before this file existed is in `issues/done/`.
   - [judge_a_merged_branch_through_one_function](issues/done/judge_a_merged_branch_through_one_function.md)
   - [split_the_oversized_test_files_and_share_their_helpers](issues/done/split_the_oversized_test_files_and_share_their_helpers.md)
   - [move_the_issue_file_grammar_into_a_module_of_its_own](issues/move_the_issue_file_grammar_into_a_module_of_its_own.md)
-  - [give_cardinal_ui_one_git_runner_and_one_skill_tab_start](issues/give_cardinal_ui_one_git_runner_and_one_skill_tab_start.md)
+  - [give_cardinal_ui_one_git_runner_and_one_skill_tab_start](issues/done/give_cardinal_ui_one_git_runner_and_one_skill_tab_start.md)
 
 ## User control
 

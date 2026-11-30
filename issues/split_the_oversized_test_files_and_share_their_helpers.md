@@ -59,8 +59,8 @@ One `tool_command` and one `git` in `crates/cardinal/tests/common/mod.rs`, the c
    `rg 'fn tool_command' crates/cardinal/tests` listing only `common`; ~935 lines. (autonomous)
 2. [x] The `git` closures of `close_issue.rs` (6) and `check_specs.rs` (1) call `common::git`; verified by
    `just check`; ~140 lines. (autonomous)
-3. [ ] `gate_cli.rs`: its helpers (`:22-75`) to `gate_cli_common/mod.rs`, the `check` tests (SYN-23, `:465-660`) to
-   `gate_cli_check.rs`; verified by `just check` (spec traceability unchanged); ~500 lines.
+3. [x] `gate_cli.rs`: its helpers (`:22-75`) to `gate_cli_common/mod.rs`, the `check` tests (SYN-23, `:465-660`) to
+   `gate_cli_check.rs`; verified by `just check` (spec traceability unchanged); ~500 lines. (autonomous)
 4. [ ] `gate_cli.rs`: the removal tests (SYN-60, FEA-24/25, `:660-848`) to `gate_cli_removal.rs`; verified by
    `just check`, `file-size --all` no longer listing `gate_cli.rs`; ~400 lines.
 
@@ -129,6 +129,28 @@ Code review: 12 findings (7 of the `medium` review of `base..`, 5 of the `medium
 - A leftover `base.trim()` in `review_target.rs`: fixed.
 - `close_issue` leaves its `keep()` temp directory behind when a git step panics: not filed: pre-existing, no
   failure observed.
+
+not verified: none
+
+decisions needed: none
+
+### 3. The check tests of the gate
+done: the shared helpers of `gate_cli.rs` (fakes, user hook, `check`, `assert_problems`, `LEGACY_HOOK`) moved to
+`gate_cli_common/mod.rs`, the SYN-23 tests to `gate_cli_check.rs` (197 lines); `gate_cli.rs` 848 → 589 lines, its
+SYN-60/FEA removal tests left for deliverable 4. 33 tests and the same `// spec:` lines before and after.
+
+| check | result |
+|---|---|
+| tests | `cardinal run project-check` green |
+| lint | clippy `-D warnings` clean |
+| specs | traceability unchanged (same `// spec:` lines) |
+| docs | the module doc of `gate_cli.rs` no longer claims SYN-23 |
+| code review | `medium` (the `low` level skips test files): see below |
+
+red: none (tests moved, no behaviour)
+
+Code review: 1 finding
+- The doc of `gate_cli_common` named `gate_cli_removal` before it exists: fixed, deliverable 4 adds it.
 
 not verified: none
 

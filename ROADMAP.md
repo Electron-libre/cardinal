@@ -105,9 +105,9 @@ The work done before this file existed is in `issues/done/`.
   fixed context each session pays, measured with `fixed_context` and `cardinal-report` before and after.
 - Why: the request of the user on 2026-11-30. Cardinal grew while Claude Code added built-ins that cover part of
   its ground; each duplicate costs tokens at every session and can contradict the built-in it shadows.
-- State: in issues
+- State: done
 - Issues:
   - [inventory_the_overlaps_with_claude_code](issues/done/inventory_the_overlaps_with_claude_code.md)
   - [write_scratch_files_to_the_scratchpad_of_claude_code](issues/done/write_scratch_files_to_the_scratchpad_of_claude_code.md)
   - [slim_the_issue_workflow_skill](issues/done/slim_the_issue_workflow_skill.md)
-  - [drop_the_instructions_the_claude_code_prompt_already_gives](issues/drop_the_instructions_the_claude_code_prompt_already_gives.md)
+  - [drop_the_instructions_the_claude_code_prompt_already_gives](issues/done/drop_the_instructions_the_claude_code_prompt_already_gives.md)

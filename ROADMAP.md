@@ -14,7 +14,7 @@ The work done before this file existed is in `issues/done/`.
   dead-code allowance hiding a function that lost its callers.
 - Why: the code audit of 2026-11-24 found these rules copied across the tools, each copy with its own error policy,
   so a fix in one leaves the others wrong.
-- State: in issues
+- State: done
 - Issues:
   - [read_the_project_table_through_one_reader](issues/done/read_the_project_table_through_one_reader.md)
   - [share_one_git_runner_across_the_tools](issues/done/share_one_git_runner_across_the_tools.md)
@@ -31,7 +31,7 @@ The work done before this file existed is in `issues/done/`.
   - [move_the_remaining_worktree_state_rules_into_cardinal_state](issues/done/move_the_remaining_worktree_state_rules_into_cardinal_state.md)
   - [judge_a_merged_branch_through_one_function](issues/done/judge_a_merged_branch_through_one_function.md)
   - [split_the_oversized_test_files_and_share_their_helpers](issues/done/split_the_oversized_test_files_and_share_their_helpers.md)
-  - [move_the_issue_file_grammar_into_a_module_of_its_own](issues/move_the_issue_file_grammar_into_a_module_of_its_own.md)
+  - [move_the_issue_file_grammar_into_a_module_of_its_own](issues/done/move_the_issue_file_grammar_into_a_module_of_its_own.md)
   - [give_cardinal_ui_one_git_runner_and_one_skill_tab_start](issues/done/give_cardinal_ui_one_git_runner_and_one_skill_tab_start.md)
 
 ## User control

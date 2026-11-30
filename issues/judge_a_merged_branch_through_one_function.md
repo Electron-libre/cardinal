@@ -52,6 +52,10 @@ as a tri-state `Merged` / `NotMerged` / `Unknown`; `next-issue` (PAR-3, PAR-4) a
    squashed branch whose file trunk changed afterwards to the close checks of `worktree`; unit tests of the tri-state
    (`Unknown` on a trunk git cannot resolve); verified by `just check`; keeps PAR-3, PAR-4, PAR-6 true; ~150 lines. (autonomous)
 
+3. [x] Fixes of the `high` review of the issue: the trunk read as a branch, never a tag; `Unknown` given its own
+   close message; no extra git process per branch; the conflict case tested; verified by `project-check`; keeps
+   PAR-3, PAR-4, PAR-6 true. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: ac25fc31ab4191319749a41ace05cfd048091e54
@@ -92,3 +96,23 @@ as a tri-state `Merged` / `NotMerged` / `Unknown`; `next-issue` (PAR-3, PAR-4) a
 - Code review: no findings
 - Plan deviation: no case added to the close checks: `close_accepts_a_squash_of_several_commits` already holds the
   squashed branch whose file trunk changed afterwards.
+
+## Deliverable 3 (fixes of the `high` review)
+- done: `next-issue` judges against `refs/heads/<trunk>`, never a tag of that name; `merge_state` resolves the
+  revisions only when `merge-tree` exits 1 (no extra git process per branch otherwise); `close` gives `Unknown` its
+  own message (git cannot tell, `--force` named); the conflict case joins the unit test.
+
+| check | result |
+|---|---|
+| tests | `project-check` green |
+| lint | clean |
+| specs | unchanged |
+| docs | no page quotes the message; `docs/architecture.md` still true |
+| code review | `low`: no findings |
+
+- red: PAR-3, PAR-4: `FAIL - a branch merged into the trunk is stale even when a tag has the trunk's name`
+- Code review: no findings
+- High review: 4 findings, all fixed here (tag named as the trunk, `Unknown` message, extra `rev-parse` per branch,
+  untested conflict).
+- not filed: the claims of `next-issue` read `<trunk>:./done/<stem>.md` with the bare trunk name, open to the same
+  tag ambiguity; read in the code only, no case seen.

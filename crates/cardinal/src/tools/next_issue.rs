@@ -152,13 +152,18 @@ fn branches(dir: &Path, stems: &[&str]) -> (Vec<Branch>, String) {
             entry.1 = Some(linked.path.to_string_lossy().into_owned());
         }
     }
+    // the branch itself, never a tag of the same name
+    let trunk_rev = match all.first().and_then(|main| main.branch.as_ref()) {
+        Some(b) => format!("refs/heads/{b}"),
+        None => trunk.clone(),
+    };
     let branches = out
         .into_iter()
         .map(|(name, worktree)| {
             let taken = worktree.is_some()
                 || trunk.is_empty()
                 || !stems.contains(&name.as_str())
-                || has_own_commits(dir, &trunk, &name);
+                || has_own_commits(dir, &trunk_rev, &name);
             Branch {
                 name,
                 worktree,

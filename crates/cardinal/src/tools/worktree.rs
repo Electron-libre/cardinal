@@ -229,20 +229,6 @@ pub(super) enum Merge {
 /// there (a rebase), or merging it into `trunk` would change no file (a squash of any number of commits: the merge
 /// tree is then the tree of `trunk`).
 pub(super) fn merge_state(dir: &Path, head: &str, trunk: &str) -> Merge {
-    let commit = |rev: &str| {
-        git_ok(
-            dir,
-            &["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")],
-        )
-    };
-    let Some(trunk_tree) = git(
-        dir,
-        &["rev-parse", "--verify", "-q", &format!("{trunk}^{{tree}}")],
-    )
-    .ok()
-    .filter(|_| commit(head) && commit(trunk)) else {
-        return Merge::Unknown;
-    };
     if git_ok(dir, &["merge-base", "--is-ancestor", head, trunk]) {
         return Merge::Merged;
     }
@@ -253,12 +239,34 @@ pub(super) fn merge_state(dir: &Path, head: &str, trunk: &str) -> Merge {
     let mut cmd = crate::git::command(dir);
     cmd.args(["merge-tree", "--write-tree", trunk, head]);
     match crate::git::exec(cmd, None) {
-        Ok(out) if String::from_utf8_lossy(&out).lines().next() == Some(trunk_tree.as_str()) => {
-            Merge::Merged
+        Ok(out) => {
+            let tree = String::from_utf8_lossy(&out)
+                .lines()
+                .next()
+                .map(str::to_string);
+            match git(
+                dir,
+                &["rev-parse", "--verify", "-q", &format!("{trunk}^{{tree}}")],
+            ) {
+                Ok(trunk_tree) if tree.as_deref() == Some(trunk_tree.as_str()) => Merge::Merged,
+                Ok(_) => Merge::NotMerged,
+                Err(_) => Merge::Unknown,
+            }
         }
-        // exit 1 on two resolved revisions: the merge conflicts, so it would change trunk
-        Ok(_) => Merge::NotMerged,
-        Err(failure) if failure.code == Some(1) => Merge::NotMerged,
+        // exit 1: a conflict, so the merge would change trunk, or a revision git cannot resolve
+        Err(failure) if failure.code == Some(1) => {
+            let commit = |rev: &str| {
+                git_ok(
+                    dir,
+                    &["rev-parse", "--verify", "-q", &format!("{rev}^{{commit}}")],
+                )
+            };
+            if commit(head) && commit(trunk) {
+                Merge::NotMerged
+            } else {
+                Merge::Unknown
+            }
+        }
         Err(_) => Merge::Unknown,
     }
 }
@@ -296,17 +304,26 @@ fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
     };
     let trunk =
         trunk.ok_or("the main worktree has no branch checked out to compare the work with")?;
-    // what git cannot tell counts as not merged: work is never deleted on a guess (PAR-10)
-    let merged = match merge_state(&main, &head, &format!("refs/heads/{trunk}")) {
-        Merge::Merged => true,
-        Merge::NotMerged | Merge::Unknown => false,
-    };
-    if !force && !merged {
-        let what = target.branch.as_ref().map_or_else(
+    let what = || {
+        target.branch.as_ref().map_or_else(
             || format!("the detached HEAD {head}"),
             |b| format!("the branch {b}"),
-        );
-        return Err(format!("{what} is not merged into {trunk}: merge it first, or pass --force to drop it (it deletes work that is not on {trunk}; squash detection needs git 2.38); nothing was removed"));
+        )
+    };
+    // what git cannot tell counts as not merged: work is never deleted on a guess (PAR-10)
+    let state = if force {
+        Merge::Merged
+    } else {
+        merge_state(&main, &head, &format!("refs/heads/{trunk}"))
+    };
+    match state {
+        Merge::Merged => {}
+        Merge::NotMerged => {
+            return Err(format!("{} is not merged into {trunk}: merge it first, or pass --force to drop it (it deletes work that is not on {trunk}); nothing was removed", what()));
+        }
+        Merge::Unknown => {
+            return Err(format!("git cannot tell whether {} is merged into {trunk} (a revision it cannot resolve, or a git before 2.38 without `merge-tree --write-tree`): pass --force to drop it if its work is on {trunk}; nothing was removed", what()));
+        }
     }
     match &target.dir {
         // the target alone: a bare `prune` would also drop every other worktree whose directory is gone; a directory
@@ -422,7 +439,7 @@ mod tests {
 
     // spec: PAR-3, PAR-6 (internal: git cannot be made to fail on one step only from the binary)
     #[test]
-    fn a_branch_git_cannot_compare_is_unknown() {
+    fn a_branch_is_merged_not_merged_or_unknown() {
         let repo = tempfile::tempdir().unwrap();
         let dir = repo.path();
         git(dir, &["init", "-q", "-b", "trunk", "."]);
@@ -444,6 +461,15 @@ mod tests {
         assert_eq!(
             merge_state(dir, "refs/heads/trunk", "refs/heads/x"),
             Merge::Merged
+        );
+        // the trunk rewrites the file of `x`: merging `x` conflicts (exit 1 of `merge-tree`), so it is not merged
+        git(dir, &["checkout", "-q", "trunk"]);
+        std::fs::write(dir.join("x.txt"), "trunk\n").unwrap();
+        git(dir, &["add", "-A"]);
+        git(dir, &["commit", "-qm", "trunk x", "--no-verify"]);
+        assert_eq!(
+            merge_state(dir, "refs/heads/x", "refs/heads/trunk"),
+            Merge::NotMerged
         );
     }
 }

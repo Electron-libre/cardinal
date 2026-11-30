@@ -223,6 +223,36 @@ fn stale_checks(script: &Path) -> Vec<(&'static str, bool)> {
     checks
 }
 
+// spec: PAR-3, PAR-4
+/// The trunk is the branch of the main worktree, never a tag of the same name: a branch merged into it is stale even
+/// when a tag `trunk` points at an older commit.
+fn tag_checks(script: &Path) -> Vec<(&'static str, bool)> {
+    let root = tempfile::tempdir().unwrap();
+    let repo = root.path();
+    std::fs::create_dir_all(repo.join("issues")).unwrap();
+    std::fs::write(
+        repo.join("issues/g.md"),
+        "---\npriority: high\n---\n# Title g\n",
+    )
+    .unwrap();
+    git(repo, &["init", "-q", "-b", "trunk", "."]);
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-qm", "init", "--no-verify"]);
+    git(repo, &["tag", "trunk"]);
+    branch_with_commit(repo, "g");
+    git(repo, &["merge", "-q", "--ff-only", "g"]);
+    let out = tool_command(script)
+        .arg("issues")
+        .current_dir(repo)
+        .output()
+        .unwrap();
+    let out = String::from_utf8_lossy(&out.stdout);
+    vec![(
+        "a branch merged into the trunk is stale even when a tag has the trunk's name",
+        out.contains("Stale: g") && !out.contains("Taken: g"),
+    )]
+}
+
 #[test]
 fn next_issue_branches() {
     let script = std::path::PathBuf::from("/tools/next_issue.rs");
@@ -230,6 +260,7 @@ fn next_issue_branches() {
     for (name, ok) in taken_checks(&script)
         .into_iter()
         .chain(stale_checks(&script))
+        .chain(tag_checks(&script))
     {
         println!("{} - {name}", if ok { "ok  " } else { "FAIL" });
         failed |= !ok;

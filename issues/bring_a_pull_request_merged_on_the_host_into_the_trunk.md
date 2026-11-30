@@ -56,6 +56,9 @@ moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of sco
 3. [x] `f` and `--merge` pull the trunk from its remote when the pull request is merged on the host, refused without
    an upstream, a close on the remote or with local commits; verified by tests of `cardinal-ui --merge` with a local
    bare remote and a fake `gh`; makes true SUM-1, SUM-2, SUM-5, STU-3; ~400 lines. (autonomous)
+4. [x] Docs of the issue and fixes of its `high` review: the fetch never prompts and is bounded to 60 s, the branch
+   must be merged into the remote trunk before the pull, SUM-5 and ADR 0033 say what the code does; verified by
+   `project-check` and a test of a branch with commits after its merged pull request; keeps SUM-5 true. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -113,3 +116,30 @@ moved into `cardinal-state` so `cardinal` and `cardinal-ui` share it. Out of sco
 - Code review: 1 finding. Fixed: `git fetch` named the remote the trunk tracks (`%(upstream:remotename)`), not the
   default one.
 - not verified: a real `gh` against a real host (faked); a trunk whose upstream is a local branch (remote `.`).
+
+## Deliverable 4
+- done: `update-docs` over the issue (ADR 0033, `docs/steering-ui.md`); fixes of the `high` review.
+
+| check | result |
+|---|---|
+| tests | `project-check` green (`TMPDIR=/tmp`); new `a_branch_with_commits_after_its_merged_pull_request_is_not_pulled` |
+| lint | clean |
+| specs | SUM-5 reworded (the remote of the trunk, no prompt, 60 s, the branch merged into the remote) |
+| docs | ADR 0033 (scope), `docs/steering-ui.md` (keys table, merge, end) |
+| code review | `high` on the issue: 6 findings; `low` on this deliverable: 1 finding, fixed |
+
+- red: SUM-5: `left: Some(0) right: Some(1)` (the pull ran over a branch with a late commit).
+- Code review (`high`): 6 findings.
+  - Fixed: the fetch could prompt on the terminal of the UI or hang (`GIT_TERMINAL_PROMPT=0`, ssh batch mode, killed
+    after 60 s); a pull over a branch with commits made after its pull request was merged (refused by the rule of
+    PAR-6); SUM-5 named `git fetch --quiet` and `rev-parse` instead of what the code runs; the doc of `Answer` on a
+    killed process.
+  - Not fixed, by design: a `gh` call at each merge of a `merge_back = "local"` project (answer 1 a; bounded to 10 s,
+    no call without `gh`); `Unknown` without the git line that caused it (the shared rule maps every failure to
+    `Unknown`, as `worktree close` does).
+  - not filed: a squash followed on the host by a pull request changing the same lines makes the end and `worktree
+    close` refuse the branch (`--force` by hand); seen only by reading the code, no real case.
+- Code review (`low`): 1 finding. Fixed: a branch git cannot judge against the remote trunk gets its own line
+  instead of "has commits ... lacks".
+- Code review (`low`, second pass): 1 finding, not fixed: it supposes `merge_state` misses a squash; it compares
+  trees, and the squash on the host of `a_pull_request_merged_on_the_host_pulls_the_trunk_then_the_end_closes_the_worktree` passes.

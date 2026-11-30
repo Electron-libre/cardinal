@@ -293,3 +293,23 @@ fn an_open_pull_request_merges_the_branch_and_fetches_nothing() {
     assert_eq!(p.rev("trunk"), p.rev("foo"));
     assert_eq!(p.rev("origin/trunk"), remote, "no fetch");
 }
+
+// spec: SUM-5
+#[test]
+fn a_branch_with_commits_after_its_merged_pull_request_is_not_pulled() {
+    let p = project("MERGED");
+    p.squash_on_host();
+    std::fs::write(p.ws.join("late"), "l\n").unwrap();
+    git(&p.ws, &["add", "late"]);
+    git(&p.ws, &["commit", "-qm", "late", "--no-verify"]);
+    let before = p.rev("trunk");
+    let (code, _, err) = p.ui(&["--merge", "foo"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains(
+            "foo has commits origin/trunk lacks: push them and merge them on the host first"
+        ),
+        "{err}"
+    );
+    assert_eq!(p.rev("trunk"), before);
+}

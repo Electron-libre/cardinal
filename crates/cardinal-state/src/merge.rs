@@ -2,7 +2,8 @@
 //! counts as taken (PAR-3) and of the end of a merged worktree in `cardinal-ui` (SUE-3). It runs git through the
 //! runner its caller hands it, as each binary has its own.
 
-/// What `git <args>` answered: its exit code (`None` when it could not run or was killed) and its stdout.
+/// What `git <args>` answered: its exit code (`None` when it could not run; a runner may give `-1` for a process
+/// killed by a signal) and its stdout.
 pub type Answer = (Option<i32>, String);
 
 /// Whether a branch is merged into the trunk, as far as git can tell.

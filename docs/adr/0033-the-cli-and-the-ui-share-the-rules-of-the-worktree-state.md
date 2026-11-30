@@ -16,8 +16,8 @@ refresh of the screen, and still leave the UI reading the wait mark and the lock
 A library crate of the workspace, `crates/cardinal-state`, holds the rules both binaries apply to the state of a
 worktree on disk: the parsing of the `key value` lines of a lock, a claim or a mark, whether the process of a pid runs
 and whether it took the number of the session that wrote a lock or a claim, and the parsing of `git worktree list
---porcelain` with its main worktree. It runs no git itself: each binary runs git through its own runner and hands it
-the output. It depends on nothing but `std`. `cardinal` and `cardinal-ui` depend on it by path. This partly supersedes ADR 0030,
+--porcelain` with its main worktree, and whether a branch is merged into the trunk (PAR-6, SUE-3). It runs no git
+itself: each binary runs git through its own runner and hands it the output, or, for the merge rule, the runner. It depends on nothing but `std`. `cardinal` and `cardinal-ui` depend on it by path. This partly supersedes ADR 0030,
 which still holds for everything else: the UI never depends on the `cardinal` crate.
 
 ## Consequences

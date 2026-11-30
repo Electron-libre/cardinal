@@ -8,7 +8,12 @@
 //! one.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
 
+use cardinal_state::merge::Merge;
+
+use crate::bounded;
 use crate::end;
 use crate::pulls;
 use crate::source::{self, free_main_worktree, git, Taken};
@@ -77,7 +82,7 @@ pub fn merge(root: &Path, stem: &str) -> Result<String, String> {
 pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String> {
     let branch = pending_branch(root, stem)?;
     if let Some(pull) = pulls::pull(root, &branch).filter(|p| p.state == "merged") {
-        return pull_trunk(root, stem, pull.number).map(|pulled| (branch, pulled));
+        return pull_trunk(root, stem, &branch, pull.number).map(|pulled| (branch, pulled));
     }
     // the full name: a tag of the same name would win over the branch
     let head = format!("refs/heads/{branch}");
@@ -124,7 +129,7 @@ fn check(main: &Path, done: String) -> Result<String, String> {
 
 /// Fast-forwards the trunk of the main worktree to the remote branch it tracks, once fetched, for the issue `stem`
 /// whose pull request `#number` was merged on the host, then runs `cardinal check`; else why not (SUM-5).
-fn pull_trunk(root: &Path, stem: &str, number: u64) -> Result<String, String> {
+fn pull_trunk(root: &Path, stem: &str, branch: &str, number: u64) -> Result<String, String> {
     let (main, trunk) = free_main_worktree(root)?;
     // `for-each-ref` reads the branch itself, never a tag of the same name
     let head = format!("refs/heads/{trunk}");
@@ -143,11 +148,24 @@ fn pull_trunk(root: &Path, stem: &str, number: u64) -> Result<String, String> {
             "{trunk} tracks no remote branch: set its upstream first"
         ));
     };
-    // the remote of the trunk, whatever the default remote of the repository
-    git(&main, &["fetch", "--quiet", remote])?;
+    fetch(&main, remote)?;
     let close = format!("{full}:issues/done/{stem}.md");
     if source::git_run(&main, &["cat-file", "-e", &close])?.2 != 0 {
         return Err(format!("{name} does not hold the close of {stem}"));
+    }
+    // a pull request merged before the branch got more commits: those would never reach the trunk
+    match source::merge_state(&main, &format!("refs/heads/{branch}"), full) {
+        Merge::Merged => {}
+        Merge::NotMerged => {
+            return Err(format!(
+                "{branch} has commits {name} lacks: push them and merge them on the host first"
+            ))
+        }
+        Merge::Unknown => {
+            return Err(format!(
+                "git cannot tell whether {branch} is merged into {name}"
+            ))
+        }
     }
     if !source::is_ancestor(&main, "HEAD", full)? {
         return Err(format!(
@@ -159,4 +177,32 @@ fn pull_trunk(root: &Path, stem: &str, number: u64) -> Result<String, String> {
         &main,
         format!("pulled {stem} (pr #{number}) into {trunk} from {name}"),
     )
+}
+
+/// How long the fetch of SUM-5 may run before it is killed.
+const FETCH_LIMIT: Duration = Duration::from_secs(60);
+
+/// Fetches `remote` in the main worktree `main`, never asking for a password or a passphrase on the terminal the UI
+/// draws on, killed after [`FETCH_LIMIT`] (SUM-5).
+fn fetch(main: &Path, remote: &str) -> Result<(), String> {
+    let name = format!("git fetch --quiet {remote}");
+    let mut command = Command::new("git");
+    command
+        .args(["fetch", "--quiet", remote])
+        .current_dir(main)
+        .env("GIT_TERMINAL_PROMPT", "0");
+    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+        command.env(
+            "GIT_SSH_COMMAND",
+            "ssh -o BatchMode=yes -o ConnectTimeout=10",
+        );
+    }
+    match bounded::run(&name, &mut command, FETCH_LIMIT)? {
+        Some((_, _, 0)) => Ok(()),
+        Some((_, err, code)) => Err(source::failure(&name, code, &err)),
+        None => Err(format!(
+            "{name}: no answer after {} s",
+            FETCH_LIMIT.as_secs()
+        )),
+    }
 }

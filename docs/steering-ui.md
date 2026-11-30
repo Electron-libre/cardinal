@@ -168,7 +168,7 @@ trends with their sample, never a pass or a fail: [`skill:evaluate-harness`](eva
 | `i` | an issue or a milestone | fold or unfold its summary |
 | `o`, `O` | an issue or a milestone | read its document in the viewer, edit it in the editor |
 | `s` | a ready issue, in zellij | start its session in a worktree and a tab, or resume one that ended |
-| `f` | an issue `merge pending` | merge its branch into the trunk, then clean up |
+| `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host, then clean up |
 | `w` | an issue `merge pending` whose pull request is open, in zellij | review the pull request in a tab of its worktree |
 | `e` | a merged worktree | end its session and tab, remove the worktree and its branch |
 | `E` | any | `e` on every merged worktree |
@@ -332,9 +332,11 @@ the rebase but merges nothing. The status line says what was merged or why nothi
 (CLM-6).
 
 When the pull request of the branch was merged on the host (`gh` reads it `merged`), it pulls the trunk instead:
-`git fetch`, then `git merge --ff-only` to the remote branch the trunk tracks, then `cardinal check` (`pulled <stem>
+`git fetch` of the remote the trunk tracks (no password prompt, 60 s at most), then `git merge --ff-only` to its
+branch there, then `cardinal check` (`pulled <stem>
 (pr #<n>) into <trunk> from <remote branch>`). It pulls nothing when the trunk tracks no remote branch, the remote
-branch does not hold the close of the issue, or the trunk has commits the remote lacks (push or drop them first). A
+branch does not hold the close of the issue, the branch of the issue has commits the remote lacks (made after its pull
+request was merged), or the trunk has commits the remote lacks (push or drop them first). A
 squash or a rebase on the host leaves the branch out of the trunk's history: the end below still counts it merged,
 by the rule of `worktree close`.
 
@@ -354,7 +356,8 @@ started after the lock was written: that number was taken by another process, wh
 `claude` runs its `SessionEnd` hooks before it exits; the end waits at most 10 seconds for it.
 
 It ends nothing (exit 1, saying why) when no linked worktree is on that branch, the main worktree is detached, the
-trunk lacks `issues/done/<stem>.md`, the branch has commits the trunk lacks (made after its close was merged), the
+trunk lacks `issues/done/<stem>.md`, the branch has commits the trunk lacks (made after its close was merged; a squash or a rebase on the host counts as
+merged, by the rule of `worktree close`), git cannot tell whether it is merged, the
 worktree is locked by `git worktree lock` (its directory gone or not), has uncommitted changes or untracked files,
 holds another worktree (one under an ignored directory, which `git status` does not list), the UI runs inside it, or
 its session is at work (it runs and does not wait for the user). A worktree whose directory was removed by hand skips

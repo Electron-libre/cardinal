@@ -74,3 +74,40 @@ The work done before this file existed is in `issues/done/`.
   - [end_a_task_that_panics_in_the_ui](issues/done/end_a_task_that_panics_in_the_ui.md)
   - [end_a_measure_or_a_notification_that_panics_in_the_ui](issues/done/end_a_measure_or_a_notification_that_panics_in_the_ui.md)
   - [keep_the_ui_working_after_a_zellij_session_is_renamed](issues/done/keep_the_ui_working_after_a_zellij_session_is_renamed.md)
+
+## Stealth mode
+
+- Goal: let the user drive a repository they do not own (an open-source contribution) with Cardinal while nothing of
+  it reaches the repository: no managed file, settings entry, CI workflow, issue, spec or commit trailer is
+  committed or pushed, and every trace stays local to the clone (ignored through `.git/info/exclude` or kept out of the
+  work tree), removable in one command.
+- Why: the request of the user on 2026-11-30. Today `init` and `sync` write `.claude/`, `AGENTS.md`, `cardinal/`,
+  `specs/README.md`, the CI workflow and the git `pre-commit` hook into the project, which a foreign repository will
+  not accept, so Cardinal cannot be used for contributions.
+- State: idea
+
+## Review and merge a pull request by the agent
+
+- Goal: once the pull request of an issue is open on GitHub, let the user start, from the command line or a key of
+  `cardinal-ui`, an agent that reviews it, fixes what the review finds, and merges it on the user's confirmation; and
+  open the pull request of an issue whose branch is ready with one key of the UI.
+- Why: the request of the user on 2026-11-30. With `merge_back = "pull-request"` the agent pushes and opens the pull
+  request, then the review and the merge are left to the user on the host, outside the flow Cardinal steers. The
+  `/ship` and `/steward` of Claude Code watch a pull request but are told never to merge it, so the merge needs its own
+  confirmed step (milestone User control).
+- State: idea
+
+## Lean on Claude Code
+
+- Goal: re-evaluate the harness against what Claude Code now provides: drop or slim the skills, rules, hooks and
+  tools that duplicate a built-in feature (`/code-review`, `/simplify`, `/security-review`, `/ship`, `/steward`,
+  auto memory, the question tool, plan mode), remove the prompts repeated across skills and rules, and cut the
+  fixed context each session pays, measured with `fixed_context` and `cardinal-report` before and after.
+- Why: the request of the user on 2026-11-30. Cardinal grew while Claude Code added built-ins that cover part of
+  its ground; each duplicate costs tokens at every session and can contradict the built-in it shadows.
+- State: in issues
+- Issues:
+  - [inventory_the_overlaps_with_claude_code](issues/inventory_the_overlaps_with_claude_code.md)
+  - [write_scratch_files_to_the_scratchpad_of_claude_code](issues/write_scratch_files_to_the_scratchpad_of_claude_code.md)
+  - [slim_the_issue_workflow_skill](issues/slim_the_issue_workflow_skill.md)
+  - [drop_the_instructions_the_claude_code_prompt_already_gives](issues/drop_the_instructions_the_claude_code_prompt_already_gives.md)

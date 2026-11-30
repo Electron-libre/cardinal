@@ -32,3 +32,44 @@ One implementation per rule
 # Resources
 * `crates/cardinal/src/tools/next_issue.rs`, `crates/cardinal/src/tools/worktree.rs`,
   `issues/done/handle_squash_merged_issue_branches.md`
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+One function, in `worktree.rs`, tells whether a branch is merged into the trunk (ancestor, `git cherry`, merge tree)
+as a tri-state `Merged` / `NotMerged` / `Unknown`; `next-issue` (PAR-3, PAR-4) and `worktree close` (PAR-6) each map
+`Unknown` explicitly (both to "not merged": taken, refused). No spec change: the ancestor step adds nothing to
+`next-issue` (a branch whose tip is on trunk already has an empty `git cherry`), so what it reports stays the same.
+
+## Plan
+1. [x] Split `crates/cardinal/tests/next_issue.rs` (872 lines, over the file size limit): move its branch checks
+   (`taken_checks`, `stale_checks` and their helpers) to `crates/cardinal/tests/next_issue_branches.rs` with a test of
+   their own, no change of behaviour; verified by `just check`, same checks passing; ~450 lines counted (a move). (autonomous)
+2. [ ] One merge judgement: `merge_state` in `worktree.rs` returns the tri-state, `has_own_commits` and `merged` go,
+   each caller matches `Unknown` explicitly; a fast-forwarded branch added to the stale checks of `next-issue` and a
+   squashed branch whose file trunk changed afterwards to the close checks of `worktree`; unit tests of the tri-state
+   (`Unknown` on a trunk git cannot resolve); verified by `just check`; keeps PAR-3, PAR-4, PAR-6 true; ~150 lines.
+
+## Decisions
+- Mode: autonomous
+- Base commit: ac25fc31ab4191319749a41ace05cfd048091e54
+- No spec amended: the behaviour of both commands is unchanged (see Understanding).
+
+## Deliverable 1
+- done: the branch checks of `next-issue` (taken, stale) moved to `crates/cardinal/tests/next_issue_branches.rs`;
+  `tests/next_issue.rs` goes from 872 to 191 lines.
+
+| check | result |
+|---|---|
+| tests | `project-check` green, the 13 moved checks pass |
+| lint | clean |
+| specs | unchanged, the `// spec:` lines moved with their checks |
+| docs | none cites the moved checks |
+| code review | `low`: no findings (test files only) |
+
+- red: none (a move, no new behaviour)
+- Code review: no findings
+- follow-up: `issues/split_the_oversized_test_files_and_share_their_helpers.md` lists `tests/next_issue.rs`, now under
+  the limit.

@@ -136,6 +136,7 @@ fn audit_under_server(
         .env("ZELLIJ", "0")
         .env("ZELLIJ_SESSION_NAME", "a")
         .env("CARDINAL_UI_ZELLIJ", zellij)
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .env("XDG_CACHE_HOME", p.root.path().join("cache"))
         .envs(env.iter().copied());
     common::output(&mut cmd)

@@ -79,6 +79,7 @@ fn a_closed_output_is_no_panic() {
     let p = project();
     let cardinal = p.cardinal(&ok(QUEUE), &ok(ROADMAP));
     let mut child = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--print")
         .current_dir(&p.repo)
         .env("CARDINAL_UI_CARDINAL", &cardinal)

@@ -89,6 +89,7 @@ impl Project {
     /// `cardinal-ui --merge <stem>` run in the linked worktree: exit code, stdout, stderr.
     fn merge(&self, cardinal: &Path, stem: &str) -> (Option<i32>, String, String) {
         let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+            .env("CARDINAL_UI_GH", "/nonexistent/gh")
             .args(["--merge", stem])
             .current_dir(&self.ws)
             .env("CARDINAL_UI_CARDINAL", cardinal)
@@ -105,6 +106,7 @@ impl Project {
     /// The screen of `cardinal-ui --print` run in the main worktree.
     fn print(&self, cardinal: &Path) -> String {
         let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+            .env("CARDINAL_UI_GH", "/nonexistent/gh")
             .arg("--print")
             .current_dir(&self.repo)
             .env("CARDINAL_UI_CARDINAL", cardinal)
@@ -402,6 +404,7 @@ fn merge_without_a_stem_is_refused() {
     let p = project();
     let cardinal = p.cardinal("exit 0");
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--merge")
         .current_dir(&p.ws)
         .env("CARDINAL_UI_CARDINAL", cardinal)
@@ -432,6 +435,7 @@ fn a_bare_repository_has_no_main_worktree_to_merge_in() {
         &["worktree", "add", "-q", w.to_str().unwrap(), "trunk"],
     );
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .args(["--merge", "foo"])
         .current_dir(&w)
         .env("CARDINAL_UI_CARDINAL", cardinal)

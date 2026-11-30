@@ -195,6 +195,8 @@ impl Project {
     /// `cardinal-ui args` run in the main worktree, in a zellij session when `zellij`: exit code, stdout, stderr.
     fn ui(&self, args: &[&str], zellij: bool) -> (Option<i32>, String, String) {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"));
+        // no test reaches the host of the pull requests (SUQ-8)
+        cmd.env("CARDINAL_UI_GH", "/nonexistent/gh");
         cmd.args(args)
             .current_dir(&self.repo)
             .env("CARDINAL_UI_CARDINAL", self.path("cardinal"))

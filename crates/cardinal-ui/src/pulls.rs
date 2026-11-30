@@ -8,7 +8,7 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use crate::source::{Memo, Queue, Taken};
+use crate::source::{Queue, Taken};
 
 /// How long a `gh` call may run (SUQ-8).
 const LIMIT: Duration = Duration::from_secs(10);
@@ -34,17 +34,26 @@ fn gh() -> PathBuf {
 /// Sets the pull request of each issue of `queue` a `merge pending` claim takes, read in `dir` at `now` (seconds
 /// since the Unix epoch).
 pub fn read(dir: &Path, queue: &mut Queue, now: i64) {
-    static LAST: Mutex<Memo<Pulls>> = Mutex::new(Memo::new());
+    static LAST: Mutex<Option<Last>> = Mutex::new(None);
     let mut branches: Vec<&str> = queue.issues.iter().filter_map(pending_branch).collect();
     branches.sort_unstable();
     branches.dedup();
     if branches.is_empty() {
         return;
     }
-    let pulls = LAST
+    let key = key(dir, &branches);
+    let mut last = LAST
         .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .get(key(dir, &branches, now), || newest(dir, &branches));
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !last.as_ref().is_some_and(|l| l.fresh(&key, now)) {
+        // the time of the start, so a call that hangs past a minute is not run again at the next read
+        *last = Some(Last {
+            key,
+            at: now,
+            pulls: newest(dir, &branches),
+        });
+    }
+    let pulls = last.as_ref().map_or(&[][..], |l| l.pulls.as_slice());
     for issue in &mut queue.issues {
         let pull = pending_branch(issue)
             .and_then(|b| pulls.iter().find(|(branch, _)| branch == b))
@@ -56,20 +65,34 @@ pub fn read(dir: &Path, queue: &mut Queue, now: i64) {
 /// The branch of the `merge pending` claim that takes `issue`, if any.
 fn pending_branch(issue: &crate::source::Issue) -> Option<&str> {
     match &issue.taken {
-        Some(Taken::Claim { state, branch, .. }) if state == "merge pending" => Some(branch),
+        // an empty `--head` filters nothing: it would show the newest pull request of the repository
+        Some(Taken::Claim { state, branch, .. })
+            if state == "merge pending" && !branch.is_empty() =>
+        {
+            Some(branch)
+        }
         _ => None,
     }
 }
 
-/// The key of a read of the pull requests of `branches` in `dir` at `now`: it changes with the branches and each
-/// [`PERIOD`] (STU-3).
-fn key(dir: &Path, branches: &[&str], now: i64) -> String {
-    format!(
-        "{}\n{}\n{}",
-        dir.display(),
-        branches.join("\n"),
-        now.div_euclid(PERIOD)
-    )
+/// The last read of the pull requests: the key of its branches, when it started and what it read.
+struct Last {
+    key: String,
+    at: i64,
+    pulls: Pulls,
+}
+
+impl Last {
+    /// Whether it still holds at `now` for the branches of `key`: the same branches, less than [`PERIOD`] since it
+    /// started (STU-3).
+    fn fresh(&self, key: &str, now: i64) -> bool {
+        self.key == key && (self.at..self.at + PERIOD).contains(&now)
+    }
+}
+
+/// The key of a read of the pull requests of `branches` in `dir`.
+fn key(dir: &Path, branches: &[&str]) -> String {
+    format!("{}\n{}", dir.display(), branches.join("\n"))
 }
 
 /// The newest pull request of each branch of `branches`, the calls run together so a host that hangs holds the read
@@ -134,10 +157,17 @@ mod tests {
     #[test]
     fn the_pull_requests_are_read_again_once_the_branches_or_the_minute_change() {
         let dir = Path::new("/p");
-        let at = |now| key(dir, &["a", "b"], now);
-        assert_eq!(at(120), at(179));
-        assert_ne!(at(179), at(180));
-        assert_ne!(at(120), key(dir, &["a"], 120));
+        let last = Last {
+            key: key(dir, &["a", "b"]),
+            at: 159,
+            pulls: Vec::new(),
+        };
+        assert!(last.fresh(&key(dir, &["a", "b"]), 159));
+        assert!(last.fresh(&key(dir, &["a", "b"]), 218));
+        assert!(!last.fresh(&key(dir, &["a", "b"]), 219));
+        assert!(!last.fresh(&key(dir, &["a"]), 160));
+        // a clock set back reads again
+        assert!(!last.fresh(&key(dir, &["a", "b"]), 100));
     }
 
     // spec: SUQ-8 (internal: every form of the list, without a fake `gh` per form)

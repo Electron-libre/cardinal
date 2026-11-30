@@ -83,6 +83,8 @@ impl Project {
         let body = format!("echo \"cardinal $*\" >> '{}'; exit 9\n", self.log.display());
         script(&cardinal, &body);
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"));
+        // no test reaches the host of the pull requests (SUQ-8)
+        cmd.env("CARDINAL_UI_GH", "/nonexistent/gh");
         cmd.arg("--audit")
             .current_dir(&self.ws)
             .env("CARDINAL_UI_CARDINAL", &cardinal)

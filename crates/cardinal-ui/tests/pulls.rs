@@ -147,3 +147,24 @@ fn a_gh_that_never_answers_reads_as_no_pull_request_after_10_seconds() {
     // the three branches share one limit, so the screen is not held 30 seconds
     assert!(took < Duration::from_secs(25), "{took:?}");
 }
+
+// spec: SUQ-8
+#[test]
+fn a_pending_merge_with_no_branch_asks_gh_nothing() {
+    let p = project();
+    let gh = gh(&p, "echo '[{\"number\":99,\"state\":\"OPEN\"}]'");
+    let queue = format!(
+        r#"{{"version":1,"next":null,"issues":[{}]}}"#,
+        issue("a", "merge pending").replace(r#""branch":"a""#, r#""branch":"""#)
+    );
+    let cardinal = p.cardinal(&ok(&queue), &ok(ROADMAP));
+    let (code, out, err) = ui_env(
+        &p.repo,
+        &cardinal,
+        &[("CARDINAL_UI_GH", Some(gh.as_path()))],
+        &["--print"],
+    );
+    assert_eq!(code, Some(0), "{err}");
+    assert!(!out.contains("pr #"), "{out}");
+    assert_eq!(calls(&p), "");
+}

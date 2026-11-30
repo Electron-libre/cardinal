@@ -57,6 +57,11 @@ branches, bounded to 10 s; any failure of `gh` shows nothing. Out of scope: acti
    network; verified by tests of `--print` with a fake `gh` (open, merged, none, exit 1, missing, hanging, not run for
    other claims) and an internal test of the memo key; makes true SUQ-8, STU-3 (amended), SUQ-3 (amended). (autonomous)
 
+3. [x] Final review fixes: an empty branch asks `gh` nothing; the minute counts from the start of the last read;
+   every test that runs the binary sets `CARDINAL_UI_GH` to a missing program; the `panels.rs` row of
+   `docs/architecture.md` restored and `styled.rs` given its own; verified by `a_pending_merge_with_no_branch_asks_gh_nothing`
+   and the internal test of `Last::fresh`; makes true SUQ-8, STU-3. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: 6ef642b0ea1b51b24e09053d65f3ca4208eaade5
@@ -78,3 +83,14 @@ branches, bounded to 10 s; any failure of `gh` shows nothing. Out of scope: acti
   the read of `gh`, roles), `docs/architecture.md` (flow, modules); README n/a (its summary names no column).
 - red: SUQ-8, SUQ-3, STU-3, SUQ-H5: the row of `a` ended at `merge pending (a)`, no `pr #12 open`; a `gh` that sleeps
   ended the read at once (never called).
+
+## Summary of deliverable 3 (fixes of the final `high` review)
+- done: the 4 findings within the requirements fixed (empty branch, the minute since the last read, `gh` unset in
+  the tests that build their own command, the architecture row).
+- checks: `project-check` passes; docs: `docs/architecture.md`.
+- red: SUQ-8: `a_pending_merge_with_no_branch_asks_gh_nothing` failed without the fix (`gh` called with `--head ''`).
+- Code review (`high`): 7 findings: 4 fixed (above); 3 not fixed:
+  - a hanging `gh` holds the read up to 10 s once a minute: not filed: SUQ-8 bounds it to 10 s by design, no real
+    case of a hanging host yet.
+  - a pull request of a fork with the same branch name: not filed: no real case, the projects work from one repository.
+  - one `gh` per branch, unbounded: not filed: 0 to 2 `merge pending` branches in practice (decision 2 a).

@@ -101,6 +101,7 @@ fn print(p: &Project, issues: &[String]) -> String {
     std::fs::write(&cardinal, script).unwrap();
     std::fs::set_permissions(&cardinal, std::fs::Permissions::from_mode(0o755)).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--print")
         .current_dir(&p.repo)
         .env("CARDINAL_UI_CARDINAL", &cardinal)

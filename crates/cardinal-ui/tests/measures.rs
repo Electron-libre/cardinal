@@ -77,6 +77,7 @@ impl Project {
     /// `cardinal-ui --print` in `repo` with `XDG_CACHE_HOME` set to `xdg`: exit code and stdout.
     fn print_with(&self, xdg: &str) -> (Option<i32>, String) {
         let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+            .env("CARDINAL_UI_GH", "/nonexistent/gh")
             .arg("--print")
             .current_dir(&self.repo)
             .env("CARDINAL_UI_CARDINAL", self.path("cardinal"))
@@ -239,6 +240,7 @@ fn a_linked_worktree_measures_the_issues_of_the_main_one() {
         &["worktree", "add", "-q", "-b", "ws", ws.to_str().unwrap()],
     );
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--print")
         .current_dir(&ws)
         .env("CARDINAL_UI_CARDINAL", p.path("cardinal"))
@@ -332,6 +334,7 @@ fn two_projects_of_one_name_keep_their_own_cache() {
     let shared = a.path("shared");
     a.print_with(shared.to_str().unwrap());
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--print")
         .current_dir(&b.repo)
         .env("CARDINAL_UI_CARDINAL", b.path("cardinal"))
@@ -407,6 +410,7 @@ fn a_separate_git_directory_is_its_own_project() {
         .replace(p.repo.to_str().unwrap(), work.to_str().unwrap());
     std::fs::write(p.path("cardinal"), script).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--print")
         .current_dir(&work)
         .env("CARDINAL_UI_CARDINAL", p.path("cardinal"))

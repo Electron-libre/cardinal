@@ -52,6 +52,7 @@ fn outside_a_repository_the_worktrees_panel_shows_an_error() {
     let outside = p.root.path().join("outside");
     std::fs::create_dir_all(&outside).unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
+        .env("CARDINAL_UI_GH", "/nonexistent/gh")
         .arg("--print")
         .current_dir(&outside)
         .env("CARDINAL_UI_CARDINAL", &cardinal)

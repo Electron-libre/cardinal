@@ -18,7 +18,7 @@ pub(super) fn is_heading(line: &str) -> bool {
 
 /// The name of the heading `line` (`is_heading`): its text after the `#`, trimmed, so `#  Goal ` names `Goal`; `None`
 /// when the line is no heading (CKI-6). `next-issue` and `check-issue` compare the names of the sections through it.
-pub(super) fn heading_name(line: &str) -> Option<&str> {
+fn heading_name(line: &str) -> Option<&str> {
     is_heading(line).then(|| line[1..].trim())
 }
 
@@ -53,7 +53,7 @@ fn unquote(value: &str) -> String {
 }
 
 /// The value of `key` in the front matter of `text`, unquoted.
-pub(super) fn front_matter(text: &str, key: &str) -> Option<String> {
+pub(super) fn front_matter_value(text: &str, key: &str) -> Option<String> {
     let (matter, _) = crate::markdown::front_matter(text)?;
     matter
         .iter()
@@ -64,12 +64,12 @@ pub(super) fn front_matter(text: &str, key: &str) -> Option<String> {
 /// The reason of the `on_hold` of the front matter of `text`, unquoted and trimmed, empty when none is given (NXT-15,
 /// NXT-17).
 pub(super) fn on_hold(text: &str) -> Option<String> {
-    front_matter(text, "on_hold").map(|h| h.trim().to_string())
+    front_matter_value(text, "on_hold").map(|h| h.trim().to_string())
 }
 
 /// The place of a `priority` in the order: `high` first; `None` for a missing or unknown one (NXT-2).
 pub(super) fn priority(text: &str) -> Option<u8> {
-    match front_matter(text, "priority")?.as_str() {
+    match front_matter_value(text, "priority")?.as_str() {
         "high" => Some(0),
         "medium" => Some(1),
         "low" => Some(2),
@@ -80,7 +80,7 @@ pub(super) fn priority(text: &str) -> Option<u8> {
 /// The stems of the `depends_on` of the front matter of `text`, `[<stem>, ...]` on one line, each once (NXT-7): empty
 /// when the key is absent, `None` when its value is not such a list (NXT-8).
 pub(super) fn depends_on(text: &str) -> Option<Vec<String>> {
-    let Some(value) = front_matter(text, "depends_on") else {
+    let Some(value) = front_matter_value(text, "depends_on") else {
         return Some(Vec::new());
     };
     let inner = value.strip_prefix('[')?.strip_suffix(']')?;

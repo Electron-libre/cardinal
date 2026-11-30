@@ -17,7 +17,7 @@ use std::path::Path;
 
 use super::issue_claim::{self, Claim};
 use super::issue_file::{
-    body, depends_on, front_matter, is_heading, milestone, names_section, on_hold, priority,
+    body, depends_on, front_matter_value, is_heading, milestone, names_section, on_hold, priority,
     title_of,
 };
 use crate::project_table::ProjectTable;
@@ -324,7 +324,7 @@ fn order(dir: &Path) -> (Vec<Entry>, bool) {
     let mut open_deps = Vec::new();
     for stem in &stems {
         let text = std::fs::read_to_string(dir.join(format!("{stem}.md"))).unwrap_or_default();
-        let why = front_matter(&text, "why").unwrap_or_default();
+        let why = front_matter_value(&text, "why").unwrap_or_default();
         let rank = priority(&text);
         if rank.is_none() {
             report(format!("issue without a priority: {stem}"));

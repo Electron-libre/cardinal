@@ -49,6 +49,8 @@ readers. Pure refactor, no spec: only the delimiter rule of the edge cases moves
    (trailing spaces, CRLF), used by `issue_file`, `check_specs`, `memory::scoped`, `fixed_context::description_bytes`;
    verified by unit tests of `markdown.rs` (trailing spaces, CRLF, indented `---`, unclosed) and the existing tests.
    (autonomous)
+3. [x] Fixes of the `high` review of the issue: `issue_file::front_matter` renamed `front_matter_value` (two
+   `front_matter` of different shapes), `heading_name` private; verified by `just check`. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -85,6 +87,30 @@ readers. Pure refactor, no spec: only the delimiter rule of the edge cases moves
 | code review | low |
 
 - red: none (refactor, no spec id): the unit tests failed with `unresolved import super::front_matter` before the code
+- Code review: no findings
+- not verified: nothing
+- decisions needed: none
+
+## Summary 3
+- done: the fixes of the `high` review of `541760680079..HEAD` (6 findings, all nits).
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean |
+| specs | unchanged, check green |
+| docs | no document cites the renamed functions |
+| code review | low |
+
+- red: none (rename)
+- High review: 6 findings
+  - `front_matter` named twice: fixed (`front_matter_value`).
+  - `heading_name` wider than needed: fixed (private).
+  - unclosed front matter counts 0 description bytes: not fixed, decision 2 a.
+  - indented `---` no longer a delimiter for `check-specs` and the rules: not fixed, decision 1 a.
+  - `crates/cardinal/tests/skills.rs` parses skill front matter with its own rule: not filed: test helpers reading
+    the LF files of this repository, no tool; no case where they disagree on a real file.
+  - commit `cd2e3dc` typed `refactor` though it changes edge cases: not fixed, rewriting history is the user's call.
 - Code review: no findings
 - not verified: nothing
 - decisions needed: none

@@ -72,10 +72,22 @@ merged trunk into the main worktree, deleting the branch or the worktree.
    `issue-workflow/details.md` pointing to the skill, ADR 0038; verified by `REQUIRED_PASSAGES` of
    `crates/cardinal/tests/skills.rs` and `the_repository_settings_ask_before_the_release_writes_only` (renamed) of
    `settings_entries_cli.rs`. (autonomous)
-2. [ ] Feature `merge-pull-request` in `features.toml` (the skill's files, the ask rule stays); verified by
+2. [x] Split review and merge: `files/.claude/skills/review-pull-request/SKILL.md` (`/code-review medium` of the
+   pull request, fixes committed through the review gate and pushed) and `merge-pull-request` rewritten (no review when
+   the head of the pull request on the host is the local `HEAD` and it has no conflict; else the agent resolves the
+   conflicts, then reviews the pull request as `review-pull-request` does; checks, confirmation, merge); ADR 0038 and
+   the docs follow; verified by `REQUIRED_PASSAGES` of both skills. (autonomous)
+3. [ ] Feature `pull-request` of the two skills in `features.toml` (the ask rule stays); verified by
    `the_file_only_features_are_their_files`; makes true FEA-27.
 
 ## Decisions
+- 2026-11-30, user: the review and the merge are two distinct actions; a merge needs no review when the
+  changes were just reviewed by Cardinal and nothing conflicts; on a conflict the agent resolves it, then reviews.
+- 2026-11-30, answers on the split: 1 b, a conflict is settled by a rebase of the issue branch onto the base and a
+  `git push --force-with-lease` once the user confirms it (only the short-lived issue branch is rewritten, never the
+  trunk); 2 a, the review after a resolution covers the whole pull request at `medium`; 3 a, the review is skipped when
+  the head of the pull request on the host is the local `HEAD` (each local commit passed the review gate) and nothing
+  conflicts; 4 a, one feature `pull-request` holds the two skills.
 - Mode: autonomous
 - Base commit: 95108bced63c2ea2aacf83aaad3e8a2b52e3e39f
 - 1 a: the skill is the feature `merge-pull-request` (its files only); the ask rule stays.
@@ -93,4 +105,15 @@ merged trunk into the main worktree, deleting the branch or the worktree.
   `the_repository_settings_ask_before_the_release_writes_and_the_merge_only` on the ask list lacking the merge rule.
 - not verified: a real merge (this repository merges locally; it needs a project in `pull-request` mode on GitHub);
   the precedence of the ask rule over a broader allow rule (`Bash(gh *)`) of a consumer, taken from the docs of Claude Code.
+- Code review: no findings.
+
+
+## Summary of deliverable 2
+- done: `review-pull-request` (review, fixes pushed) split from `merge-pull-request` (no review when the host's head
+  is the local `HEAD` and nothing conflicts; else rebase, review, `--force-with-lease` once confirmed; checks;
+  confirmed merge); ADR 0038, "Merge back", README, usage, workflow follow.
+- red: none traced (harness content): `skills` failed on the 4 new passages of `merge-pull-request` and the 3 of the
+  missing `review-pull-request`.
+- not verified: a real rebase, force push and merge on a host (this repository merges locally); whether `git rebase
+  --continue` runs the native `pre-commit` gate (the skill covers both cases).
 - Code review: no findings.

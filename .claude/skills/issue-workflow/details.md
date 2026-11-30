@@ -122,8 +122,8 @@ On a branch other than the trunk, once the user agreed to close the issue:
    the issue, its body the summary of the deliverables; with one, the push updated it. Report its URL. No remote or no
    CLI of the host: stop and print what is left to the user (the push, the pull request, or `git merge --ff-only
    <branch>` in the main worktree).
-   Never rebase a pushed branch unasked. The review and the merge are `skill:merge-pull-request`'s, which the user
-   starts in this worktree; the report names it.
+   Never rebase a pushed branch unasked. The review and the merge are `skill:review-pull-request`'s and
+   `skill:merge-pull-request`'s, which the user starts in this worktree; the report names them.
    No link to the next issue here: the `issues/` of the worktree is the branch's.
 
 `close-issue` refuses an issue of another worktree named by path. `cardinal run worktree close` refuses inside the worktree it would remove, and a branch whose work is not

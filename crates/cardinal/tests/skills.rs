@@ -74,19 +74,39 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
         "the push stays the user's (REL-8)",
     ),
     (
-        "merge-pull-request",
+        "review-pull-request",
         "checked out in this worktree",
         "the agent never creates nor enters a worktree (ADR 0011)",
     ),
     (
-        "merge-pull-request",
+        "review-pull-request",
         "`/code-review medium",
-        "the pull request is reviewed before its merge (ADR 0038)",
+        "the pull request is reviewed as a whole (ADR 0038)",
+    ),
+    (
+        "review-pull-request",
+        "never a force push",
+        "the fixes are pushed on top of the reviewed branch, never rewriting it",
     ),
     (
         "merge-pull-request",
-        "never a force push",
-        "the fixes are pushed on top of the reviewed branch, never rewriting it",
+        "skill:review-pull-request",
+        "the merge shares the checks of the review and reviews what it did not see (ADR 0038)",
+    ),
+    (
+        "merge-pull-request",
+        "no review",
+        "a pull request whose head is the local, gated `HEAD` and has no conflict is merged as it is",
+    ),
+    (
+        "merge-pull-request",
+        "`git rebase",
+        "the agent settles a conflict by rebasing the short-lived issue branch onto the base",
+    ),
+    (
+        "merge-pull-request",
+        "`git push --force-with-lease",
+        "the rebased branch replaces the pushed one only if nobody pushed since",
     ),
     (
         "merge-pull-request",
@@ -96,7 +116,7 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     (
         "merge-pull-request",
         "question tool",
-        "the user confirms the merge and picks its method (ADR 0038)",
+        "the user confirms the rewrite and the merge, and picks its method (ADR 0038)",
     ),
     (
         "merge-pull-request",

@@ -106,9 +106,13 @@ sequenceDiagram
   W->>W: user agrees to close: close-issue,<br/>claim merge pending, cardinal check
   alt merge_back = "pull-request" (default)
     W->>H: push, open or update the pull request
+    opt the user asks for a review
+      U->>W: /review-pull-request in the worktree
+      W->>H: review, fixes pushed
+    end
     U->>W: /merge-pull-request in the worktree
-    W->>H: review, fixes pushed, checks waited for
-    W->>H: gh pr merge, once the user confirms
+    W->>H: on a conflict: rebase, review, force-push-with-lease once the user confirms
+    W->>H: checks waited for, gh pr merge once the user confirms
   else merge_back = "local"
     W->>W: rebase-issue onto the trunk if it moved,<br/>project-check, cardinal check
     W->>U: print git merge --ff-only <branch>

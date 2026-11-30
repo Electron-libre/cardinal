@@ -15,20 +15,30 @@ worktree.
 
 ## Decision
 
-A managed skill, `merge-pull-request`, reviews the pull request of the branch checked out in the current worktree
-with `/code-review`, fixes the findings in commits on that branch through the review gate, pushes them (never a force
-push nor a rebase of the pushed branch unasked), waits for the checks of the host, then asks the user through the
-question tool whether to merge and with which method the repository allows, and runs `gh pr merge`. The fragment's
-`permissions.ask` holds `Bash(gh pr merge *)`, so the merge is confirmed in a prompt of Claude Code even when the
-model skipped the question. The skill is a feature of `features.toml` a project may turn off; the ask rule stays, as
-the release's do.
+Two managed skills, run in the worktree that has the branch of the pull request checked out, split two actions the
+user starts apart:
 
-The skill does not lean on `/ship` or `/steward`: both are told never to merge, and the skill cannot start them.
+- `review-pull-request` reviews the pull request with `/code-review`, fixes the findings in commits on the branch
+  through the review gate and pushes them (never a force push).
+- `merge-pull-request` merges with no review when the head of the pull request on the host is the local `HEAD` (each
+  of its commits passed the review gate) and nothing conflicts. On a conflict, the agent rebases the branch onto the
+  base and settles it, reviews the rebased pull request as a whole, then replaces the pushed branch with `git push
+  --force-with-lease` once the user confirms it: the issue branch lives a short time and the base is never
+  rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
+  user through the question tool whether to merge and with which method the repository allows, and runs `gh pr
+  merge`.
+
+The fragment's `permissions.ask` holds `Bash(gh pr merge *)`, so the merge is confirmed in a prompt of Claude Code even
+when the model skipped the question. The two skills are one feature of `features.toml` a project may turn off; the
+ask rule stays, as the release's do.
+
+The skills do not lean on `/ship` or `/steward`: both are told never to merge, and a skill cannot start them.
 
 ## Consequences
 
-The merge of a pull request goes through two confirmations, the question (which picks the method) and the permission
-prompt (which enforces it). The skill runs only where the branch is checked out: it never opens nor enters the
+A merge needs no review when Cardinal already reviewed every commit and nothing conflicts. The merge of a pull
+request goes through two confirmations, the question (which picks the method) and the permission
+prompt (which enforces it). The skills run only where the branch is checked out: they never open nor enter the
 worktree. Bringing the merged trunk into the main worktree stays a separate step
-(`bring_a_pull_request_merged_on_the_host_into_the_trunk`). The skill depends on `gh`: a project on another host has
+(`bring_a_pull_request_merged_on_the_host_into_the_trunk`). The skills depend on `gh`: a project on another host has
 no merge step until a skill for its CLI exists.

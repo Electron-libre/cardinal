@@ -1,6 +1,6 @@
 ---
 id: SUQ
-status: accepted
+status: draft
 adrs: [0030]
 ---
 
@@ -20,10 +20,11 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
 - **SUQ-4** (deterministic) An issue claimed by a session at work must show a mark that turns, and one claimed by a session that waits for the user a mark that stays still, between its tree and its stem, so the eye finds them at once: a claim (STU-1) other than `merge pending` whose session has not ended is waiting when the worktree of STU-7 at the path of the claim waits (STU-13), else at work; no issue has a mark while the worktrees cannot be read (STU-6). On the screen the mark at work is one frame of `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` in `accent`, the next one every 100 ms whether a read ended or not, and the waiting mark `‖` in `warn`; `cardinal-ui --print` writes `⠿` at work and `‖` waiting, so its output stays the same from one run to the next.
 - **SUQ-5** (deterministic) The heading of a section must read apart from the issue rows: `■ ` before its line of SUQ-1, an empty line above every heading but the first of the panel, and on the screen the whole heading in `accent` and bold, the words of SUS-5 it holds (`(on hold)`, `awaits release`) in their own role and bold; `--print` keeps the `■ ` and the empty lines, so its text tells a milestone from an issue without colors.
 - **SUQ-6** (deterministic) On the panels, with the selection in the queue (STU-14) on an issue or on the heading of a milestone, the key `i` must unfold the summary of the selected row and, pressed again, fold it: a panel under the queue, above the worktrees; for an issue, titled with its `title` (its stem when it has none) and holding its `goal` (NXT-19), `no goal` when it is `null`; for a milestone, titled with its name and holding three paragraphs, `state: <state>` (`(none)` when it has none) followed by `, on hold: <reason>` when it is on hold (`, on hold` when the reason is empty), `goal: <goal>` and `why: <why>` (RMP-8), `no goal` and `no why` when they are `null`; the summary is folded when the screen starts, stays unfolded or folded across the reads and the moves of the selection, from an issue to a heading and back, showing the row selected, and is not drawn while the selection is in the worktrees or the queue holds no issue nor heading the selection stops on (an empty queue, or a `next-issue` that cannot be read and no milestone, STU-6); `--print` shows it folded.
+- **SUQ-8** (deterministic) An issue a claim in the state `merge pending` takes must show, after its `merge pending (<branch>)`, the newest pull request whose head is `<branch>` (STU-3) as `pr #<number> open`, `pr #<number> merged` or `pr #<number> closed`, so the user sees whether it awaits a review, was merged on the host or was dropped; nothing when `<branch>` has none, or when the `gh` it runs (the program named by `CARDINAL_UI_GH`, else `gh` on the `PATH`) cannot run, exits non-zero (no remote, not logged in, an error of the host), does not answer within 10 seconds or prints no list it reads, and no error line either, as SUA-10 for zellij.
 
 ### Contract
 
-- **SUQ-3** (deterministic) An issue row of the queue must read `> ` for the issue `next-issue` offers, else two spaces, then the tree of SUQ-1 (per level above its own, `│  ` when that level has an issue after it, else three spaces; then `├─ ` when its own level has an issue after it, else `└─ `; nothing at the root), the mark of SUQ-4 and a space when it has one, its stem, its priority (`no priority` when it has none), its state, then what takes it, `tab` (STU-10) and the words of SUQ-2, separated by two spaces; the priority, the state and what follows it each start at one display column on every issue row of the panel, that of the longest cell before it plus two.
+- **SUQ-3** (deterministic) An issue row of the queue must read `> ` for the issue `next-issue` offers, else two spaces, then the tree of SUQ-1 (per level above its own, `│  ` when that level has an issue after it, else three spaces; then `├─ ` when its own level has an issue after it, else `└─ `; nothing at the root), the mark of SUQ-4 and a space when it has one, its stem, its priority (`no priority` when it has none), its state, then what takes it, the pull request of SUQ-8, `tab` (STU-10) and the words of SUQ-2, separated by two spaces; the priority, the state and what follows it each start at one display column on every issue row of the panel, that of the longest cell before it plus two.
 - **SUQ-7** (deterministic) The summary of SUQ-6 must show its text (the goal of an issue, the paragraphs of a milestone) wrapped at the words to the inner width of its panel, a word wider than that cut across the rows, each paragraph from a row of its own, on the rows it needs plus its two borders, at most a third of the height of the screen and no more than the other panels, the status line and the help leave it (one row of text at least), its last row ending with `…` when the text needs more, the queue keeping the other rows.
 
 ## Scenarios
@@ -44,6 +45,11 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   `- On hold: after v2`, a `- Goal:` and a `- Why:` line, when the user presses `i`, then a panel titled `One` under
   the queue reads `state: in issues, on hold: after v2`, then `goal: ` and its goal, then `why: ` and its why, each
   from a row of its own; when they press `↓` to its first issue, it reads the title and the goal of that issue.
+- **SUQ-H5** (happy; SUQ-8) Given `a` claimed `merge pending` on the branch `a` whose pull request `#12` is open, and
+  `b` claimed `merge pending` on `b` whose pull request `#13` was merged on the host, when the user runs
+  `cardinal-ui --print`, then the row of `a` reads `merge pending (a)  pr #12 open` and that of `b` `merge pending
+  (b)  pr #13 merged`.
+
 - (SUQ-1) Given an open issue whose only dependency is closed, then it is at the root of its section.
 - (SUQ-1) Given `x` of milestone `Two` that depends on the open `a` of `One`, then `x` is at the root of `Two` with
   `also after a`.
@@ -82,6 +88,12 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   the summary shows ends with `…`.
 - (SUQ-7) Given a goal of two paragraphs that fit on one row each, then the panel shows them on two rows.
 
+- (SUQ-8) Given a branch `merge pending` with no pull request, then its row ends at `merge pending (<branch>)`.
+- (SUQ-8) Given a `gh` that is not on the `PATH`, or that exits 1 (not logged in), then no row shows `pr #` and the
+  queue shows no error line.
+- (SUQ-8) Given a `gh` that does not answer, then the queue is drawn after 10 seconds with no `pr #`.
+- (SUQ-8) Given a claim that is not `merge pending`, then `gh` is not run for its branch.
+
 ## Non-goals
 
 - A rule across the panel or a frame around a section: the mark, the empty line and the role tell the heading apart.
@@ -89,6 +101,8 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   its `waiting since` already reads the wait.
 - Telling a wait without the mark of SWT-3: in a project that turns off the `session-wait` hooks, a live claim reads
   at work.
+- Acting on a pull request (review, open, merge on the host) or showing its checks and reviews: the queue only reads
+  its state.
 - Folding a section or a subtree, drawing an issue under several parents, or showing the closed issues an open one
   depends on.
 - The goal of an issue as the branch of a linked worktree words it: the summary reads the issue file of the work tree

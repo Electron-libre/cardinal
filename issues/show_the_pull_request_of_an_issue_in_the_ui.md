@@ -37,3 +37,34 @@ Review and merge a pull request by the agent
 
 # Hints
 * No network in unit tests: the tests run a fake `gh`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-11-30
+
+## Understanding
+Show, after a `merge pending (<branch>)` row of the queue (screen and `--print`), the newest pull request of that
+branch as `pr #<n> open|merged|closed`, read with `gh pr list --head <branch>` at most once a minute per set of
+branches, bounded to 10 s; any failure of `gh` shows nothing. Out of scope: acting on the pull request.
+
+## Plan
+1. [x] Bounded run apart from zellij: move the 5-second run with the kill of its process group from `zellij.rs` to
+   a module `bounded.rs` taking the program, its environment and its limit, `zellij::run` calling it; no change of
+   behaviour; verified by the existing tests of `zellij` (SUZ-4) and `just check`. (autonomous)
+2. [ ] Pull request mark: `pulls.rs` runs the `gh` of `CARDINAL_UI_GH` per `merge pending` branch through
+   `bounded.rs` (10 s), memoized on the branches and the minute (`Memo`); `Issue` gets its pull request, `panels.rs`
+   draws it after the claim; the test helper sets `CARDINAL_UI_GH` to a missing program so no test reaches the
+   network; verified by tests of `--print` with a fake `gh` (open, merged, none, exit 1, missing, hanging, not run for
+   other claims) and an internal test of the memo key; makes true SUQ-8, STU-3 (amended), SUQ-3 (amended).
+
+## Decisions
+- Mode: autonomous
+- Base commit: 6ef642b0ea1b51b24e09053d65f3ca4208eaade5
+- `gh` read again at most once a minute, or as soon as the set of `merge pending` branches changes (answer 1 a).
+- One `gh pr list --head <branch>` per `merge pending` branch, never one list matched by `headRefName` (answer 2 a).
+
+## Summary of deliverable 1
+- done: `bounded::run` holds the run under a time limit with the kill of its process group; `zellij::run` builds its
+  command and maps the timeout to its SUZ-4 line. The spec drafts (STU-3, SUQ-3, SUQ-8) are committed with it.
+- checks: tests pass (`zellij` 6/6), lint clean, specs check clean, docs: no doc names the module.
+- red: none (a move, no new behaviour).

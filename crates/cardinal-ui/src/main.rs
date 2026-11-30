@@ -13,6 +13,7 @@
 //! priorities there; `--audit` the audit of the code there; `--cut` the cut of a milestone there.
 
 mod audit;
+mod bounded;
 mod charts;
 mod clock;
 mod cut;

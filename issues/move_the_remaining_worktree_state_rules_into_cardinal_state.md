@@ -1,0 +1,53 @@
+---
+priority: high
+why: 'two copies already disagree (cache base, bare repository): the CLI and the UI can read one worktree differently'
+---
+# Move the remaining worktree-state rules into cardinal-state
+
+# Goal
+ADR 0033 put the rules the CLI and the UI share on the state of a worktree in `cardinal-state`, so that a fix in one
+copy can no longer leave the other wrong. Four such rules are still written by hand in `cardinal` and `cardinal-ui`,
+and two of them already disagree. The expected outcome: each rule below has one implementation in `cardinal-state`,
+called by both crates, and the copies are gone.
+
+# Findings
+* Main worktree: `crates/cardinal/src/tools/next_issue.rs:146` and `crates/cardinal-ui/src/source.rs:440` take
+  `list.first()` as the main worktree instead of `cardinal_state::worktree::main`
+  (`crates/cardinal-state/src/worktree.rs:44`), which refuses a bare repository; in a bare repository they take the
+  bare record's branch as the trunk.
+* Cache base: `XDG_CACHE_HOME` is read three ways: any value (`crates/cardinal/src/source.rs:98`, an empty or relative
+  value gives a cache relative to the working directory), absolute only (`crates/cardinal-state/src/cache.rs:10`,
+  STU-18), non-empty (`crates/cardinal-ui/src/zellij.rs:136`).
+* Wait mark: its `session`/`since`/`reason` lines are written by `crates/cardinal/src/tools/session_wait.rs:84` and
+  parsed by `session_wait.rs:75` (a hand-written `strip_prefix("since ")` instead of `cardinal_state::field`) and
+  by `crates/cardinal-ui/src/source.rs:390-397`; the file names `cardinal-session` and `cardinal-waiting` are literals
+  in `crates/cardinal/src/tools/rebase_issue.rs:63`, `crates/cardinal/src/tools/workspace_lock.rs:35`,
+  `crates/cardinal-ui/src/source.rs:386,390` and `crates/cardinal/src/tools/session_wait.rs:17`.
+* Repository root (EVA-7: the parent of a `.git` common directory, else the top level) is resolved by
+  `crates/cardinal/src/tools/transcripts.rs:348-356` and again by `crates/cardinal-ui/src/measures.rs:50-66`.
+* `crates/cardinal-ui/src/merge.rs:25,61` re-implement `worktree_of` of `crates/cardinal/src/tools/worktree.rs`.
+* Found by `skill:audit-code` on 2026-11-30.
+
+# Approach
+1. `cardinal_state::worktree::main` used by both callers of `list.first()` (a variant that accepts a detached main
+   worktree if `next-issue` needs one).
+2. One `cache::base()` in `cardinal-state` (absolute `XDG_CACHE_HOME`, else `$HOME/.cache`, per STU-18) used by the
+   three readers; decide whether `cardinal`'s clones and binaries move with it (a migration of existing caches?).
+3. A `Wait` type (`parse`/`text`) and constants for both file names in `cardinal-state`.
+4. A pure `repository(common, toplevel)` in `cardinal-state`, the git calls left to each crate (cardinal-state runs
+   no git, ADR 0033).
+5. `worktree_of` moved to `cardinal-state::worktree`.
+
+# Specs
+* `specs/steering-ui.md` STU-18 (the cache base); the requirements of `session-wait` and `next-issue` only if a
+  behaviour changes (bare repository).
+
+# Milestone
+One implementation per rule
+
+# Resources
+* `docs/adr/0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md`, `docs/adr/0030-the-steering-ui-is-a-crate-of-its-own.md`
+* `crates/cardinal-state/src/`, `docs/architecture.md` (the cardinal-state section)
+
+# Hints
+* `cardinal-ui` must not depend on the `cardinal` crate (ADR 0030): what both share goes to `cardinal-state`.

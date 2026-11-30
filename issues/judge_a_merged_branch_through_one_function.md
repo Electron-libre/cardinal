@@ -1,0 +1,34 @@
+---
+priority: high
+why: 'the two copies already differ, so next-issue and worktree close can judge the same branch differently'
+---
+# Judge a merged branch through one function
+
+# Goal
+Whether an issue branch holds work the trunk lacks is decided twice in `cardinal`, by two functions that each say
+"keep in sync with" the other and already differ. The expected outcome: one function, used by `next-issue` (its
+`Stale:` line, PAR-4) and `worktree close`, with the failure policy of each caller explicit.
+
+# Findings
+* `crates/cardinal/src/tools/next_issue.rs:111` (`has_own_commits`): `git cherry`, then `merge-tree --write-tree`;
+  when git cannot tell, the branch counts as holding work.
+* `crates/cardinal/src/tools/worktree.rs:219` (`merged`): `merge-base --is-ancestor` first, then the same two steps;
+  when git cannot tell (git before 2.38), the branch counts as not merged.
+* The `--is-ancestor` step exists only in `worktree.rs`.
+* Found by `skill:audit-code` on 2026-11-30.
+
+# Approach
+1. Keep one function (in `worktree.rs` or a shared module of the tools) returning a tri-state (merged, not merged,
+   unknown), each caller mapping `unknown` its own way.
+2. Add a case each caller's tests lack (a fast-forwarded branch for `next-issue`).
+
+# Specs
+* `specs/parallel-issues.md` PAR-4 and the `worktree` close requirements, unchanged unless the ancestor step changes
+  what `next-issue` reports.
+
+# Milestone
+One implementation per rule
+
+# Resources
+* `crates/cardinal/src/tools/next_issue.rs`, `crates/cardinal/src/tools/worktree.rs`,
+  `issues/done/handle_squash_merged_issue_branches.md`

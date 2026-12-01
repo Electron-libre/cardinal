@@ -83,3 +83,13 @@ on a sibling, a way out for a legitimately ignored test (none observed).
 - not verified: `the_user_reads_the_trend_and_the_quality_per_milestone` (`cardinal-ui/tests/measures.rs`) fails when
   the temp dir path holds `cardinal-report` (this worktree's scratchpad), on the base commit too; the checks ran with
   another `TMPDIR`. Not filed: an artefact of the worktree name.
+
+## Deliverable 2
+- done: `check-specs` reports a non-`.rs` citation whose decorators skip the test (`pytest.mark.skip`,
+  `pytest.mark.xfail`, `unittest.skip`, `unittest.expectedFailure`, `Disabled`, `Ignore`) or whose test line is a skip
+  call (`it.skip(`, `test.skip(`, `describe.skip(`, `xit(`, `xtest(`, `xdescribe(`); spec `accepted`; the Check
+  paragraph of `specs/README.md` names both, its lines rewrapped where deliverable 1 left one too long.
+- checks: tests ok, lint ok, specs ok, docs ok (`specs/README.md`, `//!` of `citations.rs`).
+- red: TRC-26, TRC-27: the checker passed a cited test skipped by a decorator or a call (`: passed`).
+- Code review: 1 finding: `#[ignore="reason"]` (no space) was missed: fixed, TRC-25 reworded, test case added.
+- not verified: the same `cardinal-ui` measures test as deliverable 1 (temp dir path), checks run with another `TMPDIR`.

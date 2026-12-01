@@ -49,7 +49,7 @@ fn assert_passes(config: &str, file: &str, body: &str) {
 // spec: TRC-25
 #[test]
 fn an_ignored_rust_test_is_reported() {
-    for attribute in ["#[ignore]", "#[ignore = \"slow\"]"] {
+    for attribute in ["#[ignore]", "#[ignore = \"slow\"]", "#[ignore=\"slow\"]"] {
         let body =
             format!("fn a() {{}}\n// spec: SYN-1, SYN-2\n#[test]\n{attribute}\nfn t() {{}}\n");
         assert_skipped("", "tests/t.rs", &body, 2, "SYN-1, SYN-2");
@@ -57,11 +57,67 @@ fn an_ignored_rust_test_is_reported() {
     assert_passes(
         "",
         "tests/t.rs",
-        "// spec: SYN-1, SYN-2\n#[test]\n#[should_panic]\nfn t() {}\n",
+        "// spec: SYN-1, SYN-2\n#[test]\n#[should_panic]\n#[ignored_by_nothing]\nfn t() {}\n",
     );
     assert_passes(
         "",
         "tests/t.rs",
         "#[test]\n#[ignore]\nfn slow() {}\n\n// spec: SYN-1, SYN-2\n#[test]\nfn t() {}\n",
     );
+}
+
+const OTHERS: &str = "[project]\nspec_files = [\"test_*.py\", \"*.test.ts\", \"*Test.java\"]\n";
+
+// spec: TRC-26
+#[test]
+fn a_skip_decorator_is_reported() {
+    for decorator in [
+        "@pytest.mark.skip",
+        "@pytest.mark.skip(reason=\"slow\")",
+        "@pytest.mark.xfail(strict=True)",
+        "@unittest.skip(\"slow\")",
+        "@unittest.expectedFailure",
+    ] {
+        let body =
+            format!("# spec: SYN-1\n@pytest.mark.slow\n{decorator}\ndef test_x():\n    pass\n");
+        assert_skipped(OTHERS, "tests/test_a.py", &body, 1, "SYN-1");
+    }
+    for decorator in ["@Disabled", "@Ignore(\"flaky\")"] {
+        let body = format!("// spec: SYN-2\n@Test\n{decorator}\nvoid copies() {{}}\n");
+        assert_skipped(OTHERS, "src/test/ATest.java", &body, 1, "SYN-2");
+    }
+    for decorator in [
+        "@pytest.mark.skipif(sys.platform == \"win32\", reason=\"posix\")",
+        "@pytest.mark.slow",
+    ] {
+        let body = format!("# spec: SYN-1\n{decorator}\ndef test_x():\n    pass\n");
+        assert_passes(OTHERS, "tests/test_a.py", &body);
+    }
+}
+
+// spec: TRC-27
+#[test]
+fn a_skip_call_is_reported() {
+    for call in [
+        "it.skip(\"copies\", () => {});",
+        "test.skip(\"copies\", () => {});",
+        "describe.skip(\"sync\", () => {});",
+        "xit(\"copies\", () => {});",
+        "xtest(\"copies\", () => {});",
+        "xdescribe(\"sync\", () => {});",
+    ] {
+        let body = format!("// spec: SYN-1, SYN-2\n{call}\n");
+        assert_skipped(OTHERS, "tests/a.test.ts", &body, 1, "SYN-1, SYN-2");
+    }
+    for call in [
+        "it(\"copies\", () => {});",
+        "itemize(\"x\");",
+        "test.skipped(\"x\");",
+    ] {
+        assert_passes(
+            OTHERS,
+            "tests/a.test.ts",
+            &format!("// spec: SYN-1\n{call}\n"),
+        );
+    }
 }

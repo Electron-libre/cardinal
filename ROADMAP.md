@@ -81,4 +81,4 @@ The work done before this file existed is in `issues/done/`.
   - [show_the_pull_request_of_an_issue_in_the_ui](issues/done/show_the_pull_request_of_an_issue_in_the_ui.md)
   - [review_and_merge_a_pull_request_from_the_ui](issues/done/review_and_merge_a_pull_request_from_the_ui.md)
   - [open_the_pull_request_of_a_ready_branch_from_the_ui](issues/open_the_pull_request_of_a_ready_branch_from_the_ui.md)
-  - [bring_a_pull_request_merged_on_the_host_into_the_trunk](issues/bring_a_pull_request_merged_on_the_host_into_the_trunk.md)
+  - [bring_a_pull_request_merged_on_the_host_into_the_trunk](issues/done/bring_a_pull_request_merged_on_the_host_into_the_trunk.md)

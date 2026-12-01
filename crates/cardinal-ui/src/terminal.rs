@@ -469,6 +469,7 @@ mod tests {
     // spec: SUD-H1 (internal: the program takes the terminal of a screen that needs a real terminal)
     #[test]
     fn o_runs_the_viewer_on_the_file_of_the_selected_issue() {
+        let _signals = crate::document::tests::signals();
         let dir = tempfile::tempdir().unwrap();
         let v = with_document(dir.path());
         let glow = crate::document::tests::recorder(dir.path(), "glow", 0);
@@ -493,6 +494,7 @@ mod tests {
     // spec: SUD-H2 (internal: the program takes the terminal of a screen that needs a real terminal)
     #[test]
     fn the_palette_edits_the_roadmap_document_of_the_selected_milestone() {
+        let _signals = crate::document::tests::signals();
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("ROADMAP.md"), "## One\n").unwrap();
         let mut v = view(&[], &[]);

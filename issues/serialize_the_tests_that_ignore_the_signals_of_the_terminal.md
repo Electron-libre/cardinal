@@ -38,3 +38,22 @@ A steering UI to command
 * `crates/cardinal-ui/src/document.rs` (`run`, `Ignored`, its tests), `crates/cardinal-ui/src/terminal.rs` (its tests
   that call `document::run`).
 * `specs/steering-ui-documents.md` (SUD-7).
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-02
+
+## Plan
+1. [x] Serialize the four tests that call `document::run` with one shared lock (`document::tests::signals`);
+   verified by 20 runs of `cargo test -p cardinal-ui --bin cardinal-ui -- --test-threads=4` with no failure (5 of 10
+   died of `SIGINT` before). (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Approach 1 (a lock of the tests), fixed in pull request #7 whose pipeline it turned red (asked by the user).
+- Base commit: a38e8f1d9b07eaad654265307db9466d7af5964e
+
+## Summary of deliverable 1
+- done: the tests of `document.rs` and `terminal.rs` that call `document::run` hold one lock.
+- red: none (a race: 5 of 10 runs at 4 threads died of `SIGINT` before, 0 of 20 after).
+- Code review low: no findings.

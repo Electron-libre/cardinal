@@ -97,7 +97,7 @@ is the record of the requirements; `## Decisions` doesn't copy them.
    project (the `test_conventions` note of `.claude/cardinal.toml`). Write the test of a hook, a skill or a script
    like the others, never in bash.
 3. **Implement** until the test passes, then **refactor** under the green tests, no new behaviour. The lint gate
-   hook keeps the code warning-free; fix what it reports.
+   hook keeps the code warning-free; fix what it reports. Never skip, weaken or delete a test to reach green: ask.
 4. **Docs**: run `skill:update-docs` (it covers the specs). An architectural decision also gets its ADR in
    `docs/adr/` (template in `docs/adr/README.md`), and the diagrams of the `architecture` document of
    `.claude/cardinal.toml` follow a changed flow.

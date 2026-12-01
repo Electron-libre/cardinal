@@ -105,6 +105,22 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
             .saturating_sub(gap(priority) + gap(state))
             .max(columns / 2),
     );
+    // the first word after the state starts at one column on every row it fits after it (SUQ-3); with no priority
+    // nor state (the worktrees), two after the widest path whose first word fits after it, so one path as wide as
+    // the panel leaves the others on one row (SUS-9)
+    let after = if priority == 0 && state == 0 {
+        parts
+            .iter()
+            .filter_map(|[s, _, _, rest]| {
+                let path = width(&s.text).min(stem);
+                let first = words(rest, "  ").first().map_or(0, |w| width(&w.text));
+                (path + 2 + first <= columns).then_some(path + 2)
+            })
+            .max()
+            .unwrap_or(stem + 2)
+    } else {
+        stem + gap(priority) + gap(state) + 2
+    };
     let mut parts = p.cells.iter().zip(parts).peekable();
     let mut lines: Vec<Styled> = Vec::new();
     let mut rows = Vec::new();
@@ -129,8 +145,6 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
         // each word after the state while it fits, the others on rows of their own under the stem; a word wider
         // than such a row broken at its spaces
         let room = columns.saturating_sub(width(&c.hang));
-        // the first word after the state starts at one column on every row it fits after it (SUQ-3)
-        let after = stem + gap(priority) + gap(state) + 2;
         let mut fresh = false;
         let mut leading = true;
         for word in words(&rest, "  ") {
@@ -148,7 +162,9 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
                 } else {
                     width(&row.text) + sep.len()
                 };
-                let full = start + width(&part.text) > columns;
+                // a path past the column of the first word sends it under (SUS-9)
+                let full =
+                    start + width(&part.text) > columns || width(&row.text) + sep.len() > start;
                 if !fresh && (full || (broken && k == 0)) {
                     lines.push(std::mem::replace(&mut row, Styled::plain(c.hang.as_str())));
                     fresh = true;
@@ -363,5 +379,41 @@ mod tests {
             .map(|m| (&fitted.lines[m.line][m.range.clone()], m.role))
             .collect();
         assert_eq!(marked, [("merged", Role::Pass), ("ended", Role::Muted)]);
+    }
+
+    /// A worktrees panel of `rows`: each its path then what follows it, two spaces between them (SUS-9).
+    fn worktrees(rows: &[(&str, &str)]) -> Panel {
+        let mut lines = Vec::new();
+        let mut cells = Vec::new();
+        for (n, (path, rest)) in rows.iter().enumerate() {
+            let at = path.len();
+            let line = format!("{path}  {rest}");
+            cells.push(Cells {
+                line: n,
+                ranges: [0..at, at..at, at..at, at + 2..line.len()],
+                hang: "  ".to_string(),
+            });
+            lines.push(Styled::plain(line));
+        }
+        Panel {
+            cells,
+            ..Panel::styled("Worktrees".into(), lines, false)
+        }
+    }
+
+    // spec: SUS-9 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn a_path_as_wide_as_the_panel_leaves_the_short_rows_on_one_row() {
+        let long = format!("/{}", "w".repeat(78));
+        let p = worktrees(&[
+            ("/home/u/Code/proj", "main  free"),
+            ("/a", "feature  free"),
+            (&long, "branch  session s1"),
+        ]);
+        let (fitted, rows) = fit(&p, 78);
+        assert_eq!(rows, vec![0..1, 1..2, 2..4], "{:?}", fitted.lines);
+        assert_eq!(fitted.lines[0], "/home/u/Code/proj  main  free");
+        assert_eq!(fitted.lines[1], "/a                 feature  free");
+        assert_eq!(fitted.lines[3], "  branch  session s1");
     }
 }

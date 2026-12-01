@@ -481,5 +481,13 @@ fn a_worktree_row_too_wide_for_the_screen_goes_under_its_path() {
         );
     }
     // `--print` widens to its longest line: the worktree stays on one row
-    assert!(panel.lines[1].starts_with(&format!("{path}  {branch}  session s1  waiting since ")));
+    let empty = |title: &'static str| Panel::styled(title.into(), Vec::new(), false);
+    let printed = crate::print::text(&[empty(QUEUE), panel, empty("Measures")], "");
+    let prefix = format!("│{path}  {branch}  session s1  waiting since ");
+    assert!(
+        printed
+            .lines()
+            .any(|l| l.starts_with(&prefix) && l.contains(": stop")),
+        "{printed}"
+    );
 }

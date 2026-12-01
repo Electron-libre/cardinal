@@ -55,6 +55,9 @@ rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends 
    SUO-3, STU-3. (autonomous)
 3. [x] The key `u`, its help line and palette entry, run as a task; verified by the tests of `keys`, `help.rs`,
    `palette.rs` and a `--print` of the help line; makes true SUO-1, SUA-6, SUA-15, SUP-1. (autonomous)
+4. [x] The fixes of the `high` review: why a push failed, why `gh` cannot list, the pull requests read again after an
+   opening, a title past the front matter; verified by `tests/open_pr.rs`, `open_pr.rs`, `pulls.rs`; makes true SUO-2,
+   SUO-3, STU-3. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -119,4 +122,34 @@ rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends 
 - red: SUO-1: the tests failed to compile (`help::Keys` has no field `open_pr`, no `Action::OpenPr`).
 - Code review: no findings.
 - not verified: the key pressed in a real terminal (`--print` and the internal tests only).
+- decisions needed: none.
+
+## Deliverable 4: the fixes of the `high` review
+- done: a failed push names why, not its `To <url>` line (`merge::remote_git`, the fetch of SUM-5 too); `gh cannot
+  list` adds the failure of `gh pr list` (`pulls::list` returns it); an opened pull request makes the next read ask
+  `gh` again (`pulls::forget`); the title skips the front matter; SUO-2, SUO-3 and STU-3 amended, a non-goal added
+  (no force-push).
+
+| check | result |
+|---|---|
+| tests | `tests/open_pr.rs` 11 pass, `open_pr.rs`, `pulls.rs` unit tests pass |
+| lint, project check | pass |
+| specs | `check-specs`: no line on the specs changed |
+| docs | the specs; the guide's wording still holds |
+| code review | see below |
+
+- red: SUO-2, SUO-3: `gh cannot list the pull requests of foo` without its cause; `git push …: exit 1: To <remote>`
+  without `(non-fast-forward)`; STU-3, SUO-3: `forget` and the front matter skip missing (did not compile, wrong title).
+- Code review (`high`): 7 findings.
+  - push rejected after a rebase of a pushed branch: not fixed by a force-push (a history rewrite the UI must not do
+    unasked); the failure now names `(non-fast-forward)`, a non-goal says so.
+  - push failure showing `To <url>`: fixed.
+  - `GIT_SSH_COMMAND` overriding `core.sshCommand`: not filed: code reading only, already true of the fetch of SUM-5,
+    no real case seen.
+  - help line stale for a minute after an opening: fixed.
+  - `gh` failure cause dropped: fixed.
+  - a fork whose `gh` default repository differs from the pushed remote: not filed: code reading only, no real case.
+  - a `# ` comment in the front matter taken as the title: fixed.
+- Code review (`low`): no findings.
+- not verified: a real host (fakes and a local bare remote only).
 - decisions needed: none.

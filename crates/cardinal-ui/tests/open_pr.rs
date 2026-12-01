@@ -307,7 +307,7 @@ fn a_gh_that_cannot_list_pushes_nothing() {
     let (code, _, err) = p.ui(&["--open-pr", "foo"]);
     assert_eq!(code, Some(1));
     assert!(
-        err.contains("gh cannot list the pull requests of foo"),
+        err.contains("gh cannot list the pull requests of foo: gh pr list: exit 1: not logged in"),
         "{err}"
     );
     assert!(!p.remote_branches().contains("foo"));
@@ -339,4 +339,26 @@ fn a_failed_gh_pr_create_is_named_after_the_push() {
         "{err}"
     );
     assert!(p.remote_branches().contains("foo"));
+}
+
+// spec: SUO-3
+#[test]
+fn a_push_the_remote_rejects_names_why() {
+    let p = project();
+    // the remote already holds another `foo`, as a branch pushed then rebased
+    git(&p.repo, &["branch", "-q", "other", "trunk"]);
+    git(&p.repo, &["push", "-q", "origin", "other:foo"]);
+    git(
+        &p.repo,
+        &["commit", "-qm", "x", "--allow-empty", "--no-verify"],
+    );
+    git(&p.repo, &["push", "-q", "-f", "origin", "trunk:foo"]);
+    git(&p.repo, &["reset", "-q", "--hard", "HEAD~1"]);
+    let (code, _, err) = p.ui(&["--open-pr", "foo"]);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("git push") && err.contains("(non-fast-forward)"),
+        "{err}"
+    );
+    assert_eq!(p.log(), "gh pr list\n");
 }

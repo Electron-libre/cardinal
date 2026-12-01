@@ -34,7 +34,6 @@ pub(crate) fn gh() -> PathBuf {
 /// Sets the pull request of each issue of `queue` a `merge pending` claim takes, read in `dir` at `now` (seconds
 /// since the Unix epoch).
 pub fn read(dir: &Path, queue: &mut Queue, now: i64) {
-    static LAST: Mutex<Option<Last>> = Mutex::new(None);
     let mut branches: Vec<&str> = queue.issues.iter().filter_map(pending_branch).collect();
     branches.sort_unstable();
     branches.dedup();
@@ -60,6 +59,16 @@ pub fn read(dir: &Path, queue: &mut Queue, now: i64) {
             .and_then(|(_, pull)| pull.clone());
         issue.pull = pull;
     }
+}
+
+/// The last read of the pull requests, shared by the reads of the screen.
+static LAST: Mutex<Option<Last>> = Mutex::new(None);
+
+/// Forgets the last read, so the next one asks `gh` again: after the opening of a pull request (STU-3, SUO-1).
+pub fn forget() {
+    *LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
 }
 
 /// The branch of the `merge pending` claim that takes `issue`, if any.
@@ -115,9 +124,9 @@ pub fn pull(dir: &Path, branch: &str) -> Option<Pull> {
     list(dir, branch).ok().flatten()
 }
 
-/// The newest pull request whose head is `branch`, `None` when it has none; `Err` when `gh` cannot run, exits
+/// The newest pull request whose head is `branch`, `None` when it has none; why not when `gh` cannot run, exits
 /// non-zero, does not answer within [`LIMIT`] or prints no list it reads (SUQ-8, SUO-2).
-pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, ()> {
+pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, String> {
     let args = [
         "pr",
         "list",
@@ -132,14 +141,18 @@ pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, ()> {
     ];
     let mut command = Command::new(gh());
     command.args(args).current_dir(dir);
-    let Ok(Some((out, _, 0))) = crate::bounded::run("gh pr list", &mut command, LIMIT) else {
-        return Err(());
+    let name = "gh pr list";
+    let out = match crate::bounded::run(name, &mut command, LIMIT)? {
+        Some((out, _, 0)) => out,
+        Some((_, err, code)) => return Err(crate::source::failure(name, code, &err)),
+        None => return Err(format!("{name}: no answer after {} s", LIMIT.as_secs())),
     };
-    let list: serde_json::Value = serde_json::from_str(out.trim()).map_err(|_| ())?;
+    let unread = || format!("{name}: no list read");
+    let list: serde_json::Value = serde_json::from_str(out.trim()).map_err(|_| unread())?;
     if list.as_array().is_some_and(Vec::is_empty) {
         return Ok(None);
     }
-    parse(&out).map(Some).ok_or(())
+    parse(&out).map(Some).ok_or_else(unread)
 }
 
 /// The first pull request of the list `gh pr list --json number,state` printed as `out`.
@@ -177,6 +190,18 @@ mod tests {
         assert!(!last.fresh(&key(dir, &["a"]), 160));
         // a clock set back reads again
         assert!(!last.fresh(&key(dir, &["a", "b"]), 100));
+    }
+
+    // spec: STU-3 (internal: the minute the cache would hold a test of the binary)
+    #[test]
+    fn an_opened_pull_request_forgets_the_last_read() {
+        *LAST.lock().unwrap() = Some(Last {
+            key: key(Path::new("/p"), &["a"]),
+            at: 0,
+            pulls: Vec::new(),
+        });
+        forget();
+        assert!(LAST.lock().unwrap().is_none());
     }
 
     // spec: SUQ-8 (internal: every form of the list, without a fake `gh` per form)

@@ -42,7 +42,11 @@ pub fn open(root: &Path, stem: &str) -> Result<String, String> {
             ))
         }
         Ok(_) => {}
-        Err(()) => return Err(format!("gh cannot list the pull requests of {branch}")),
+        Err(why) => {
+            return Err(format!(
+                "gh cannot list the pull requests of {branch}: {why}"
+            ))
+        }
     }
     let closed = git(&main, &["show", &format!("{head}:issues/done/{stem}.md")])?;
     let (title, body) = describe(&closed, stem);
@@ -54,6 +58,8 @@ pub fn open(root: &Path, stem: &str) -> Result<String, String> {
     let pushed = format!("pushed {branch} to {}", upstream.remote);
     let url = create(&main, &upstream.base, &branch, &title, &body)
         .map_err(|e| format!("{pushed}; {e}"))?;
+    // the pull request just opened, so the help line offers `w` at the next read rather than in a minute
+    pulls::forget();
     Ok(format!("{pushed}; opened {url}"))
 }
 
@@ -86,8 +92,13 @@ fn create(dir: &Path, base: &str, branch: &str, title: &str, body: &str) -> Resu
 /// heading (`stem` when it has none), and its items that start with `- done:`, each with its indented continuation
 /// lines, one per paragraph (SUO-3).
 fn describe(text: &str, stem: &str) -> (String, String) {
-    let title = text
-        .lines()
+    let mut lines = text.lines().peekable();
+    // the front matter, whose YAML comments start with `# ` too
+    if lines.peek() == Some(&"---") {
+        lines.next();
+        lines.by_ref().find(|l| *l == "---");
+    }
+    let title = lines
         .find_map(|l| l.strip_prefix("# "))
         .map_or_else(|| stem.to_string(), |t| t.trim().to_string());
     let mut items: Vec<Vec<&str>> = Vec::new();
@@ -131,6 +142,12 @@ mod tests {
         assert_eq!(
             describe("no heading\n", "s"),
             ("s".to_string(), String::new())
+        );
+        let front = "---\n# keep high\npriority: high\n---\n# Title\n";
+        assert_eq!(
+            describe(front, "s").0,
+            "Title",
+            "the front matter holds no title"
         );
     }
 

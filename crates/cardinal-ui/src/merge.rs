@@ -229,7 +229,15 @@ pub fn remote_git(main: &Path, args: &[&str]) -> Result<(), String> {
     }
     match bounded::run(&name, &mut command, REMOTE_LIMIT)? {
         Some((_, _, 0)) => Ok(()),
-        Some((_, err, code)) => Err(source::failure(&name, code, &err)),
+        // a push names the remote on a line `To <url>` before saying why it failed
+        Some((_, err, code)) => {
+            let why: String = err
+                .lines()
+                .filter(|l| !l.starts_with("To "))
+                .collect::<Vec<_>>()
+                .join("\n");
+            Err(source::failure(&name, code, &why))
+        }
         None => Err(format!(
             "{name}: no answer after {} s",
             REMOTE_LIMIT.as_secs()

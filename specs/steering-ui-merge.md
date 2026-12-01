@@ -1,6 +1,6 @@
 ---
 id: SUM
-status: accepted
+status: draft
 adrs: [0022, 0030, 0031]
 ---
 
@@ -17,6 +17,7 @@ project is not ready for it; the end of what the merge left is SUE.
 
 ### Behaviour
 
+- **SUM-8** (deterministic) When a read of the screen (not `--print`) shows an issue a claim `merge pending` takes, its pull request read `merged` (SUQ-8) and the `merge_back` of that read `"pull-request"`, and no task runs (SUA-6), the screen must start on that issue the task of `f` by itself, the pull of SUM-5 then the end of SUE-1, its line `pulling <stem>…` on the status line while it runs, then its result, at most once per issue in a run of the screen: a pull that refuses or fails (a dirty main worktree) is shown and never started again by itself; `f` starts it again. Two such issues are pulled one after the other, one per read.
 - **SUM-1** (deterministic) The key `f` on the issue selected in the queue, when a claim in the state `merge pending` takes it (CLM-7), must fast-forward the trunk (the branch of the main worktree, the first one `git worktree list --porcelain` lists) to the branch of that claim with `git merge --ff-only refs/heads/<branch>` run in the main worktree, then run `cardinal check` there, and say on the status line `merged <stem> (<branch>) into <trunk>`, or, when the pull request of that branch was merged on the host, bring the trunk up to its remote branch as SUM-5 says, the only way it moves the trunk when the project merges back by pull request (SUM-6); on another issue, or when SUM-2 refuses, it merges nothing and says why on the status line.
 
 ### Contract
@@ -27,7 +28,8 @@ project is not ready for it; the end of what the merge left is SUE.
 
 - **SUM-5** (deterministic) When the newest pull request whose head is `<branch>`, read by the merge itself as SUQ-8 reads it, is `merged`, the merge of SUM-1 and SUM-2 must, once `<stem>` is merge pending and the main worktree passes the checks of SUM-2 (bare, not on a branch, dirty, locked), bring the trunk up to the remote branch it tracks instead of merging `<branch>`: `git fetch --quiet <remote>` in the main worktree (`<remote>` the remote the trunk tracks, with no prompt on the terminal, `GIT_TERMINAL_PROMPT=0` and ssh in batch mode, killed after 60 seconds: `git fetch --quiet <remote>: no answer after 60 s`), then `git merge --ff-only --quiet <upstream>`, then `cardinal check`, saying `pulled <stem> (pr #<n>) into <trunk> from <upstream>` (`<upstream>` the short name of the branch the trunk tracks, `origin/main`); it runs no fetch when the trunk tracks no remote branch (`<trunk> tracks no remote branch: set its upstream first`), and no `git merge` when, after the fetch, `<upstream>` does not hold `issues/done/<stem>.md` (`<upstream> does not hold the close of <stem>`) `<branch>` is not merged into `<upstream>` by the rule of PAR-6, as after a commit made once its pull request was merged (`<branch> has commits <upstream> lacks: push them and merge them on the host first`) or git cannot tell (`git cannot tell whether <branch> is merged into <upstream>`), or the trunk has commits `<upstream>` lacks (`<trunk> has commits <upstream> lacks: push or drop them first`); a git command that fails is its line (SUM-2), and a `cardinal check` that fails keeps the pull, exits 1 and prints `pulled <stem> (pr #<n>) into <trunk> from <upstream>; cardinal check: exit <n>: <first line of its stderr>`. It neither requires `<branch>` to hold the close, nor rebases it (SUM-3), nor ends its session first (SUM-4); the end of SUE-1 is chained after it as after a merge. A pull request that is not `merged`, or none (`gh` absent, failing, silent), leaves the merge of SUM-1 when the project merges back locally, and is refused by SUM-6 otherwise.
 
-- **SUM-6** (deterministic) When the `merge_back` of the document of `next-issue --json` (NXT-19) read by the merge is `"pull-request"`, or the document has no such field (the tools of an older `cardinal`), the merge of SUM-1 and SUM-2 must, once `<stem>` is merge pending, move the trunk only by the pull of SUM-5, and otherwise exit 1 and say why with no `git merge`, no fetch and no rebase: the newest pull request of `<branch>` (SUQ-8) reads `open` (`<stem>: pull request #<n> open: merge it on the host first (/merge-pull-request in its worktree, w in zellij)`) or `closed` (`<stem>: pull request #<n> closed: open a new one (u)`), or none is read, `gh` absent, failing or silent included (`<stem>: no pull request read for <branch>: open it first (u)`). A `merge_back` other than `"local"` and `"pull-request"` merges nothing either (`merge_back "<value>" of .claude/cardinal.toml is neither "local" nor "pull-request"`, or `merge_back of .claude/cardinal.toml is not a string, or the file cannot be read` for `null`). With `"local"`, SUM-1 to SUM-5 apply unchanged.
+- **SUM-6** (deterministic) When the `merge_back` of the document of `next-issue --json` (NXT-19) read by the merge is `"pull-request"`, or the document has no such field (the tools of an older `cardinal`), the merge of SUM-1 and SUM-2 must, once `<stem>` is merge pending, move the trunk only by the pull of SUM-5, and otherwise exit 1 and say why with no `git merge`, no fetch and no rebase: the newest pull request of `<branch>` (SUQ-8) reads `open` with its pipeline passed (SUQ-10), where it starts the merge of SUM-7 instead, `open` with its pipeline pending (`<stem>: pull request #<n> open, pipeline pending: wait for its checks`), `open` with its checks failed (`<stem>: pull request #<n> open, checks failed: fix them first (/review-pull-request in its worktree, w in zellij)`) or `closed` (`<stem>: pull request #<n> closed: open a new one (u)`), or none is read, `gh` absent, failing or silent included (`<stem>: no pull request read for <branch>: open it first (u)`). A `merge_back` other than `"local"` and `"pull-request"` merges nothing either (`merge_back "<value>" of .claude/cardinal.toml is neither "local" nor "pull-request"`, or `merge_back of .claude/cardinal.toml is not a string, or the file cannot be read` for `null`). With `"local"`, SUM-1 to SUM-5 apply unchanged.
+- **SUM-7** (deterministic) When the project merges back by pull request (SUM-6) and the newest pull request of `<branch>` reads `open` with its pipeline passed (`ready to merge`, SUQ-10), `f` and `cardinal-ui --merge <stem>` must start in the linked worktree that has `<branch>` checked out, in a new zellij tab named `merge-<stem>`, an interactive `claude` whose first message is `/merge-pull-request <stem>`, with `zellij action new-tab --cwd <worktree path> --name merge-<stem> -- claude "/merge-pull-request <stem>"`, and say `started the merge of <stem> in <worktree path>` (exit 0), so the merge on the host stays with `skill:merge-pull-request`, confirmed by the user (ADR 0038); it opens no tab and says why (exit 1) as SUR-2 says for the review, its lines naming `merge` and the skill `merge-pull-request` (`merge needs zellij: run cardinal-ui in a zellij session`, `<stem>: no linked worktree on branch <branch>`, `<stem>: worktree <path> gone`, `the skill merge-pull-request is turned off`, `a tab merge-<stem> is already open`, `session <id> works in <path>`), and ends first the session that only waits there as SUR-3 says. The UI runs no `gh pr merge` itself.
 
 ## Scenarios
 
@@ -47,6 +49,11 @@ project is not ready for it; the end of what the merge left is SUE.
   request `#12` squash-merged on the host, and a clean main worktree on `trunk` tracking `origin/trunk`, when the user
   presses `f` on `foo`, then `trunk` points at `origin/trunk`, `cardinal check` ran, the worktree of `foo` is removed
   and the status line reads `pulled foo (pr #12) into trunk from origin/trunk; ended foo`.
+- **SUM-H5** (happy; SUM-7, SUM-8) Given `merge_back` `"pull-request"`, the issue `foo` `merge pending` in a zellij
+  session, its pull request `#12` open and its checks passed, when the user selects `foo` and presses `f`, then a tab
+  `merge-foo` runs `claude "/merge-pull-request foo"` in the worktree of `foo`; once the host merged `#12`, the next
+  read pulls the trunk from `origin/trunk` and ends `foo`, the status line reading `pulled foo (pr #12) into trunk
+  from origin/trunk; ended foo`, with no other key.
 - (SUM-2) Given a ready issue `bar` nothing takes, when `cardinal-ui --merge bar` runs, then it exits 1 with `bar:
   not merge pending` and the trunk is unchanged.
 - (SUM-2) Given a tracked file modified, or an untracked file, in the main worktree, when `cardinal-ui --merge foo`
@@ -91,17 +98,26 @@ project is not ready for it; the end of what the merge left is SUE.
   --merge foo` runs, then it exits 1 with `origin/trunk does not hold the close of foo` and the trunk is unchanged.
 - (SUM-5, SUM-6) Given `merge_back` `"local"` and the pull request of `foo` open, when `cardinal-ui --merge foo` runs,
   then it merges the branch `foo` as SUM-1 says and fetches nothing.
-- (SUM-6) Given `merge_back` `"pull-request"` and the pull request `#12` of `foo` open, when `cardinal-ui --merge foo`
-  runs, then it exits 1 with `foo: pull request #12 open: merge it on the host first (/merge-pull-request in its worktree, w in zellij)`,
-  fetches nothing and the trunk is unchanged; given it closed, it exits 1 with `foo: pull request #12 closed: open a
+- (SUM-6) Given `merge_back` `"pull-request"` and the pull request `#12` of `foo` open with a check running, when
+  `cardinal-ui --merge foo` runs, then it exits 1 with `foo: pull request #12 open, pipeline pending: wait for its
+  checks`, fetches nothing and the trunk is unchanged; with a check failed, it exits 1 with `foo: pull request #12
+  open, checks failed: fix them first (/review-pull-request in its worktree, w in zellij)`; given it closed, it exits 1 with `foo: pull request #12 closed: open a
   new one (u)`.
 - (SUM-6) Given a document of `next-issue --json` with no `merge_back` and a `gh` that fails, when `cardinal-ui
   --merge foo` runs, then it exits 1 with `foo: no pull request read for foo: open it first (u)` and the trunk is
   unchanged.
 - (SUM-6) Given `merge_back` `"squash"`, when `cardinal-ui --merge foo` runs, then it exits 1 with `merge_back
   "squash" of .claude/cardinal.toml is neither "local" nor "pull-request"` and the trunk is unchanged.
+- (SUM-7) Given the pull request of `foo` ready to merge outside zellij, when `cardinal-ui --merge foo` runs, then it
+  exits 1 with `merge needs zellij: run cardinal-ui in a zellij session` and opens no tab.
+- (SUM-7) Given a tab `merge-foo` still running its `claude`, when `f` is pressed again, then it says `a tab
+  merge-foo is already open`.
+- (SUM-8) Given the pull request of `foo` merged and a dirty main worktree, when the screen reads, then the status
+  line says `main worktree has uncommitted changes or untracked files` once, and the next reads start nothing.
+- (SUM-8) Given a task running when the pull request of `foo` reads `merged`, then the pull starts at the first read
+  after that task ended.
 
 ## Non-goals
 
 - Settling in the UI a conflict `rebase-issue` refuses (RBI-3), rebasing in a worktree a running session holds (a waiting one is ended first, SUM-4), ending a session at work,
-  merging anything but a fast-forward, pulling a trunk whose pull request is not merged on the host, or pushing the trunk: the conflict is the issue session's, the push the user's.
+  merging a pull request on the host from the UI (the skill does, on the user's confirmation), merging anything but a fast-forward, pulling a trunk whose pull request is not merged on the host, or pushing the trunk: the conflict is the issue session's, the push the user's.

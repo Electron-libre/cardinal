@@ -1,7 +1,8 @@
 //! The pull requests of the branches of the `merge pending` claims (SUQ-8): the newest one of each branch, read with
 //! `gh pr list --head <branch>` (STU-3), each call bounded to 10 seconds, the calls run together; read again only
 //! once the set of branches changed or a minute passed, as the host limits its calls. A `gh` that cannot answer
-//! gives no pull request and no error line.
+//! gives no pull request and no error line. The checks of a pull request are folded into the one state of its
+//! pipeline (SUQ-10).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,11 +17,58 @@ const LIMIT: Duration = Duration::from_secs(10);
 /// How long, in seconds, the pull requests read stay shown before they are read again (STU-3).
 const PERIOD: i64 = 60;
 
-/// The newest pull request of a branch: its number and its state, `open`, `merged` or `closed` (SUQ-8).
+/// The newest pull request of a branch: its number, its state, `open`, `merged` or `closed` (SUQ-8), its address and
+/// the state of its pipeline (SUQ-10).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pull {
     pub number: u64,
     pub state: &'static str,
+    pub url: String,
+    pub pipeline: Pipeline,
+}
+
+/// The one state the checks of a pull request fold into (SUQ-10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pipeline {
+    /// A check queued or running.
+    Pending,
+    /// Every check passed, or none.
+    Passed,
+    /// A check failed, was cancelled or timed out.
+    Failed,
+}
+
+impl Pipeline {
+    /// Its words in the queue (SUQ-8).
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::Pending => "pipeline pending",
+            Self::Passed => "ready to merge",
+            Self::Failed => "checks failed",
+        }
+    }
+
+    /// The state the checks `rollup` (the `statusCheckRollup` of `gh`) fold into: failed over pending over passed.
+    fn of(rollup: &[serde_json::Value]) -> Self {
+        let failed = |c: &serde_json::Value| {
+            matches!(
+                c["conclusion"].as_str(),
+                Some("FAILURE" | "CANCELLED" | "TIMED_OUT" | "ACTION_REQUIRED" | "STARTUP_FAILURE")
+            ) || matches!(c["state"].as_str(), Some("FAILURE" | "ERROR"))
+        };
+        // a check run has a `status`, a status context a `state`
+        let pending = |c: &serde_json::Value| match c["status"].as_str() {
+            Some(status) => status != "COMPLETED",
+            None => matches!(c["state"].as_str(), Some("PENDING" | "EXPECTED")),
+        };
+        if rollup.iter().any(failed) {
+            Self::Failed
+        } else if rollup.iter().any(pending) {
+            Self::Pending
+        } else {
+            Self::Passed
+        }
+    }
 }
 
 /// Each branch read, with its newest pull request.
@@ -135,7 +183,7 @@ pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, String> {
         "--state",
         "all",
         "--json",
-        "number,state",
+        "number,state,url,statusCheckRollup",
         "--limit",
         "1",
     ];
@@ -155,7 +203,7 @@ pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, String> {
     parse(&out).map(Some).ok_or_else(unread)
 }
 
-/// The first pull request of the list `gh pr list --json number,state` printed as `out`.
+/// The first pull request of the list `gh pr list --json number,state,url,statusCheckRollup` printed as `out`.
 fn parse(out: &str) -> Option<Pull> {
     let list: serde_json::Value = serde_json::from_str(out.trim()).ok()?;
     let first = list.as_array()?.first()?;
@@ -165,9 +213,14 @@ fn parse(out: &str) -> Option<Pull> {
         "CLOSED" => "closed",
         _ => return None,
     };
+    let rollup = first["statusCheckRollup"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
     Some(Pull {
         number: first["number"].as_u64()?,
         state,
+        url: first["url"].as_str().unwrap_or_default().to_string(),
+        pipeline: Pipeline::of(rollup),
     })
 }
 
@@ -207,13 +260,56 @@ mod tests {
     // spec: SUQ-8 (internal: every form of the list, without a fake `gh` per form)
     #[test]
     fn a_list_is_read_into_its_first_pull_request() {
-        let pull = |number, state| Some(Pull { number, state });
         assert_eq!(
-            parse(r#"[{"number":3,"state":"MERGED"},{"number":2,"state":"OPEN"}]"#),
-            pull(3, "merged")
+            parse(r#"[{"number":3,"state":"MERGED","url":"u"},{"number":2,"state":"OPEN"}]"#),
+            Some(Pull {
+                number: 3,
+                state: "merged",
+                url: "u".to_string(),
+                pipeline: Pipeline::Passed,
+            })
         );
         assert_eq!(parse("[]"), None);
         assert_eq!(parse(r#"[{"number":3,"state":"DRAFT"}]"#), None);
         assert_eq!(parse(r#"{"number":3}"#), None);
+    }
+
+    // spec: SUQ-10 (internal: every check form, without a fake `gh` per form)
+    #[test]
+    fn the_checks_fold_into_one_state_failed_over_pending_over_passed() {
+        let of =
+            |json: &str| Pipeline::of(serde_json::from_str::<Vec<_>>(json).unwrap().as_slice());
+        let run = |status: &str, conclusion: &str| {
+            format!(r#"{{"status":"{status}","conclusion":"{conclusion}"}}"#)
+        };
+        let ctx = |state: &str| format!(r#"{{"state":"{state}"}}"#);
+        assert_eq!(of("[]"), Pipeline::Passed);
+        for c in ["SUCCESS", "NEUTRAL", "SKIPPED"] {
+            assert_eq!(
+                of(&format!("[{}]", run("COMPLETED", c))),
+                Pipeline::Passed,
+                "{c}"
+            );
+        }
+        for c in [
+            "FAILURE",
+            "CANCELLED",
+            "TIMED_OUT",
+            "ACTION_REQUIRED",
+            "STARTUP_FAILURE",
+        ] {
+            let both = format!("[{},{}]", run("QUEUED", ""), run("COMPLETED", c));
+            assert_eq!(of(&both), Pipeline::Failed, "{c}");
+        }
+        for s in ["QUEUED", "IN_PROGRESS", "WAITING", "PENDING"] {
+            assert_eq!(of(&format!("[{}]", run(s, ""))), Pipeline::Pending, "{s}");
+        }
+        assert_eq!(of(&format!("[{}]", ctx("SUCCESS"))), Pipeline::Passed);
+        for s in ["PENDING", "EXPECTED"] {
+            assert_eq!(of(&format!("[{}]", ctx(s))), Pipeline::Pending, "{s}");
+        }
+        for s in ["FAILURE", "ERROR"] {
+            assert_eq!(of(&format!("[{}]", ctx(s))), Pipeline::Failed, "{s}");
+        }
     }
 }

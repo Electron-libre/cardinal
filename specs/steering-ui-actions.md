@@ -1,6 +1,6 @@
 ---
 id: SUA
-status: accepted
+status: draft
 adrs: [0022, 0023, 0030, 0031]
 ---
 
@@ -24,7 +24,7 @@ issues, in a zellij tab of its own, each refused with its reason when the projec
 - **SUA-16** (deterministic) In a zellij session, the key `p`, whatever the selection, must start in the main worktree, in a new zellij tab named `prioritize`, an interactive `claude` whose first message is `/prioritize-issues`, so the review of the `priority` and `depends_on` of the open issues, its proposal, its stop and its commit stay with `skill:prioritize-issues`; when SUA-17 refuses, it starts nothing and says why on the status line.
 - **SUA-23** (deterministic) In a zellij session, the key `a`, whatever the selection, must start in the main worktree, in a new zellij tab named `audit`, an interactive `claude` whose first message is `/audit-code`, so the audit of the repository, its proposal, its stop and the issues it writes stay with `skill:audit-code`; when SUA-24 refuses, it starts nothing and says why on the status line.
 - **SUA-19** (deterministic) In a zellij session, the key `c` on the heading of a milestone selected in the queue (STU-14) whose state is `shaped` or `idea` must start in the main worktree, in a new zellij tab named after the milestone, an interactive `claude` whose first message is `/create-issue cut the milestone <name> into issues`, so the proposal of the issues, its stop and their commit stay with `skill:create-issue`, which agrees the goal of an `idea` one with the user; with the selection on an issue or a worktree it starts nothing and says `c acts on a milestone: select its heading`; when SUA-20 refuses, it starts nothing and says why on the status line.
-- **SUA-15** (deterministic) The help line under the panels must list `: commands  ↑↓ select  tab panel  q quit`, then `i summary` when the selection is in the queue on an issue or on the heading of a milestone (SUQ-6), then `n next` when `next-issue` offers an issue (STU-36) and the selection is not on its row of the queue, both a task running or not, then, in this order and each only when its key would act on what is selected in the read shown, `s start` (SUA-1: in a zellij session, the selected issue of the queue `ready` and not taken, or taken only by a `working` claim whose session ended), `f merge` (SUM-1: the selected issue of the queue taken by a claim `merge pending`, its pull request read `merged` unless the read's `merge_back` is `"local"`, SUM-6), `w review` (SUR-1), `u pull request` (SUO-1), `e end` (SUE-1: the selected worktree a linked worktree whose row reads `merged`), `c cut` (SUA-19: in a zellij session, the selection on the heading of a milestone `shaped` or `idea`), two spaces between two keys, none of `s`, `f`, `w`, `u`, `e` and `c` while a task runs (SUA-6); the keys that act whatever the selection (`E`, `v`, `p`, `a`, `r`, `g`) are found in the palette (SUP-1), not on the line; it is drawn anew at each read and each move of the selection; a key left out still acts and refuses as its requirement says when pressed; `--print` (STU-4) shows the line of the selection the screen starts on (STU-14).
+- **SUA-15** (deterministic) The help line under the panels must list `: commands  ↑↓ select  tab panel  q quit`, then `i summary` when the selection is in the queue on an issue or on the heading of a milestone (SUQ-6), then `n next` when `next-issue` offers an issue (STU-36) and the selection is not on its row of the queue, both a task running or not, then, in this order and each only when its key would act on what is selected in the read shown, `s start` (SUA-1: in a zellij session, the selected issue of the queue `ready` and not taken, or taken only by a `working` claim whose session ended), `f merge` (SUM-1: the selected issue of the queue taken by a claim `merge pending`; unless `merge_back` is `"local"` its pull request `merged`, or `ready to merge` in zellij, SUM-6, SUM-7), `w review` (SUR-1), `u pull request` (SUO-1), `e end` (SUE-1: the selected worktree a linked worktree whose row reads `merged`), `c cut` (SUA-19: in a zellij session, the selection on the heading of a milestone `shaped` or `idea`), two spaces between two keys, none of `s`, `f`, `w`, `u`, `e` and `c` while a task runs (SUA-6); the keys that act whatever the selection (`E`, `v`, `p`, `a`, `r`, `g`) are found in the palette (SUP-1), not on the line; it is drawn anew at each read and each move of the selection; a key left out still acts and refuses as its requirement says when pressed; `--print` (STU-4) shows the line of the selection the screen starts on (STU-14).
 
 ### Contract
 
@@ -46,8 +46,6 @@ issues, in a zellij tab of its own, each refused with its reason when the projec
 - **SUA-22** (deterministic) withdrawn: moved to SUM-3.
 
 ## Scenarios
-
-The happy paths SUA-H3, SUA-H4 and SUA-H6 moved to SUE-H2, SUE-H1 and SUE-H3 of `specs/steering-ui-end.md`.
 
 - **SUA-H1** (happy; SUA-1, SUA-5, SUA-10) Given the UI in a zellij session and a ready issue `foo` nothing
   takes, when the user selects it and presses `s`, then the worktree `<main worktree>-foo` is opened and a tab `foo`
@@ -112,7 +110,7 @@ The happy paths SUA-H3, SUA-H4 and SUA-H6 moved to SUE-H2, SUE-H1 and SUE-H3 of 
   any other key of a task until it ends.
 - (SUA-15) Given a merge running on the selected issue, then the help line still offers `i summary`.
 - (SUA-15) Given the selected issue `merge pending`, its pull request `open`, then the help line offers `f merge`
-  under `merge_back` `"local"`, none under `"pull-request"`.
+  with `merge_back` `"local"`; with `"pull-request"`, only `ready to merge` in zellij.
 - (SUA-15) Given `a` selected and `b` the issue `next-issue` offers, then the help line offers `n next`; once `b` is
   selected, it offers no `n next`.
 - (SUA-15) Given an empty queue and no worktree `merged`, then the help line reads `: commands  ↑↓ select  tab
@@ -162,8 +160,6 @@ The happy paths SUA-H3, SUA-H4 and SUA-H6 moved to SUE-H2, SUE-H1 and SUE-H3 of 
   exits 1 with `a tab Two is already open`; given that pane exited, it opens the tab.
 - (SUA-15) Given the heading of a `shaped` milestone selected in a zellij session, then the help line reads `:
   commands  ↑↓ select  tab panel  q quit  c cut`; on a milestone `in issues`, or outside zellij, it offers no `c cut`.
-
-The happy paths SUA-H2 and SUA-H10 moved to SUM-H1 and SUM-H2 of `specs/steering-ui-merge.md`.
 
 ## Non-goals
 

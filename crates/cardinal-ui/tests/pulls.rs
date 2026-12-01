@@ -64,9 +64,9 @@ fn print(p: &Project, gh: Option<&Path>) -> (Option<i32>, String, String) {
 }
 
 const ANSWERS: &str = "case \"$*\" in
-  'pr list --head a --state all --json number,state --limit 1') echo '[{\"number\":12,\"state\":\"OPEN\"}]' ;;
-  'pr list --head b --state all --json number,state --limit 1') echo '[{\"number\":13,\"state\":\"MERGED\"}]' ;;
-  'pr list --head c --state all --json number,state --limit 1') echo '[]' ;;
+  'pr list --head a --state all --json number,state,url,statusCheckRollup --limit 1') echo '[{\"number\":12,\"state\":\"OPEN\",\"url\":\"https://host/o/r/pull/12\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"status\":\"IN_PROGRESS\",\"conclusion\":\"\"}]}]' ;;
+  'pr list --head b --state all --json number,state,url,statusCheckRollup --limit 1') echo '[{\"number\":13,\"state\":\"MERGED\",\"url\":\"https://host/o/r/pull/13\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"}]}]' ;;
+  'pr list --head c --state all --json number,state,url,statusCheckRollup --limit 1') echo '[]' ;;
   *) echo \"bad call: $*\" >&2; exit 9 ;;
 esac";
 
@@ -81,7 +81,7 @@ fn a_pending_merge_shows_its_pull_request_and_its_state() {
     let (code, out, err) = print(&p, Some(&gh));
     assert_eq!(code, Some(0), "{err}");
     assert!(
-        row(&out, "a").ends_with("merge pending (a)  pr #12 open"),
+        row(&out, "a").ends_with("merge pending (a)  pr #12 open  pipeline pending"),
         "{out}"
     );
     assert!(
@@ -93,6 +93,59 @@ fn a_pending_merge_shows_its_pull_request_and_its_state() {
     let calls = calls(&p);
     assert_eq!(calls.lines().count(), 3, "{calls}");
     assert!(!calls.contains("--head d"), "{calls}");
+}
+
+/// The answer of a fake `gh` for an open pull request `#<number>` whose `statusCheckRollup` is `checks`.
+fn open_with(number: u32, checks: &str) -> String {
+    format!(
+        r#"[{{"number":{number},"state":"OPEN","url":"https://host/o/r/pull/{number}","statusCheckRollup":[{checks}]}}]"#
+    )
+}
+
+// spec: SUQ-10
+#[test]
+fn an_open_pull_request_shows_the_one_state_of_its_pipeline() {
+    let p = project();
+    let run = |status: &str, conclusion: &str| {
+        format!(r#"{{"__typename":"CheckRun","status":"{status}","conclusion":"{conclusion}"}}"#)
+    };
+    let context = |state: &str| format!(r#"{{"__typename":"StatusContext","state":"{state}"}}"#);
+    let failed = [run("IN_PROGRESS", ""), run("COMPLETED", "FAILURE")].join(",");
+    let pending = [run("IN_PROGRESS", ""), run("COMPLETED", "SUCCESS")].join(",");
+    let passed = [run("COMPLETED", "SKIPPED"), context("SUCCESS")].join(",");
+    let answers = format!(
+        "case \"$*\" in\n*'--head a '*) echo '{}' ;;\n*'--head b '*) echo '{}' ;;\n*'--head c '*) echo '{}' ;;\nesac",
+        open_with(12, &failed),
+        open_with(13, &pending),
+        open_with(14, &passed),
+    );
+    let gh = gh(&p, &answers);
+    let (code, out, err) = print(&p, Some(&gh));
+    assert_eq!(code, Some(0), "{err}");
+    assert!(
+        row(&out, "a").ends_with("pr #12 open  checks failed"),
+        "{out}"
+    );
+    assert!(
+        row(&out, "b").ends_with("pr #13 open  pipeline pending"),
+        "{out}"
+    );
+    assert!(
+        row(&out, "c").ends_with("pr #14 open  ready to merge"),
+        "{out}"
+    );
+    // no check at all reads as passed
+    let gh = answering(&p, &open_with(15, ""));
+    let (_, out, _) = print(&p, Some(&gh));
+    assert!(
+        row(&out, "a").ends_with("pr #15 open  ready to merge"),
+        "{out}"
+    );
+}
+
+/// A fake `gh` that prints `answer` whatever it is asked.
+fn answering(p: &Project, answer: &str) -> PathBuf {
+    gh(p, &format!("echo '{answer}'"))
 }
 
 // spec: SUQ-8

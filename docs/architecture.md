@@ -303,7 +303,7 @@ flowchart LR
 | `source.rs` | runs the tools and git (every git command through `git_run`), checks the documents, reads the lock and the wait mark of each worktree, finds the main worktree and refuses a detached, dirty or locked one (`free_main_worktree`) |
 | `zellij.rs` | runs each `zellij` call with the name zellij records now for the session of its server ancestor (a renamed session), killed with the processes it started past 5 s (`bounded.rs`) |
 | `bounded.rs` | runs a command under a time limit, killed with the processes it started once it has not answered |
-| `pulls.rs` | the newest pull request of each `merge pending` branch (`gh pr list --head`), the calls run together and bounded to 10 s, read again once the branches changed or a minute passed; a `gh` that fails gives none |
+| `pulls.rs` | the newest pull request of each `merge pending` branch (`gh pr list --head`), its checks folded into one state of its pipeline, the calls run together and bounded to 10 s, read again once the branches changed or a minute passed; a `gh` that fails gives none |
 | `panels.rs` | the queue (a heading per milestone after `■ `, an empty line above it but the first, listed in the `headings` that `screen.rs` draws in `accent` and bold, a line per issue in aligned columns, the mark of a claim at work or waiting, the pull request of a `merge pending` one), one line per worktree, or the error of a source; the measures panel; the words of a state marked with the role of the theme they are drawn in |
 | `styled.rs` | the line of a panel being written, with the role of each of its words |
 | `tree.rs` | the sections of the queue: the open issues grouped by milestone, each section a tree of their dependencies |

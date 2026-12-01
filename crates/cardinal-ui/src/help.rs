@@ -378,7 +378,12 @@ mod tests {
                 alive: false,
             }),
             tab: false,
-            pull: pull.then_some(crate::pulls::Pull { number: 3, state }),
+            pull: pull.then_some(crate::pulls::Pull {
+                number: 3,
+                state,
+                url: String::new(),
+                pipeline: crate::pulls::Pipeline::Pending,
+            }),
         };
         let state = |issue: Issue| State {
             milestones: Ok(Milestones::default()),

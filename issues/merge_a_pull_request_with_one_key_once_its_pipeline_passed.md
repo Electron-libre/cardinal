@@ -65,3 +65,53 @@ A steering UI to command
 * The UI never merges on the host itself: the merge stays the skill's, confirmed by the user (ADR 0038).
 * An automatic pull must not run on every read of 2 seconds: once per pull request read `merged`, and only when the
   main worktree passes the checks of SUM-2.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+In pull-request mode, the queue shows the pipeline of an open pull request; `f` on `ready to merge` opens a tab
+`merge-<stem>` running `/merge-pull-request <stem>` in the issue's worktree; once the host merged it, the screen pulls
+and ends the issue by itself. Out of scope: merging on the host from the UI, the local merge, `w` (it keeps the review).
+
+## Plan
+1. [x] Pipeline state: `gh pr list` reads `url,statusCheckRollup`, folded into `pipeline pending`, `ready to merge`
+   or `checks failed` after `pr #<n> open` in the queue (screen and `--print`); verified by `tests/pulls.rs` (fake
+   `gh`) and an internal test of the fold; makes true SUQ-8, SUQ-10. ~300 lines. (autonomous)
+2. [ ] `f` starts `/merge-pull-request`: in pull-request mode, `f` and `--merge` on `ready to merge` open the tab
+   `merge-<stem>` with the guards and the end of the waiting session the review already has (the start of `review.rs`
+   shared), refuse on `pipeline pending` and `checks failed`; the help line and the palette offer `f merge` on
+   `ready to merge` in zellij; verified by a binary test with fake `gh` and `zellij` and the help tests; makes true
+   SUM-6, SUM-7, SUA-15. ~500 lines.
+3. [ ] Automatic pull and end: a read showing a pull request `merged` starts the task of `f` on its issue when no
+   task runs, once per issue in a run of the screen, `pulling <stem>…` on the status line; verified by an internal
+   test of the choice of the issue and of the once-only rule (the loop needs a real terminal); makes true SUM-8.
+   ~200 lines.
+4. [ ] Link: `pr #<n>` an OSC 8 hyperlink on the screen (the cells of the drawn buffer rewritten, ratatui 0.29 has
+   no hyperlink), plain in `--print`; `pr: <url>` in the summary `i`; verified by a test of the buffer and
+   `tests/print_screen.rs`; makes true SUQ-9; specs back to `accepted`. ~200 lines.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 778afac5cb3aa20b3bd8ca78cc8bd703c8b57c19
+- A pull request with no check reads `ready to merge` (answer 1 a).
+- `steering-ui-actions.md` stays under `spec_max_bytes` by dropping its two notes of moved happy paths, which only closed issues cite (answer 2 a).
+
+## Deliverable 1: pipeline state
+
+done: `gh pr list` reads `url,statusCheckRollup`; an open pull request shows `pipeline pending`, `ready to merge` or
+`checks failed` in the queue (screen and `--print`), in the roles `info`, `pass`, `fail`.
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean |
+| specs | SUQ-10 traced (binary + internal fold); SUQ, SUM, SUA `draft` until deliverable 4 |
+| docs | `docs/steering-ui.md`, `docs/architecture.md` |
+| code review | see below |
+
+red: SUQ-10: `bad call: pr list --head a --state all --json number,state,url,statusCheckRollup --limit 1` (the row of
+`a` read `merge pending (a)`, no `pr #12 open  pipeline pending`).
+
+Code review: no findings.

@@ -47,7 +47,7 @@ The work done before this file existed is in `issues/done/`.
   - [end_a_task_that_panics_in_the_ui](issues/done/end_a_task_that_panics_in_the_ui.md)
   - [end_a_measure_or_a_notification_that_panics_in_the_ui](issues/done/end_a_measure_or_a_notification_that_panics_in_the_ui.md)
   - [keep_the_ui_working_after_a_zellij_session_is_renamed](issues/done/keep_the_ui_working_after_a_zellij_session_is_renamed.md)
-  - [refuse_the_local_merge_of_an_issue_when_the_project_merges_back_by_pull_request](issues/refuse_the_local_merge_of_an_issue_when_the_project_merges_back_by_pull_request.md)
+  - [refuse_the_local_merge_of_an_issue_when_the_project_merges_back_by_pull_request](issues/done/refuse_the_local_merge_of_an_issue_when_the_project_merges_back_by_pull_request.md)
 
 ## Stealth mode
 

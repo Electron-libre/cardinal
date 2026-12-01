@@ -4,7 +4,7 @@
 //! first rebased by `cardinal run rebase-issue` and checked by `cardinal run project-check` in its worktree (SUM-3),
 //! once the session of that worktree that only waits for the merge ended (SUM-4);
 //! when the pull request of the branch was merged on the host, the trunk is instead fast-forwarded to the remote
-//! branch it tracks (SUM-5); the UI's own git commands run with the main worktree as their directory, never a linked
+//! branch it tracks (SUM-5), the only way it moves when the project merges back by pull request (SUM-6); the UI's own git commands run with the main worktree as their directory, never a linked
 //! one.
 
 use std::path::{Path, PathBuf};
@@ -16,12 +16,18 @@ use cardinal_state::merge::Merge;
 use crate::bounded;
 use crate::end;
 use crate::pulls;
-use crate::source::{self, free_main_worktree, git, Taken};
+use crate::source::{self, free_main_worktree, git, MergeBack, Taken};
 
 /// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`.
 pub fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {
+    pending(root, stem).map(|(branch, _)| branch)
+}
+
+/// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`, and how the project merges it
+/// back (SUM-6).
+fn pending(root: &Path, stem: &str) -> Result<(String, MergeBack), String> {
     let queue = source::queue(root, &[])?;
-    queue
+    let branch = queue
         .issues
         .iter()
         .find(|i| i.stem == stem)
@@ -31,7 +37,8 @@ pub fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {
             }
             _ => None,
         })
-        .ok_or_else(|| format!("{stem}: not merge pending"))
+        .ok_or_else(|| format!("{stem}: not merge pending"))?;
+    Ok((branch, queue.merge_back))
 }
 
 /// The worktree of the repository of `dir` that has `branch` checked out.
@@ -80,9 +87,24 @@ pub fn merge(root: &Path, stem: &str) -> Result<String, String> {
 
 /// The merge of `merge`, with the branch of the claim it merged when it succeeded (SUE-1).
 pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String> {
-    let branch = pending_branch(root, stem)?;
-    if let Some(pull) = pulls::pull(root, &branch).filter(|p| p.state == "merged") {
+    let (branch, merge_back) = pending(root, stem)?;
+    match &merge_back {
+        MergeBack::Unknown(Some(value)) => {
+            return Err(format!(
+                r#"merge_back "{value}" of .claude/cardinal.toml is neither "local" nor "pull-request""#
+            ))
+        }
+        MergeBack::Unknown(None) => {
+            return Err("merge_back of .claude/cardinal.toml is unreadable".to_string())
+        }
+        MergeBack::Local | MergeBack::PullRequest => {}
+    }
+    let pull = pulls::pull(root, &branch);
+    if let Some(pull) = pull.as_ref().filter(|p| p.state == "merged") {
         return pull_trunk(root, stem, &branch, pull.number).map(|pulled| (branch, pulled));
+    }
+    if merge_back == MergeBack::PullRequest {
+        return Err(not_merged(stem, &branch, pull.as_ref()));
     }
     // the full name: a tag of the same name would win over the branch
     let head = format!("refs/heads/{branch}");
@@ -114,6 +136,22 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
     check(&main, merged)
         .map(|merged| (branch, merged))
         .map_err(|e| end::failed(&ended, e))
+}
+
+/// Why the issue `stem` of a project that merges back by pull request is not merged while the newest pull request of
+/// its branch `branch`, `pull`, is not `merged` (SUM-6).
+fn not_merged(stem: &str, branch: &str, pull: Option<&pulls::Pull>) -> String {
+    match pull {
+        Some(p) if p.state == "open" => format!(
+            "{stem}: pull request #{} open: merge it on the host first (w, then /merge-pull-request)",
+            p.number
+        ),
+        Some(p) => format!(
+            "{stem}: pull request #{} {}: open a new one (u)",
+            p.number, p.state
+        ),
+        None => format!("{stem}: no pull request read for {branch}: open it first (u)"),
+    }
 }
 
 /// Runs `cardinal check` in the main worktree `main` once `done` moved the trunk: `done`, or `done` with the line of

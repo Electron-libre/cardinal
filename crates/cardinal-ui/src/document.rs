@@ -333,6 +333,7 @@ pub(crate) mod tests {
                 issue("qux", None),
             ],
             problems: Vec::new(),
+            merge_back: crate::source::MergeBack::PullRequest,
         };
         let ms = [milestone("One", Some("ROADMAP.md")), milestone("Two", None)];
         let rows: Vec<Row> = ["foo", "bar", "baz", "qux"]

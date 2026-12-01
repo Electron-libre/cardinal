@@ -119,7 +119,9 @@ An issue `merge pending` with no pull request (its session found no `gh` or no r
 locally but wants this branch reviewed on the host): `u` on the issue pushes its branch and opens its pull request, then
 `w` as above.
 
-`f` refuses, saying why on the status line, when the main worktree is dirty or detached, a live session holds it, the
+`f` refuses, saying why on the status line, when the project merges back by pull request and the pull request of the
+issue is open (`w`, then `/merge-pull-request`), closed or not read (`u`), or `merge_back` holds another value, and
+when the main worktree is dirty or detached, a live session holds it, the
 rebase meets a conflict it cannot settle, or the project check fails on the rebased branch.
 
 ### 5. Clean up
@@ -345,6 +347,12 @@ branch does not hold the close of the issue, the branch of the issue has commits
 request was merged), or the trunk has commits the remote lacks (push or drop them first). A
 squash or a rebase on the host leaves the branch out of the trunk's history: the end below still counts it merged,
 by the rule of `worktree close`.
+
+With `merge_back = "pull-request"` (or no key, or tools too old to print it), that pull is the only way `f` and
+`--merge` move the trunk: a pull request open, closed or not read (`gh` absent, failing or silent) merges nothing and
+says what to do instead (`w` then `/merge-pull-request`, or `u`), so the trunk never gets commits its protected remote
+would refuse. The UI reads the key from the `merge_back` of `next-issue --json`; a value other than `"local"` and
+`"pull-request"` merges nothing.
 
 ### End a merged worktree
 

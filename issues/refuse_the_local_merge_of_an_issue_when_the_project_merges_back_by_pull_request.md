@@ -79,10 +79,10 @@ fetches then fast-forwards it. Local mode is unchanged.
 ## Plan
 1. [x] `next-issue --json` prints `merge_back`: the string of `[project]` as written, `"pull-request"` when absent,
    `null` when unreadable; verified by `crates/cardinal/tests/next_issue_json.rs`; makes true NXT-19. (autonomous)
-2. [ ] The merge refuses in pull-request mode: `source::Queue` reads `merge_back`, `merge_branch` pulls on a merged
+2. [x] The merge refuses in pull-request mode: `source::Queue` reads `merge_back`, `merge_branch` pulls on a merged
    pull request and refuses an open, closed or unread one and an unknown mode; the fake documents of
    `tests/merge.rs` declare `"local"`; verified by `crates/cardinal-ui/tests/merge_pulled.rs`; makes true SUM-1,
-   SUM-5, SUM-6.
+   SUM-5, SUM-6. (autonomous)
 3. [ ] The help line and the palette offer `f merge` only when it would act (`Keys::of`); verified by a test of
    `help.rs` and `--print`; makes true SUA-15 (SUP-1 follows SUA-15).
 
@@ -106,4 +106,23 @@ done: `next-issue --json` prints `merge_back` after `next`; docs `usage.md`, `ar
 red: NXT-19: `left: Null, right: "pull-request"` (no field in the document).
 Code review: no findings
 not verified: none
+decisions needed: none
+
+## Summary of deliverable 2
+
+done: `merge_branch` refuses in pull-request mode unless the pull request reads `merged`, and refuses an unknown
+`merge_back` before any pull; `source::MergeBack` read from `next-issue --json`; the fake documents of the local-merge
+tests declare `"local"`; `docs/steering-ui.md`; `specs/next-issue.md` and `specs/steering-ui-merge.md` accepted.
+
+| check | result |
+|---|---|
+| tests | `cardinal-ui` all passed (`merge_pulled` 10) |
+| lint | project-check passed |
+| specs | SUM-6 traced; SUM-1, SUM-5 traced by the existing tests |
+| docs | `docs/steering-ui.md` ("4. Merge back", "Merge an issue") |
+| code review | low: no findings |
+
+red: SUM-6: `assertion left == right failed: left Some(0), right Some(1)`: the branch was merged into the trunk.
+Code review: no findings
+not verified: `f` on the screen against a real protected host (the `--merge` path it shares is tested)
 decisions needed: none

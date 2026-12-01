@@ -78,7 +78,7 @@ impl Project {
     fn cardinal_rebasing(&self, check: &str, rebase: &str, project_check: &str) -> PathBuf {
         let path = self.root.path().join("cardinal");
         let body = format!(
-            "#!/bin/sh\ncase \"$1 $2\" in\n  'run rebase-issue') echo \"rebase-issue $3 in $(pwd)\" >> '{log}'; {rebase} ;;\n  'run project-check') echo \"project-check in $(pwd)\" >> '{log}'; {project_check} ;;\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run roadmap') echo '{{\"version\":1,\"milestones\":[]}}'; exit 0 ;;\n  'run session-metrics'|'run delivered-quality') exit 3 ;;\n  'check ') echo \"check in $(pwd)\" >> '{log}'; {check} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
+            "#!/bin/sh\ncase \"$1 $2\" in\n  'run rebase-issue') echo \"rebase-issue $3 in $(pwd)\" >> '{log}'; {rebase} ;;\n  'run project-check') echo \"project-check in $(pwd)\" >> '{log}'; {project_check} ;;\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"local\",\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"local\",\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run roadmap') echo '{{\"version\":1,\"milestones\":[]}}'; exit 0 ;;\n  'run session-metrics'|'run delivered-quality') exit 3 ;;\n  'check ') echo \"check in $(pwd)\" >> '{log}'; {check} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
             log = self.log.display()
         );
         std::fs::write(&path, body).unwrap();

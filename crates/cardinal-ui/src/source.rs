@@ -83,7 +83,8 @@ pub struct Queue {
     pub merge_back: MergeBack,
 }
 
-/// The `merge_back` of `next-issue --json` (NXT-19): how the project merges an issue back (SUM-6).
+/// The `merge_back` of `next-issue --json` (NXT-19), else of `.claude/cardinal.toml` when the document has none:
+/// how the project merges an issue back (SUM-6).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum MergeBack {
     /// `"local"`: the UI fast-forwards the trunk to the branch (SUM-1).
@@ -608,6 +609,38 @@ impl<T: Clone> Memo<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // spec: SUM-6 (internal: the cases of the file a fake `cardinal` cannot vary cheaply through the binary)
+    #[test]
+    fn the_merge_back_of_the_config_follows_the_rules_of_next_issue() {
+        let root = tempfile::tempdir().unwrap();
+        let of = |text: Option<&str>| {
+            let dir = root.path().join(".claude");
+            let _ = std::fs::remove_dir_all(&dir);
+            if let Some(text) = text {
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::write(dir.join("cardinal.toml"), text).unwrap();
+            }
+            MergeBack::of(&serde_json::json!({}), root.path())
+        };
+        assert_eq!(of(None), MergeBack::PullRequest);
+        assert_eq!(of(Some("[project]\n")), MergeBack::PullRequest);
+        assert_eq!(of(Some("[cardinal]\n")), MergeBack::PullRequest);
+        assert_eq!(of(Some("[project\n")), MergeBack::Unknown(None));
+        assert_eq!(of(Some("project = 1\n")), MergeBack::Unknown(None));
+        assert_eq!(
+            of(Some("[project]\nmerge_back = \"squash\"\n")),
+            MergeBack::Unknown(Some("squash".into()))
+        );
+        let doc = serde_json::json!({"merge_back": "pull-request"});
+        std::fs::create_dir_all(root.path().join(".claude")).unwrap();
+        std::fs::write(
+            root.path().join(".claude/cardinal.toml"),
+            "[project]\nmerge_back = \"local\"\n",
+        )
+        .unwrap();
+        assert_eq!(MergeBack::of(&doc, root.path()), MergeBack::PullRequest);
+    }
 
     // spec: STU-3 (internal: only the reads of the terminal screen repeat, `--print` reads once)
     #[test]

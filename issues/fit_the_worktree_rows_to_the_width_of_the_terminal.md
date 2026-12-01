@@ -43,3 +43,47 @@ A steering UI to command
 * `issues/done/fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal.md` and the module it adds.
 * `crates/cardinal-ui/src/panels.rs` (`worktree`), `screen.rs` (`draw_panel`, `layout`), `limits.rs` (the limits on
   the top border of this panel, STU-37).
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+Fit the worktree rows to the inner width of their panel at draw time (candidate 1), reusing the fitting of the queue:
+the path cut with `…`, the branch and what follows after it while they fit, else on rows under the path.
+Out of scope: shorter words (candidate 2), a reordered row (candidate 3), `--print`. SUS-9 goes in
+`steering-ui-screen.md`: `steering-ui.md` would pass its `spec_max_bytes`.
+
+## Plan
+1. [x] Fit the worktree rows: the cells of each worktree row (path, then the branch and what follows it) kept on
+   `Panel` by `panels.rs` `worktree`, `fit.rs` generalised so a row without priority nor state keeps no column for
+   them and shares the word wrapping of the queue; `draw_panel`, `layout` and the selection unchanged (already per
+   fitted row); verified by unit tests of `fit.rs` (rows, cut path, roles) and of `panels/tests.rs` (the worktrees
+   panel at 80 columns: `waiting since` and `free` shown); makes true SUS-9. (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: c6d04257d46adec7d39d8d6a854660b5a7cbc6fe
+- The branch of a worktree row that does not fit goes under the path with the rest (1 a).
+- A path too long is cut at its end with `…`, as the stems of the queue (2 a).
+
+## Summary of deliverable 1
+done: the worktree rows fitted to the inner width of their panel at draw time: `worktrees_panel` (`panels.rs`) keeps
+the cells of each row (path, then the branch and what follows it, hang of two spaces), `fit.rs` gives no column to a
+priority or a state no row has; SUS-9 and SUS-H4 in `specs/steering-ui-screen.md`, back to `accepted`;
+`docs/steering-ui.md` (The panels) and `docs/architecture.md` (`fit.rs`).
+
+| check | result |
+|---|---|
+| tests | pass (`just check`) |
+| lint | pass |
+| specs | pass, `steering-ui-screen` `accepted`, SUS-9 and SUS-H4 traced |
+| docs | `docs/steering-ui.md`, `docs/architecture.md`; `README.md` n/a (no detail of a panel) |
+| code review | no findings |
+
+red: SUS-H4, SUS-9: with no cells on the worktrees panel, `a_worktree_row_too_wide_for_the_screen_goes_under_its_path`
+read the path row `/www…  bbbbbbbbbbbbbbbb`, cut inside its branch, for the path alone.
+
+file size: `screen.rs` stays at 808 lines, over the limit before this issue and not touched by it.
+
+Code review: no findings.

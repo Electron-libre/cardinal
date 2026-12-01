@@ -415,3 +415,71 @@ fn the_errors_and_a_running_measure_carry_their_role() {
         }]
     );
 }
+
+// spec: SUS-H4, SUS-9 (internal: the width and the selection of a screen that needs a real terminal)
+#[test]
+fn a_worktree_row_too_wide_for_the_screen_goes_under_its_path() {
+    use ratatui::{buffer::Buffer, layout::Rect, style::Modifier};
+    let path = format!("/{}", "w".repeat(59));
+    let branch = "b".repeat(40);
+    let ws = vec![
+        Worktree {
+            path: "/main".to_string(),
+            branch: Some("main".to_string()),
+            session: None,
+            merged: false,
+            locked: false,
+        },
+        Worktree {
+            path: path.clone(),
+            branch: Some(branch.clone()),
+            session: Some(crate::source::Session {
+                id: "s1".to_string(),
+                pid: "1".to_string(),
+                alive: true,
+                waiting: Some((0, "stop".to_string())),
+            }),
+            merged: false,
+            locked: false,
+        },
+    ];
+    let panel = worktrees_panel(&Ok(ws));
+    let area = Rect::new(0, 0, 80, 10);
+    let mut buf = Buffer::empty(area);
+    crate::screen::render(
+        area,
+        &mut buf,
+        (std::slice::from_ref(&panel), ""),
+        Some((0, 1)),
+        &crate::status::Status::default(),
+        &crate::theme::Theme::default(),
+    );
+    let row = |y: u16| {
+        (1..79)
+            .map(|x| buf[(x, y)].symbol())
+            .collect::<String>()
+            .trim_end()
+            .to_string()
+    };
+    assert!(
+        row(1).starts_with("/main ") && row(1).ends_with("main  free"),
+        "{}",
+        row(1)
+    );
+    assert_eq!(row(2), path);
+    assert_eq!(row(3), format!("  {branch}  session s1"));
+    assert!(
+        row(4).starts_with("  waiting since ") && row(4).ends_with(": stop"),
+        "{}",
+        row(4)
+    );
+    for (y, selected) in [(1, false), (2, true), (3, true), (4, true)] {
+        assert_eq!(
+            buf[(77, y)].modifier.contains(Modifier::REVERSED),
+            selected,
+            "row {y}"
+        );
+    }
+    // `--print` widens to its longest line: the worktree stays on one row
+    assert!(panel.lines[1].starts_with(&format!("{path}  {branch}  session s1  waiting since ")));
+}

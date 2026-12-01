@@ -1,5 +1,6 @@
-//! The issue rows of the queue fitted to the width of the screen (SUQ-11): narrower stems so the priority and the
-//! state stay shown, and what follows the state on rows of their own under the stem when it does not fit after it.
+//! The issue rows of the queue (SUQ-11) and the worktree rows (SUS-9) fitted to the width of the screen: narrower
+//! stems or paths so the priority and the state stay shown, and what follows them on rows of their own under the stem
+//! or the path when it does not fit after it.
 
 use std::ops::Range;
 
@@ -77,9 +78,10 @@ fn words(s: &Styled, sep: &str) -> Vec<Styled> {
     found
 }
 
-/// `p` fitted to `columns` display columns (SUQ-11), with the rows each line of `p` takes in it: `p` itself when its
-/// issue rows fit, else its issue rows with narrower stems and what follows their state under them when it does not
-/// fit after it; the other lines as they are.
+/// `p` fitted to `columns` display columns (SUQ-11, SUS-9), with the rows each line of `p` takes in it: `p` itself
+/// when the rows of its cells fit, else those rows with narrower stems and what follows their state under them when
+/// it does not fit after it; the other lines as they are. A priority or a state no row has takes no column (the
+/// worktree rows).
 pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
     let fits = p
         .cells
@@ -95,10 +97,12 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
         .collect();
     let widest = |k: usize| parts.iter().map(|c| width(&c[k].text)).max().unwrap_or(0);
     let (priority, state) = (widest(1), widest(2));
+    // a column and the two spaces before it, none when no row has it
+    let gap = |w: usize| if w > 0 { w + 2 } else { 0 };
     // the stems leave room to the priority and the state, half the width at least
     let stem = widest(0).min(
         columns
-            .saturating_sub(priority + state + 4)
+            .saturating_sub(gap(priority) + gap(state))
             .max(columns / 2),
     );
     let mut parts = p.cells.iter().zip(parts).peekable();
@@ -114,15 +118,19 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
             continue;
         };
         let mut row = cut(s, stem);
-        row.pad(stem + 2);
-        row.append(pr);
-        row.pad(stem + priority + 4);
-        row.append(st);
+        if priority > 0 {
+            row.pad(stem + 2);
+            row.append(pr);
+        }
+        if state > 0 {
+            row.pad(stem + gap(priority) + 2);
+            row.append(st);
+        }
         // each word after the state while it fits, the others on rows of their own under the stem; a word wider
         // than such a row broken at its spaces
         let room = columns.saturating_sub(width(&c.hang));
         // the first word after the state starts at one column on every row it fits after it (SUQ-3)
-        let after = stem + priority + state + 6;
+        let after = stem + gap(priority) + gap(state) + 2;
         let mut fresh = false;
         let mut leading = true;
         for word in words(&rest, "  ") {
@@ -321,5 +329,39 @@ mod tests {
         let m = fitted.marks.iter().find(|m| m.line == n).unwrap();
         assert_eq!(&fitted.lines[n][m.range.clone()], "ready to merge");
         assert_eq!(m.role, Role::Pass);
+    }
+
+    // spec: SUS-9 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn a_worktree_path_wider_than_the_panel_is_cut_and_its_state_kept() {
+        let path = format!("/{}", "w".repeat(60));
+        let mut line = Styled::plain(format!("{path}  main  "));
+        line.mark("merged", Role::Pass);
+        line.push("  session s1 ");
+        line.mark("ended", Role::Muted);
+        let end = line.text.len();
+        let p = Panel {
+            cells: vec![Cells {
+                line: 0,
+                ranges: [
+                    0..path.len(),
+                    path.len()..path.len(),
+                    path.len()..path.len(),
+                    path.len() + 2..end,
+                ],
+                hang: "  ".to_string(),
+            }],
+            ..Panel::styled("Worktrees".into(), vec![line], false)
+        };
+        let (fitted, rows) = fit(&p, 40);
+        assert_eq!(rows, vec![0..2]);
+        assert_eq!(fitted.lines[0], format!("{}…", &path[..39]));
+        assert_eq!(fitted.lines[1], "  main  merged  session s1 ended");
+        let marked: Vec<(&str, Role)> = fitted
+            .marks
+            .iter()
+            .map(|m| (&fitted.lines[m.line][m.range.clone()], m.role))
+            .collect();
+        assert_eq!(marked, [("merged", Role::Pass), ("ended", Role::Muted)]);
     }
 }

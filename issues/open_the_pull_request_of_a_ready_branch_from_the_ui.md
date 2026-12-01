@@ -42,6 +42,8 @@ Review and merge a pull request by the agent
 
 Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
 
+Done: every deliverable committed; left: the close of the issue.
+
 ## Understanding
 The UI itself (option a) pushes the branch of a `merge pending` issue with no pull request (or only a closed one) and
 opens its pull request with `gh pr create`: title from the issue, body from its `- done:` items. Out of scope: the

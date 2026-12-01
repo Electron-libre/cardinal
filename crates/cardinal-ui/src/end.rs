@@ -1,6 +1,6 @@
 //! The end of what a merged issue left (SUE-1, SUE-3, SUE-4): once the trunk holds the close of the issue `<stem>`,
 //! the session of the linked worktree on the branch `<stem>` ends, the zellij tabs the UI opened for it close (its
-//! issue tab and its review tab `review-<stem>`, only the session's pane when a tab holds others), then `cardinal run
+//! issue tab, its review tab `review-<stem>` and its merge tab `merge-<stem>`, only the session's pane when a tab holds others), then `cardinal run
 //! worktree close <stem>` removes the worktree and the branch from the main worktree. Closing a tab sends `SIGHUP` to its process, on which `claude` runs its
 //! `SessionEnd` hooks; a session with no pane of the UI gets that signal directly. Nothing is ended while the session
 //! is at work (no wait mark names it), nor from a dirty or locked worktree, nor one holding another; one whose
@@ -18,8 +18,8 @@ use crate::source::{self, git, main_worktree};
 /// How long the session may take to end once signalled (SUE-4).
 const WAIT: Duration = Duration::from_secs(10);
 
-/// The panes of the sessions of `stem` in the panes `list-panes --json` printed, its issue tab's then its review
-/// tab's (SUR-4): the name of the tab, the tab id and the pane id, and whether it is the only terminal pane of its tab
+/// The panes of the sessions of `stem` in the panes `list-panes --json` printed, its issue tab's, its review tab's
+/// (SUR-4) then its merge tab's (SUM-7): the name of the tab, the tab id and the pane id, and whether it is the only terminal pane of its tab
 /// (SUE-4).
 fn session_panes(panes: &Value, stem: &str) -> Vec<(String, u64, u64, bool)> {
     let Some(panes) = panes.as_array() else {
@@ -34,6 +34,10 @@ fn session_panes(panes: &Value, stem: &str) -> Vec<(String, u64, u64, bool)> {
         (
             format!("review-{stem}"),
             format!("claude /review-pull-request {stem}"),
+        ),
+        (
+            format!("merge-{stem}"),
+            format!("claude /merge-pull-request {stem}"),
         ),
     ];
     sessions

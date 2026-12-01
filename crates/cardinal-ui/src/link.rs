@@ -19,7 +19,8 @@ pub fn of(queue: Option<&crate::source::Queue>) -> Vec<Link> {
         .map_or(&[][..], |q| &q.issues[..])
         .iter()
         .filter_map(|i| i.pull.as_ref())
-        .filter(|p| !p.url.is_empty())
+        // a control character would end the sequence early and write the rest as commands of the terminal
+        .filter(|p| !p.url.is_empty() && !p.url.chars().any(char::is_control))
         .map(|p| Link {
             text: format!("pr #{}", p.number),
             url: p.url.clone(),
@@ -55,8 +56,8 @@ fn find<'a>(buffer: &Buffer, links: &'a [Link]) -> Vec<(u16, u16, &'a Link)> {
     found
 }
 
-/// Writes on `out` each of `links` `buffer` shows, over its own cells, as an OSC 8 hyperlink in the colors of its
-/// first cell, the colors and the attributes reset after it.
+/// Writes on `out` each of `links` `buffer` shows, over its own cells, as an OSC 8 hyperlink in the colors and the
+/// modifiers of its first cell, the colors and the attributes reset after it.
 pub fn write(out: &mut impl Write, buffer: &Buffer, links: &[Link]) -> std::io::Result<()> {
     use ratatui::crossterm::{cursor, queue, style};
     for (x, y, link) in find(buffer, links) {
@@ -68,6 +69,9 @@ pub fn write(out: &mut impl Write, buffer: &Buffer, links: &[Link]) -> std::io::
             style::SetForegroundColor(cell.fg.into()),
             style::SetBackgroundColor(cell.bg.into())
         )?;
+        for attribute in attributes(cell.modifier) {
+            queue!(out, style::SetAttribute(attribute))?;
+        }
         write!(out, "\x1b]8;;{}\x1b\\{}", link.url, link.text)?;
         write!(out, "\x1b]8;;\x1b\\")?;
         queue!(
@@ -77,6 +81,27 @@ pub fn write(out: &mut impl Write, buffer: &Buffer, links: &[Link]) -> std::io::
         )?;
     }
     out.flush()
+}
+
+/// The attributes of the terminal that draw `modifier`, as the backend of Ratatui draws it.
+fn attributes(modifier: ratatui::style::Modifier) -> Vec<ratatui::crossterm::style::Attribute> {
+    use ratatui::crossterm::style::Attribute;
+    use ratatui::style::Modifier;
+    [
+        (Modifier::BOLD, Attribute::Bold),
+        (Modifier::DIM, Attribute::Dim),
+        (Modifier::ITALIC, Attribute::Italic),
+        (Modifier::UNDERLINED, Attribute::Underlined),
+        (Modifier::SLOW_BLINK, Attribute::SlowBlink),
+        (Modifier::RAPID_BLINK, Attribute::RapidBlink),
+        (Modifier::REVERSED, Attribute::Reverse),
+        (Modifier::HIDDEN, Attribute::Hidden),
+        (Modifier::CROSSED_OUT, Attribute::CrossedOut),
+    ]
+    .into_iter()
+    .filter(|(m, _)| modifier.contains(*m))
+    .map(|(_, a)| a)
+    .collect()
 }
 
 #[cfg(test)]
@@ -148,6 +173,17 @@ mod tests {
             out.contains("\x1b]8;;https://h/12\x1b\\pr #12\x1b]8;;\x1b\\"),
             "{out:?}"
         );
+        // the modifiers of the cell, as the reversed video of the selected row, are kept
+        let mut selected = b.clone();
+        selected.set_style(
+            selected.area,
+            ratatui::style::Style::default().add_modifier(ratatui::style::Modifier::REVERSED),
+        );
+        let mut reversed = Vec::new();
+        write(&mut reversed, &selected, &[link("pr #12", "https://h/12")]).unwrap();
+        let reversed = String::from_utf8(reversed).unwrap();
+        let link_at = reversed.find("\x1b]8;;https").unwrap();
+        assert!(reversed[..link_at].contains("\x1b[7m"), "{reversed:?}");
         let mut none = Vec::new();
         write(&mut none, &b, &[link("pr #13", "https://h/13")]).unwrap();
         assert!(none.is_empty(), "nothing written for a link not drawn");
@@ -186,6 +222,12 @@ mod tests {
             merge_back: crate::source::MergeBack::PullRequest,
         };
         assert_eq!(of(Some(&queue)), [link("pr #12", "https://h/12")]);
+        // an address that would end the sequence early is no link
+        let hostile = crate::source::Queue {
+            issues: vec![issue("d", Some(pull("https://h/12\x1b\\\x1b[2J")))],
+            ..crate::source::Queue::default()
+        };
+        assert_eq!(of(Some(&hostile)), []);
         assert_eq!(of(None), []);
     }
 }

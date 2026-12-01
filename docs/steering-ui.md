@@ -174,7 +174,7 @@ trends with their sample, never a pass or a fail: [`skill:evaluate-harness`](eva
 | `i` | an issue or a milestone | fold or unfold its summary |
 | `o`, `O` | an issue or a milestone | read its document in the viewer, edit it in the editor |
 | `s` | a ready issue, in zellij | start its session in a worktree and a tab, or resume one that ended |
-| `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host, then clean up |
+| `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host (the screen also does it by itself), then clean up; on a pull request `ready to merge`, start `/merge-pull-request` in a tab of its worktree (zellij) |
 | `w` | an issue `merge pending` whose pull request is open, in zellij | review the pull request in a tab of its worktree |
 | `u` | an issue `merge pending` with no pull request, or only a closed one | push its branch and open its pull request to the trunk |
 | `e` | a merged worktree | end its session and tab, remove the worktree and its branch |
@@ -372,7 +372,8 @@ worktree and the branch (`cardinal run worktree close <path>`, run in the main w
 the branch of the claim.
 
 In a zellij session, the tab named `<stem>` whose pane runs `claude /issue-workflow issues/<stem>.md` (the one `s`
-opened, found with `zellij action list-panes --json --all`) is closed, or that pane alone when the tab holds others; a
+opened, found with `zellij action list-panes --json --all`) is closed, or that pane alone when the tab holds others,
+and so are the tabs `review-<stem>` and `merge-<stem>` of `w` and `f`; a
 session with no such pane (its command exited, or a zellij without `list-panes`) gets `SIGHUP`, unless its process
 started after the lock was written: that number was taken by another process, which gets no signal. Either way
 `claude` runs its `SessionEnd` hooks before it exits; the end waits at most 10 seconds for it.

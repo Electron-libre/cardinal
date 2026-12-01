@@ -91,6 +91,8 @@ and ends the issue by itself. Out of scope: merging on the host from the UI, the
 4. [x] Link: `pr #<n>` an OSC 8 hyperlink on the screen (the cells of the drawn buffer rewritten, ratatui 0.29 has
    no hyperlink), plain in `--print`; `pr: <url>` in the summary `i`; verified by a test of the buffer and
    `tests/print_screen.rs`; makes true SUQ-9; specs back to `accepted`. ~200 lines. (autonomous)
+5. [x] Docs and high review: the docs reread on the whole issue, the findings of `/code-review high` fixed; verified by
+   `tests/end.rs` and the internal tests of `link.rs` and `pull_by_itself.rs`; makes true SUE-4 (the merge tab). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -178,3 +180,43 @@ red: SUQ-9: `find` and `write` found and wrote nothing, `of` gave no link (stubs
 not verified: the click on the link in a real terminal (zellij passes OSC 8 through only in its recent versions).
 
 Code review: no findings.
+
+## Deliverable 5: docs and high review
+
+done: `README.md` and the key table of `docs/steering-ui.md` name the merge by `f`; the end closes the tab
+`merge-<stem>` too (SUE-4 amended); a link keeps the modifiers of its cell (the reversed video of the selected row);
+an address with a control character is no link; an issue pulled with `f` is not pulled again by a read started before
+its end; the doc of `Keys::merge` names SUM-7; SUM-H5 traced on the test of the pull by itself too.
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean |
+| specs | SUE-4 amended and traced (`the_merge_tab_of_the_issue_closes_with_its_tab`) |
+| docs | `README.md`, `docs/steering-ui.md`, `docs/architecture.md` |
+| code review | see below |
+
+red: SUE-4: the end left the tab `merge-foo` open (no `close-tab-by-id 6`); SUQ-9: no `ESC [7m` before the link,
+the hostile address made a link; SUM-8: `no method named pressed`.
+
+Code review (high, on the issue): 8 findings.
+- important, `end.rs`: the tab `merge-<stem>` stayed open after the end: fixed.
+- important, `link.rs`: the link dropped the modifiers of the selected row: fixed.
+- important, `terminal.rs`: a read started before an `f` ended could pull the same issue again: fixed (`pressed`).
+- important, `pull_by_itself.rs`: a pull that fails for a passing reason (a `gh` that fails once, the merge session
+  still at work for the end) is not retried by itself: not fixed, the once-only rule is the decision taken with the
+  user on 2026-12-01 (no retry loop); `f` or `e` does it, and the trunk, once pulled, takes the issue out of the queue.
+  not filed: no real case yet.
+- nit, `pulls.rs`: an empty `statusCheckRollup` reads `ready to merge`, also before the host queued its checks, and a
+  draft reads `open`: not fixed, answer 1 a; `skill:merge-pull-request` waits for the checks and stops on a draft.
+  not filed: no real case yet.
+- nit, `link.rs`: an address with a control character: fixed.
+- nit, `help.rs`: the doc of `Keys::merge`: fixed.
+- nit, `tests/review.rs`: SUM-H5 traced on its first half only: the test of the pull by itself cites it too.
+
+Code review (low, on the deliverable): 1 finding.
+- important, `pull_by_itself.rs`: `pressed` recorded an `f` that only started the merge of a pull request ready to
+  merge (SUM-7), so the pull by itself never ran once it was merged: fixed, only an `f` on an issue the read shows
+  merged is recorded; tested.
+
+Code review (low, after the fix): no findings.

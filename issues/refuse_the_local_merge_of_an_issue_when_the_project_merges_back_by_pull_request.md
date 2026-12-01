@@ -83,8 +83,8 @@ fetches then fast-forwards it. Local mode is unchanged.
    pull request and refuses an open, closed or unread one and an unknown mode; the fake documents of
    `tests/merge.rs` declare `"local"`; verified by `crates/cardinal-ui/tests/merge_pulled.rs`; makes true SUM-1,
    SUM-5, SUM-6. (autonomous)
-3. [ ] The help line and the palette offer `f merge` only when it would act (`Keys::of`); verified by a test of
-   `help.rs` and `--print`; makes true SUA-15 (SUP-1 follows SUA-15).
+3. [x] The help line and the palette offer `f merge` only when it would act (`Keys::of`); verified by a test of
+   `help.rs` and `--print`; makes true SUA-15 (SUP-1 follows SUA-15). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -125,4 +125,23 @@ tests declare `"local"`; `docs/steering-ui.md`; `specs/next-issue.md` and `specs
 red: SUM-6: `assertion left == right failed: left Some(0), right Some(1)`: the branch was merged into the trunk.
 Code review: no findings
 not verified: `f` on the screen against a real protected host (the `--merge` path it shares is tested)
+decisions needed: none
+
+## Summary of deliverable 3
+
+done: `Keys::of` offers `f merge` on a `merge pending` issue only in local mode or once its pull request reads
+`merged`; the help-line tests of `print_help.rs` and `pulls.rs` follow; `docs/steering-ui.md`; `specs/steering-ui-actions.md`
+accepted.
+
+| check | result |
+|---|---|
+| tests | `cardinal-ui` all passed |
+| lint | project-check passed |
+| specs | SUA-15 traced (help.rs internal, `print_help.rs`, `pulls.rs`) |
+| docs | `docs/steering-ui.md` (help line) |
+| code review | low: no findings |
+
+red: SUA-15: `assertion left == right failed: open true; left [true], right [false]` (`f merge` offered on an open pull request).
+Code review: no findings
+not verified: the palette on a real terminal (it reads the same `Keys`, SUP-1)
 decisions needed: none

@@ -169,7 +169,7 @@ fn a_pending_merge_with_no_branch_asks_gh_nothing() {
     assert_eq!(calls(&p), "");
 }
 
-// spec: SUR-1
+// spec: SUR-1, SUA-15
 #[test]
 fn in_zellij_a_pending_merge_whose_pull_request_is_open_offers_its_review() {
     let p = project();
@@ -186,11 +186,14 @@ fn in_zellij_a_pending_merge_whose_pull_request_is_open_offers_its_review() {
     let (code, out, err) = ui_env(&p.repo, &cardinal, envs, &["--print"]);
     assert_eq!(code, Some(0), "{err}");
     assert!(
-        out.contains(": commands  ↑↓ select  tab panel  q quit  i summary  f merge  w review"),
-        "{out}"
+        out.contains(": commands  ↑↓ select  tab panel  q quit  i summary  w review"),
+        "the merge of an open pull request is the host's, not `f`'s (SUM-6): {out}"
     );
     // outside zellij, no `w review`
     let (_, out, _) = print(&p, Some(&gh));
-    assert!(out.contains("q quit  i summary  f merge"), "{out}");
-    assert!(!out.contains("w review"), "{out}");
+    assert!(out.contains("q quit  i summary"), "{out}");
+    assert!(
+        !out.contains("w review") && !out.contains("f merge"),
+        "{out}"
+    );
 }

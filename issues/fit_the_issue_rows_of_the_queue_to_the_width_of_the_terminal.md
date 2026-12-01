@@ -70,9 +70,9 @@ Out of scope: the worktrees panel, `--print`, shortening the words themselves (c
    on `Panel` (`panels.rs`), a `fit` module applied in `draw_panel` and `layout` (`screen.rs`), the selection on every
    row of the issue; from the prototype of the stash, rebased on HEAD; verified by the unit tests of `fit.rs`,
    `panels.rs` and `screen.rs` and a render at 80 columns against this repository; makes true SUQ-11. (autonomous)
-2. [ ] Move the tests of `panels.rs` to `panels/tests.rs`, no change of behaviour: deliverable 1 brings `panels.rs`
+2. [x] Move the tests of `panels.rs` to `panels/tests.rs`, no change of behaviour: deliverable 1 brings `panels.rs`
    to 892 lines, over the limit of 800, and a move counts twice, so it gets a deliverable of its own; verified by
-   `just check`, `file-size` listing no file.
+   `just check`, `file-size` listing no file. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -104,5 +104,21 @@ was rendered against this repository at 80 columns before it was stashed, and th
 built by `panels.rs` at 60 columns.
 
 file size: `panels.rs` reaches 892 lines; its tests move to `panels/tests.rs` in deliverable 2 (a move counts twice).
+
+Code review: no findings.
+
+## Summary of deliverable 2
+done: the tests of `panels.rs` moved to `panels/tests.rs`, unchanged but for their indent; `panels.rs` back to 474
+lines.
+
+| check | result |
+|---|---|
+| tests | pass (`just check`) |
+| lint | pass |
+| specs | pass, citations unchanged |
+| docs | n/a, no document names the tests of `panels.rs` |
+| code review | no findings |
+
+red: none (a move, no test).
 
 Code review: no findings.

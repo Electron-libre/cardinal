@@ -7,7 +7,7 @@
 
 use crate::keys::{Action, Focus, Row, Selection};
 use crate::screen::View;
-use crate::source::{State, Taken};
+use crate::source::{MergeBack, State, Taken};
 
 /// The keys of the help line that always work.
 const ALWAYS: &str = ": commands  ↑↓ select  tab panel  q quit";
@@ -29,7 +29,8 @@ const OF_THE_SELECTION: [Action; 8] = [
 pub struct Keys {
     /// For each row of the queue: whether `s` would start its issue (SUA-1), never on a milestone.
     pub start: Vec<bool>,
-    /// For each row of the queue: whether `f` would merge its issue (SUM-1), never on a milestone.
+    /// For each row of the queue: whether `f` would merge its issue (SUM-1): `merge pending`, and its pull request
+    /// `merged` unless the project merges back locally (SUM-6); never on a milestone.
     pub merge: Vec<bool>,
     /// For each row of the queue: whether `w` would start the review of its pull request, in zellij one `merge
     /// pending` whose pull request reads `open` (SUR-1).
@@ -67,18 +68,29 @@ impl Keys {
                 zellij && i.state == "ready" && free
             })
         };
-        let merge = |stem| {
+        let pending = |stem| {
             issue(stem).is_some_and(|i| {
                 matches!(&i.taken, Some(Taken::Claim { state, .. }) if state == "merge pending")
             })
         };
+        let merge_back = state.queue.as_ref().map(|q| &q.merge_back);
+        // in pull-request mode `f` only pulls a trunk whose pull request was merged on the host (SUM-6)
+        let merge = |row| {
+            pending(row)
+                && match merge_back {
+                    Ok(MergeBack::Local) => true,
+                    Ok(MergeBack::PullRequest) => issue(row)
+                        .is_some_and(|i| i.pull.as_ref().is_some_and(|p| p.state == "merged")),
+                    _ => false,
+                }
+        };
         let review = |row| {
             zellij
-                && merge(row)
+                && pending(row)
                 && issue(row).is_some_and(|i| i.pull.as_ref().is_some_and(|p| p.state == "open"))
         };
         let open_pr = |row| {
-            merge(row)
+            pending(row)
                 && issue(row).is_some_and(|i| i.pull.as_ref().is_none_or(|p| p.state == "closed"))
         };
         Self {
@@ -346,7 +358,7 @@ mod tests {
         assert_eq!(Keys::of(&s, &rows, false).cut, [false; 4], "outside zellij");
     }
 
-    // spec: SUR-1, SUO-1 (internal: a pull request merged or not read, on the data of a read rather than a host)
+    // spec: SUR-1, SUO-1, SUA-15 (internal: a pull request merged or not read, on the data of a read rather than a host)
     #[test]
     fn w_reviews_only_an_open_pull_request_in_zellij_and_u_opens_one_where_none_is_open_or_merged()
     {
@@ -406,6 +418,30 @@ mod tests {
         let mut ready = pending("open", false);
         ready.taken = None;
         assert_eq!(open_pr(ready), [false], "not merge pending");
+        let merge = |issue, merge_back| {
+            let mut s = state(issue);
+            if let Ok(q) = s.queue.as_mut() {
+                q.merge_back = merge_back;
+            }
+            Keys::of(&s, &rows, false).merge
+        };
+        for (pull, read) in [("open", true), ("closed", true), ("open", false)] {
+            assert_eq!(merge(pending(pull, read), MergeBack::Local), [true]);
+            assert_eq!(
+                merge(pending(pull, read), MergeBack::PullRequest),
+                [false],
+                "{pull} {read}"
+            );
+        }
+        assert_eq!(
+            merge(pending("merged", true), MergeBack::PullRequest),
+            [true]
+        );
+        assert_eq!(merge(pending("merged", true), MergeBack::Local), [true]);
+        assert_eq!(
+            merge(pending("merged", true), MergeBack::Unknown(None)),
+            [false]
+        );
     }
 
     // spec: SUA-15 (internal: a task runs only in a screen that needs a real terminal)

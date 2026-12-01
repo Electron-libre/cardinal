@@ -72,11 +72,13 @@ fn a_merge_pending_issue_offers_its_merge_and_the_keys_of_the_whole_project_stay
     std::fs::write(p.repo.join("issues/done/ws.md"), "closed\n").unwrap();
     git(&p.repo, &["add", "issues/done/ws.md"]);
     git(&p.repo, &["commit", "-qm", "close ws", "--no-verify"]);
-    let cardinal = p.cardinal_releasing(
-        &ok(&claimed("merge pending", false)),
-        &ok(DONE),
-        Some(&ok(RELEASE)),
+    // a project that merges back locally: `f` merges a branch no pull request was read for (SUM-6)
+    let local = claimed("merge pending", false).replacen(
+        r#""next":null,"#,
+        r#""next":null,"merge_back":"local","#,
+        1,
     );
+    let cardinal = p.cardinal_releasing(&ok(&local), &ok(DONE), Some(&ok(RELEASE)));
     let zellij = p.zellij("[]", 0);
     let (_, out, _) = ui_in(&p.repo, &cardinal, Some(&zellij), &["--print"]);
     assert_eq!(
@@ -89,6 +91,18 @@ fn a_merge_pending_issue_offers_its_merge_and_the_keys_of_the_whole_project_stay
     assert_eq!(
         help(&out),
         ": commands  ↑↓ select  tab panel  q quit  i summary  f merge  u pull request",
+        "{out}"
+    );
+    // by pull request, the default, `f` acts only once the pull request reads `merged`
+    let cardinal = p.cardinal_releasing(
+        &ok(&claimed("merge pending", false)),
+        &ok(DONE),
+        Some(&ok(RELEASE)),
+    );
+    let (_, out, _) = ui(&p.repo, &cardinal, &["--print"]);
+    assert_eq!(
+        help(&out),
+        ": commands  ↑↓ select  tab panel  q quit  i summary  u pull request",
         "{out}"
     );
 }

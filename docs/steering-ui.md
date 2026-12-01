@@ -430,7 +430,7 @@ result of that task.
 
 The help line under the panels offers `: commands`, the arrows, `Tab` and `q`, then `i` on an issue or a milestone of
 the queue, `n` while the issue `next-issue` offers is not selected, and only the keys of the tasks that would act on
-what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending`, `w` on one whose pull request is open (in zellij), `u` on one with
+what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending` (with `merge_back = "pull-request"`, once its pull request reads `merged`), `w` on one whose pull request is open (in zellij), `u` on one with
 no pull request or only a closed one, `e` on a merged
 worktree, `c` on a milestone it would cut (in zellij), none of them while a task runs; a key it leaves out still
 refuses with its reason when pressed, and `--print` shows the line of the issue the screen opens on. The keys that act

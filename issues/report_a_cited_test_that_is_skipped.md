@@ -55,6 +55,8 @@ Make `check-specs` fail on a citation whose test is turned off by a static marke
 skip decorator (TRC-26) or a skip call (TRC-27) elsewhere. Out of scope: run-time skips, weakened assertions, `.only`
 on a sibling, a way out for a legitimately ignored test (none observed).
 
+Done: every deliverable is committed; nothing left.
+
 ## Plan
 1. [x] Rust `#[ignore]`: `citations.rs` reads the attributes between the citation and its `fn` and reports the
    citation (file, line, ids); the existing case of `tests/check_specs.rs` that cites an ignored test uses another

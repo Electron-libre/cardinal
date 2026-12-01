@@ -1,6 +1,6 @@
 ---
 id: NXT
-status: accepted
+status: draft
 adrs: [0019, 0021]
 ---
 
@@ -38,7 +38,7 @@ with another branch over a shared list (ADR 0019, ADR 0021).
 - **NXT-14** (deterministic) With no `roadmap` key, or roadmap documents that cannot be read, `next-issue` must order the ready issues by priority then tie-breaker, with no milestone report.
 - **NXT-16** (deterministic) An open issue whose milestone (NXT-10) has a field `On hold: <reason>` in its section (a line read as the `State:` line of RMP-1, its trailing HTML comment left out) must be on hold as by NXT-15, its reason `milestone <name>: <reason>`; the `on_hold` of the issue itself, when present, gives the reason instead.
 - **NXT-17** (deterministic) An `on_hold` of an issue, or an `On hold:` of the milestone of an open issue, whose value is empty must be reported on stderr as `on hold without a reason: <stem>` or, once per milestone, `milestone on hold without a reason: <name>`, with exit code 1, the issue or the issues of the milestone staying on hold with the reason `no reason given` (an issue with an empty `on_hold` in a milestone on hold with a reason takes the reason of NXT-16).
-- **NXT-19** (deterministic) The document of NXT-18 must be one object on one line with the fields `version` (the integer `1`, raised when a later revision removes or renames a field or changes the type of its value), `next` (the stem of the issue NXT-1 offers, `null` when it offers none: NXT-12, no open issue, every one taken) and `issues` (one object per open issue, in the order of NXT-18, with the fields of the table below).
+- **NXT-19** (deterministic) The document of NXT-18 must be one object on one line with the fields `version` (the integer `1`, raised when a later revision removes or renames a field or changes the type of its value), `next` (the stem of the issue NXT-1 offers, `null` when it offers none: NXT-12, no open issue, every one taken), `merge_back` (the string `merge_back` of the `[project]` table of `.claude/cardinal.toml` as written, `"pull-request"` when the file or the key is missing, `null` when the file cannot be read or parsed or the key is not a string: a program that merges an issue back reads how the project wants it, SUM-6) and `issues` (one object per open issue, in the order of NXT-18, with the fields of the table below).
 
 | Field | Value |
 |---|---|
@@ -91,6 +91,7 @@ with another branch over a shared list (ADR 0019, ADR 0021).
 
 - (NXT-18) Given `a.md` with no front matter, when `next-issue --json` runs, then its stdout is one JSON object whose `issues` lists `a` with `priority` `null`, its stderr reports `issue without a priority: a` and it exits 1.
 - (NXT-19) Given `a.md` of priority `high` with `depends_on: [b]`, `b.md` of priority `low` and `c.md` with `on_hold: later`, when `next-issue --json` runs, then `next` is `"b"` and `issues` lists `b` (`ready`), `a` (`blocked`, `blocked_by` `["b"]`) and `c` (`on hold`, `hold` `"later"`), in that order.
+- (NXT-19) Given no `.claude/cardinal.toml`, when `next-issue --json` runs, then `merge_back` is `"pull-request"`; given `merge_back = "local"` in its `[project]` table, it is `"local"`; given `merge_back = "squash"`, it is `"squash"`; given `merge_back = 1`, it is `null`.
 - (NXT-19) Given `a.md` with `depends_on: b`, when `next-issue --json` runs, then `a` has `depends_on` `null` and `state` `"blocked"`.
 - (NXT-19) Given only `a.md`, claimed by a session whose process has ended, when `next-issue --json` runs, then `next` is `null` and `a` has `taken` `{"by": "claim", "state": "working", ..., "session_alive": false}`.
 - (NXT-19) Given `a.md` with a front matter and no heading, and `b.md` in milestone `Gone` that no roadmap heading names, when `next-issue --json` runs, then `a` has `title` `null` and `b` has `milestone` `null`.

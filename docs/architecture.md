@@ -58,13 +58,13 @@ Everything that differs between projects is a value of `.claude/cardinal.toml`, 
 | the hooks, `project-check` and `release` | `lint_command`, `lint_files`, `format_command`, `format_files`, `check_command`, `release_version_command` |
 | `deliverable-size`, `file-size` | `deliverable_size_limit`, `issue_size_limit`, `file_size_limit` |
 | `cardinal` itself | `fixed_context_budget`, and `disabled` of the `[cardinal]` table |
-| the tools and the skills | `roadmap` (`next-issue`, `roadmap`, `close-issue`, `release`, `review-gate`, `delivered-quality`), `architecture` (`delivered-quality`), `user_language` (`language-hint`, `rule-breaches`) |
-| the skills, through the agent | `test_conventions`, `confidential`, `merge_back` |
+| the tools and the skills | `roadmap` (`next-issue`, `roadmap`, `close-issue`, `release`, `review-gate`, `delivered-quality`), `architecture` (`delivered-quality`), `user_language` (`language-hint`, `rule-breaches`), `merge_back` (`next-issue`, for `cardinal-ui`) |
+| the skills, through the agent | `test_conventions`, `confidential` |
 
 The tools read the `[project]` table through one reader, `ProjectTable` (`crates/cardinal/src/project_table.rs`): a
 missing file or key is an absence, a file that cannot be read or parsed, or a key of another type, is an error naming
 the file and the key. The hooks, `delivered-quality`, `next-issue` and `rule-breaches` take that error for the
-default, as their specs say, and `project-check` for an unset `check_command` (PCK-2); the other tools report it
+default, as their specs say (`next-issue` prints a `merge_back` of `null` instead, NXT-19), and `project-check` for an unset `check_command` (PCK-2); the other tools report it
 (`close-issue` refuses to close, CLS-10). `fixed_context_budget` and `user_language`, read with the other tables of
 the file and with `.claude/cardinal.local.toml`, keep their own readers.
 

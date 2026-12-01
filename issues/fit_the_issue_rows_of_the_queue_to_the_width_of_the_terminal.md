@@ -55,3 +55,54 @@ A steering UI to command
   stay valid; text rebuilt at build time for a width would not know the width.
 * The worktrees panel is cut the same way; out of scope here, worth its own issue if it bothers.
 * `clippy::struct_field_names` refuses a field `cells` on a struct `Cells`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+Fit the issue rows of the queue to the inner width of their panel at draw time (candidate 1, the prototype of the
+stash): narrower stems, priority and state always shown, what follows on continuation rows that carry the tree on.
+Out of scope: the worktrees panel, `--print`, shortening the words themselves (candidate 2), a Ratatui `Table` (3).
+
+## Plan
+1. [x] Fit the queue rows: the byte ranges of the cells of each issue row and the hang of its continuation rows kept
+   on `Panel` (`panels.rs`), a `fit` module applied in `draw_panel` and `layout` (`screen.rs`), the selection on every
+   row of the issue; from the prototype of the stash, rebased on HEAD; verified by the unit tests of `fit.rs`,
+   `panels.rs` and `screen.rs` and a render at 80 columns against this repository; makes true SUQ-11. (autonomous)
+2. [ ] Move the tests of `panels.rs` to `panels/tests.rs`, no change of behaviour: deliverable 1 brings `panels.rs`
+   to 892 lines, over the limit of 800, and a move counts twice, so it gets a deliverable of its own; verified by
+   `just check`, `file-size` listing no file.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 1d5ab1dd1e5fe945bd7cc54d1b6dc269717fad7e
+- Candidate 2 (shorter worktree paths in the claims) out of scope: the fitting alone shows every state at 80 columns.
+- The stash `wip: fit the queue rows to the width of the screen (SUQ-11)` is dropped at the close, with the user's
+  agreement.
+
+## Summary of deliverable 1
+done: the queue rows fitted to the inner width of the panel at draw time (`fit.rs`), the cells of each issue row and
+the hang of its rows kept on `Panel`, `draw_panel` and `layout` drawing and counting the fitted rows, the selection
+on every row of the issue; SUQ-11 under Behaviour with the happy path SUQ-H6; `docs/steering-ui.md` and
+`docs/architecture.md`.
+
+| check | result |
+|---|---|
+| tests | pass (`just check`) |
+| lint | pass |
+| specs | pass, `steering-ui-queue` back to `accepted`, SUQ-11 traced |
+| docs | `docs/steering-ui.md` (Queue), `docs/architecture.md` (`fit.rs`) |
+| code review | no findings |
+
+red: SUQ-11, SUQ-H6: with the fitting off, `what_follows_the_state_goes_under_the_stem_when_it_does_not_fit` got rows
+`[0..1, 1..2]` for `[0..2, 2..3]`, `a_long_stem_is_cut_so_its_priority_and_state_stay_shown` a row 89 columns wide
+for 60, and `every_row_of_a_fitted_issue_is_highlighted` failed.
+
+not verified: a live render at 80 columns in this session (no terminal emulator to capture it here); the prototype
+was rendered against this repository at 80 columns before it was stashed, and the test of SUQ-H6 renders the queue
+built by `panels.rs` at 60 columns.
+
+file size: `panels.rs` reaches 892 lines; its tests move to `panels/tests.rs` in deliverable 2 (a move counts twice).
+
+Code review: no findings.

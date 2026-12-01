@@ -305,6 +305,7 @@ flowchart LR
 | `bounded.rs` | runs a command under a time limit, killed with the processes it started once it has not answered |
 | `pulls.rs` | the newest pull request of each `merge pending` branch (`gh pr list --head`), its checks folded into one state of its pipeline, the calls run together and bounded to 10 s, read again once the branches changed or a minute passed; a `gh` that fails gives none |
 | `panels.rs` | the queue (a heading per milestone after `■ `, an empty line above it but the first, listed in the `headings` that `screen.rs` draws in `accent` and bold, a line per issue in aligned columns, the mark of a claim at work or waiting, the pull request of a `merge pending` one), one line per worktree, or the error of a source; the measures panel; the words of a state marked with the role of the theme they are drawn in |
+| `fit.rs` | the issue rows of the queue fitted to the width of the screen at draw time, from the byte ranges of their cells `panels.rs` keeps: the stems cut with `…`, the priority and the state kept, what follows the state on rows under the stem; `screen.rs` draws them and counts their rows in its layout and its selection |
 | `styled.rs` | the line of a panel being written, with the role of each of its words |
 | `tree.rs` | the sections of the queue: the open issues grouped by milestone, each section a tree of their dependencies |
 | `spinner.rs` | the mark of an issue at work turned on the screen: the frame of the time it has run, written over the still mark `--print` keeps |

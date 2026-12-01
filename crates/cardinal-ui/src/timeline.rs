@@ -190,6 +190,7 @@ pub fn panel(timeline: &Timeline, width: usize, first: usize, count: usize) -> P
         headings: Vec::new(),
         failed: false,
         corner: None,
+        cells: Vec::new(),
     }
 }
 

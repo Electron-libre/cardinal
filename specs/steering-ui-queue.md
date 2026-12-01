@@ -22,6 +22,7 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
 - **SUQ-6** (deterministic) On the panels, with the selection in the queue (STU-14) on an issue or on the heading of a milestone, the key `i` must unfold the summary of the selected row and, pressed again, fold it: a panel under the queue, above the worktrees; for an issue, titled with its `title` (its stem when it has none) and holding its `goal` (NXT-19), `no goal` when it is `null`; for a milestone, titled with its name and holding three paragraphs, `state: <state>` (`(none)` when it has none) followed by `, on hold: <reason>` when it is on hold (`, on hold` when the reason is empty), `goal: <goal>` and `why: <why>` (RMP-8), `no goal` and `no why` when they are `null`; the summary is folded when the screen starts, stays unfolded or folded across the reads and the moves of the selection, from an issue to a heading and back, showing the row selected, and is not drawn while the selection is in the worktrees or the queue holds no issue nor heading the selection stops on (an empty queue, or a `next-issue` that cannot be read and no milestone, STU-6); `--print` shows it folded.
 - **SUQ-9** (deterministic) On the screen, the `pr #<number>` of SUQ-8 must be an OSC 8 hyperlink to the `url` of that pull request (`ESC ] 8 ; ; <url> ESC \` before it, `ESC ] 8 ; ; ESC \` after it), so a terminal that supports them opens the pull request on a click; `--print` prints it as plain text; the summary of SUQ-6 of such an issue shows `pr: <url>` on a row of its own after its goal.
 - **SUQ-8** (deterministic) An issue a claim in the state `merge pending` takes must show, after its `merge pending (<branch>)`, the newest pull request whose head is `<branch>` (STU-3) as `pr #<number> open`, `pr #<number> merged` or `pr #<number> closed`, an open one followed by the state of its pipeline, `pipeline pending`, `ready to merge` or `checks failed` (SUQ-10), so the user sees whether it awaits its checks, can be merged, was merged on the host or was dropped; nothing when `<branch>` has none, or when the `gh` it runs (the program named by `CARDINAL_UI_GH`, else `gh` on the `PATH`) cannot run, exits non-zero (no remote, not logged in, an error of the host), does not answer within 10 seconds or prints no list it reads, and no error line either, as SUA-10 for zellij.
+- **SUQ-11** (deterministic) On the screen, when an issue row of SUQ-3 is wider than the inner width of the queue panel, the issue rows of the panel must fit that width instead of being cut at its border, so a terminal that is not full screen still shows the state and what takes each issue: the priority and the state each start at one column on every issue row, the stems cut with `…` to the width that leaves them room (half the inner width at least); what follows the state goes after it on its row while it fits, the rest on rows of their own under the stem, broken between the words SUQ-3 separates by two spaces, a word wider than such a row starting a row of its own and broken at its spaces, each such row opening with the tree of its issue continued (per level, `│  ` when that level has an issue after it, else three spaces; for its own level `│  ` when issues are drawn under it, else three spaces) so the tree stays unbroken; the selection of STU-14 highlights every row of the selected issue and keeps them shown. Rows that fit the panel read as SUQ-3 draws them, and `--print`, as wide as its longest line (STU-4), keeps one row per issue.
 
 ### Contract
 
@@ -51,6 +52,10 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   `b` claimed `merge pending` on `b` whose pull request `#13` was merged on the host, when the user runs
   `cardinal-ui --print`, then the row of `a` reads `merge pending (a)  pr #12 open  ready to merge` once its checks
   passed and that of `b` `merge pending (b)  pr #13 merged`.
+- **SUQ-H6** (happy; SUQ-11) Given the issue `a`, with an issue under it, claimed in a linked worktree whose path
+  is 40 characters long, when the user opens `cardinal-ui` in a terminal 60 columns wide, then the row of `a` reads
+  its priority and its state, and the row under it `│  claimed in <path>` under the stem of `a`; when they select
+  `a`, both rows are highlighted; `cardinal-ui --print` keeps the claim on the row of `a`.
 
 - (SUQ-1) Given an open issue whose only dependency is closed, then it is at the root of its section.
 - (SUQ-1) Given `x` of milestone `Two` that depends on the open `a` of `One`, then `x` is at the root of `Two` with
@@ -101,6 +106,12 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
 - (SUQ-10) Given a merged pull request whose checks failed, then its row reads `pr #13 merged`, no state of pipeline.
 - (SUQ-9) Given `a` selected with its pull request `#12` at `https://host/o/r/pull/12`, when the user presses `i`,
   then the summary shows `pr: https://host/o/r/pull/12`; `--print` shows `pr #12` with no escape sequence.
+- (SUQ-11) Given the same claim on an issue with no issue under it, then the row under it opens with three spaces.
+- (SUQ-11) Given a stem of 70 characters in a panel 60 columns wide, then its row cuts the stem with `…` and still
+  reads its priority and its state.
+- (SUQ-11) Given a claim `claimed in <path>, session ended` wider than a row under the stem, then it starts a row
+  of its own and goes on to the next one at a space.
+- (SUQ-11) Given the issue selected whose claim goes on a row of its own, then both of its rows are highlighted.
 
 ## Non-goals
 
@@ -115,4 +126,6 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   depends on.
 - The goal of an issue as the branch of a linked worktree words it: the summary reads the issue file of the work tree
   `cardinal-ui` reads (STU-5), the one of the trunk when it runs in the main worktree.
+- Fitting the lines of the worktrees or of the measures to the width of the screen: they are cut at the border of
+  their panel.
 - Showing other sections of the issue (findings, approach, the plan of its `# Tracking`) or rendering their Markdown.

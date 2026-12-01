@@ -68,6 +68,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let help = format!("q quit  {}  g charts", "k key".repeat(30));
         let out = text(

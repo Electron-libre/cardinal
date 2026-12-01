@@ -29,6 +29,18 @@ pub struct Panel {
     pub failed: bool,
     /// The text at the right end of its top border: the usage limits of the worktrees panel (STU-37).
     pub corner: Option<String>,
+    /// The cells of the issue rows of the queue, in the order of their lines, so the screen fits them to its width
+    /// (SUQ-11).
+    pub cells: Vec<Cells>,
+}
+
+/// The cells of an issue row (SUQ-3): its line, the bytes of its stem (with what comes before it), its priority, its
+/// state and what follows it (empty when nothing does), and what opens a row of its own under the stem (SUQ-11).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cells {
+    pub line: usize,
+    pub ranges: [Range<usize>; 4],
+    pub hang: String,
 }
 
 /// The bytes `range` of the line `line` of a panel, drawn in `role` (SUS-1).
@@ -46,13 +58,23 @@ fn width(text: &str) -> usize {
 
 impl Panel {
     fn of(title: &'static str, lines: Vec<Styled>, failed: bool) -> Self {
+        Self::styled(title.into(), lines, failed)
+    }
+
+    /// The panel titled `title` of `lines`, their words in their role.
+    pub(crate) fn styled(
+        title: std::borrow::Cow<'static, str>,
+        lines: Vec<Styled>,
+        failed: bool,
+    ) -> Self {
         let mut panel = Self {
-            title: title.into(),
+            title,
             lines: Vec::new(),
             marks: Vec::new(),
             headings: Vec::new(),
             failed,
             corner: None,
+            cells: Vec::new(),
         };
         for (n, line) in lines.into_iter().enumerate() {
             if line.heading {
@@ -304,6 +326,7 @@ fn queue(
     }
     let mut rows = rows.into_iter();
     let mut selectable = Vec::new();
+    let mut issue_cells = Vec::new();
     for (k, s) in sections.iter().enumerate() {
         if k > 0 {
             lines.push(Styled::default());
@@ -321,16 +344,24 @@ fn queue(
             Heading::None => Styled::plain("No milestone"),
         });
         lines.push(heading);
-        for r in &s.rows {
-            let Some(cells) = rows.next() else { break };
+        for (j, r) in s.rows.iter().enumerate() {
+            let Some(row) = rows.next() else { break };
             selectable.push((Row::Issue(q.issues[r.issue].stem.clone()), lines.len()));
             let mut line = Styled::default();
-            for (k, cell) in cells.into_iter().enumerate() {
+            let mut ranges: [Range<usize>; 4] = Default::default();
+            for (k, cell) in row.into_iter().enumerate() {
                 if k > 0 && !cell.text.is_empty() {
                     line.pad(columns[k]);
                 }
+                let start = line.text.len();
                 line.append(cell);
+                ranges[k] = start..line.text.len();
             }
+            issue_cells.push(Cells {
+                line: lines.len(),
+                ranges,
+                hang: hang(&r.tree, s.rows.get(j + 1).map(|n| n.tree.as_str())),
+            });
             lines.push(line);
         }
     }
@@ -342,7 +373,22 @@ fn queue(
             .iter()
             .map(|p| Styled::all(format!("! {p}"), Role::Fail)),
     );
-    (Panel::of(QUEUE, lines, !errors.is_empty()), selectable)
+    let panel = Panel {
+        cells: issue_cells,
+        ..Panel::of(QUEUE, lines, !errors.is_empty())
+    };
+    (panel, selectable)
+}
+
+/// What opens a row of its own under the stem of an issue drawn after `tree`, `next` the tree of the issue row after
+/// it in its section (SUQ-11): the tree continued, its own level `│  ` when that row is drawn under it.
+fn hang(tree: &str, next: Option<&str>) -> String {
+    let under = next.is_some_and(|n| n.chars().count() > tree.chars().count());
+    format!(
+        "  {}{}",
+        tree.replace("├─ ", "│  ").replace("└─ ", "   "),
+        if under { "│  " } else { "   " }
+    )
 }
 
 fn worktree(w: &Worktree) -> Styled {
@@ -469,6 +515,77 @@ mod tests {
             tab: false,
             pull: None,
         }
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn a_row_under_a_stem_continues_its_tree() {
+        let mut b = issue("b", "blocked", None);
+        b.depends_on = vec!["a".to_string()];
+        let mut c = issue("c", "blocked", None);
+        c.depends_on = vec!["a".to_string()];
+        let q = Queue {
+            issues: vec![issue("a", "ready", None), b, c, issue("d", "ready", None)],
+            ..Queue::default()
+        };
+        let (panel, _) = queue(&Ok(Milestones::default()), &Ok(q), Some(&[]));
+        let hangs: Vec<&str> = panel.cells.iter().map(|c| c.hang.as_str()).collect();
+        assert_eq!(hangs, ["  │  ", "  │     ", "        ", "     "]);
+        let lines: Vec<usize> = panel.cells.iter().map(|c| c.line).collect();
+        assert_eq!(lines, [1, 2, 3, 4]);
+        let b = &panel.cells[1];
+        assert_eq!(&panel.lines[b.line][b.ranges[0].clone()], "  ├─ b");
+        assert_eq!(&panel.lines[b.line][b.ranges[2].clone()], "blocked");
+        assert!(b.ranges[3].is_empty());
+    }
+
+    // spec: SUQ-H6, SUQ-11 (internal: the width and the selection of a screen that needs a real terminal)
+    #[test]
+    fn a_claim_too_wide_for_the_screen_goes_under_its_stem() {
+        use ratatui::{buffer::Buffer, layout::Rect, style::Modifier};
+        let path = format!("/{}", "w".repeat(39));
+        let a = issue(
+            "a",
+            "ready",
+            Some(Taken::Claim {
+                state: "working".to_string(),
+                worktree: path.clone(),
+                branch: "a".to_string(),
+                alive: true,
+            }),
+        );
+        let mut b = issue("b", "blocked", None);
+        b.depends_on = vec!["a".to_string()];
+        let q = Queue {
+            issues: vec![a, b],
+            ..Queue::default()
+        };
+        let (panel, selectable) = queue(&Ok(Milestones::default()), &Ok(q), Some(&[]));
+        let line = selectable[0].1;
+        let area = Rect::new(0, 0, 62, 10);
+        let mut buf = Buffer::empty(area);
+        crate::screen::render(
+            area,
+            &mut buf,
+            (std::slice::from_ref(&panel), ""),
+            Some((0, line)),
+            &crate::status::Status::default(),
+            &crate::theme::Theme::default(),
+        );
+        let row = |y: u16| (1..61).map(|x| buf[(x, y)].symbol()).collect::<String>();
+        let y = 1 + u16::try_from(line).unwrap();
+        assert!(row(y).trim_end().ends_with("high  ready"), "{}", row(y));
+        assert_eq!(row(y + 1).trim_end(), format!("  │  claimed in {path}"));
+        assert!(row(y + 2).contains("└─ b"), "{}", row(y + 2));
+        for (y, selected) in [(y, true), (y + 1, true), (y + 2, false)] {
+            assert_eq!(
+                buf[(58, y)].modifier.contains(Modifier::REVERSED),
+                selected,
+                "row {y}"
+            );
+        }
+        // `--print` widens to its longest line: the claim stays on the row of `a`
+        assert!(panel.lines[line].ends_with(&format!("claimed in {path}")));
     }
 
     // spec: SUS-1 (internal: the roles are drawn only in a terminal, never by `--print`)

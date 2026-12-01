@@ -170,6 +170,7 @@ pub(crate) fn view(stems: &[&str], worktrees: &[(&str, Option<&str>)]) -> View {
         headings: Vec::new(),
         failed: false,
         corner: None,
+        cells: Vec::new(),
     };
     View {
         links: Vec::new(),

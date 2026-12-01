@@ -167,6 +167,7 @@ mod tests {
                 "5h used 42% · resets 14:30 · 7d used 13% · resets Mon 09:00 · read 12:40"
                     .to_string(),
             ),
+            cells: Vec::new(),
         };
         let mut buf = Buffer::empty(Rect::new(0, 0, 80, 1));
         draw(&p, Rect::new(0, 0, 80, 1), &mut buf, &Theme::default());
@@ -187,6 +188,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: Some("limits unknown".to_string()),
+            cells: Vec::new(),
         };
         let mut wide = Buffer::empty(Rect::new(0, 0, 30, 1));
         draw(&p, Rect::new(0, 0, 30, 1), &mut wide, &Theme::default());

@@ -51,6 +51,7 @@ The work done before this file existed is in `issues/done/`.
   - [merge_a_pull_request_with_one_key_once_its_pipeline_passed](issues/done/merge_a_pull_request_with_one_key_once_its_pipeline_passed.md)
   - [fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal](issues/done/fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal.md)
   - [fit_the_worktree_rows_to_the_width_of_the_terminal](issues/done/fit_the_worktree_rows_to_the_width_of_the_terminal.md)
+  - [read_merge_back_from_the_config_when_next_issue_omits_it](issues/read_merge_back_from_the_config_when_next_issue_omits_it.md)
 
 ## Stealth mode
 

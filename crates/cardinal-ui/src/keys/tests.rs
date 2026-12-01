@@ -172,6 +172,7 @@ pub(crate) fn view(stems: &[&str], worktrees: &[(&str, Option<&str>)]) -> View {
         corner: None,
     };
     View {
+        links: Vec::new(),
         panels: [panel("Queue"), panel("Worktrees"), panel("Measures")],
         rows: stems.iter().map(|s| Row::Issue((*s).to_string())).collect(),
         row_lines: (0..stems.len()).collect(),

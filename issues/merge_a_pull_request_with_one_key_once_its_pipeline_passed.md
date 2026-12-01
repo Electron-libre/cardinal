@@ -88,9 +88,9 @@ and ends the issue by itself. Out of scope: merging on the host from the UI, the
    task runs, once per issue in a run of the screen, `pulling <stem>…` on the status line; verified by an internal
    test of the choice of the issue and of the once-only rule (the loop needs a real terminal); makes true SUM-8.
    ~200 lines. (autonomous)
-4. [ ] Link: `pr #<n>` an OSC 8 hyperlink on the screen (the cells of the drawn buffer rewritten, ratatui 0.29 has
+4. [x] Link: `pr #<n>` an OSC 8 hyperlink on the screen (the cells of the drawn buffer rewritten, ratatui 0.29 has
    no hyperlink), plain in `--print`; `pr: <url>` in the summary `i`; verified by a test of the buffer and
-   `tests/print_screen.rs`; makes true SUQ-9; specs back to `accepted`. ~200 lines.
+   `tests/print_screen.rs`; makes true SUQ-9; specs back to `accepted`. ~200 lines. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -155,5 +155,26 @@ per issue in a run (`pull_by_itself.rs`, `Keys::pulled`).
 red: SUM-8: `no field pulled on type help::Keys` (and no module `pull_by_itself` before it).
 
 not verified: the loop itself in a real terminal (the start at a read is three lines in `terminal.rs`).
+
+Code review: no findings.
+
+## Deliverable 4: link
+
+done: `pr #<n>` is written as an OSC 8 hyperlink over the cells the frame drew it in, after each draw of the panels
+(`link.rs`; a Ratatui cell cannot hold the escape sequence, ratatui#902); `--print` stays plain; the summary `i`
+ends with `pr: <url>`; SUQ, SUM and SUA back to `accepted`.
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean (the loop of `terminal.rs` kept under `too_many_lines`: `links`, `PullByItself::at_read`) |
+| specs | SUQ-9 traced; SUQ, SUM, SUA `accepted` |
+| docs | `docs/steering-ui.md`, `docs/architecture.md` |
+| code review | see below |
+
+red: SUQ-9: `find` and `write` found and wrote nothing, `of` gave no link (stubs); `text` of the summary had no
+`pr: <url>`.
+
+not verified: the click on the link in a real terminal (zellij passes OSC 8 through only in its recent versions).
 
 Code review: no findings.

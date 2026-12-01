@@ -58,7 +58,7 @@ Everything that differs between projects is a value of `.claude/cardinal.toml`, 
 | the hooks, `project-check` and `release` | `lint_command`, `lint_files`, `format_command`, `format_files`, `check_command`, `release_version_command` |
 | `deliverable-size`, `file-size` | `deliverable_size_limit`, `issue_size_limit`, `file_size_limit` |
 | `cardinal` itself | `fixed_context_budget`, and `disabled` of the `[cardinal]` table |
-| the tools and the skills | `roadmap` (`next-issue`, `roadmap`, `close-issue`, `release`, `review-gate`, `delivered-quality`), `architecture` (`delivered-quality`), `user_language` (`language-hint`, `rule-breaches`), `merge_back` (`next-issue`, for `cardinal-ui`) |
+| the tools and the skills | `roadmap` (`next-issue`, `roadmap`, `close-issue`, `release`, `review-gate`, `delivered-quality`), `architecture` (`delivered-quality`), `user_language` (`language-hint`, `rule-breaches`), `merge_back` (`next-issue`, for `cardinal-ui`, which reads it itself when `next-issue` prints none) |
 | the skills, through the agent | `test_conventions`, `confidential`, `merge_back` (`issue-workflow`) |
 
 The tools read the `[project]` table through one reader, `ProjectTable` (`crates/cardinal/src/project_table.rs`): a

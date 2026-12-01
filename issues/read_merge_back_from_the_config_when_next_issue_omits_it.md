@@ -54,3 +54,29 @@ A steering UI to command
 # Hints
 * `cardinal-ui` does not link the `cardinal` crate: `ProjectTable` is not reachable as is; `cardinal-state` is the
   crate both share (ADR 0033).
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+When `next-issue --json` prints no `merge_back` (tools pinned before NXT-19 wrote it), `cardinal-ui` reads it from the
+`[project]` table of `.claude/cardinal.toml` of the project root, with the rules of NXT-19, in `source::queue`, so
+SUM-6, SUM-8 and SUA-15 all see it. Out of scope: step 2 of the Approach (naming the old pin in the refusal), moot
+once the fallback reads the config.
+
+## Plan
+1. [x] Fall back on the config: `MergeBack::of` takes the project root and, with no field in the document, parses
+   `.claude/cardinal.toml` with the `toml` crate added to `cardinal-ui` (cardinal-state depends on `std` only);
+   verified by `crates/cardinal-ui/tests/merge_pulled.rs` (config `local` merges, `1` refused, no file keeps the
+   pull-request refusal); makes true SUM-6. (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Config read: the `toml` crate in `cardinal-ui`, read directly (not `cardinal-state`, which depends on `std` only; not the installed `cardinal`, whose old pin is the cause)
+- Base commit: 25ba0b6d366c30a377e143d2a2bfe65d54c86a7d
+
+## Summary of deliverable 1
+- done: `MergeBack::of` reads `.claude/cardinal.toml` of the project root when the document has no `merge_back`; spec SUM-6 amended and accepted; `docs/steering-ui.md`, `docs/architecture.md` updated.
+- red: SUM-6: `merge needs zellij: run cardinal-ui in a zellij session` (a config `merge_back = 1` was read as `"pull-request"`).
+- Code review: no findings (the root `queue` reads the config from is the one `next-issue` runs in, the same file it reads).

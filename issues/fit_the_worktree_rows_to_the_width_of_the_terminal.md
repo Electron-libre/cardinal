@@ -61,6 +61,11 @@ Out of scope: shorter words (candidate 2), a reordered row (candidate 3), `--pri
    fitted row); verified by unit tests of `fit.rs` (rows, cut path, roles) and of `panels/tests.rs` (the worktrees
    panel at 80 columns: `waiting since` and `free` shown); makes true SUS-9. (autonomous)
 
+2. [x] Fix the findings of the `high` review: the branch of a worktree row at the column after the widest path it
+   fits after, so one path as wide as the panel leaves the other rows whole; the doc of `Cells`; the `--print`
+   clause of SUS-H4 checked through `print.rs`; SUS-9 worded to match; verified by a new unit test of `fit.rs` and
+   the test of SUS-H4; makes true SUS-9. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: c6d04257d46adec7d39d8d6a854660b5a7cbc6fe
@@ -87,3 +92,29 @@ read the path row `/www…  bbbbbbbbbbbbbbbb`, cut inside its branch, for the pa
 file size: `screen.rs` stays at 808 lines, over the limit before this issue and not touched by it.
 
 Code review: no findings.
+
+## Summary of deliverable 2
+done: the fixes of the `high` review of the issue in `fit.rs` (the column of the branch, a path past it sending the
+branch under), `panels.rs` (the doc of `Cells`) and `panels/tests.rs` (`--print` read through `print.rs`); SUS-9
+worded to match.
+
+| check | result |
+|---|---|
+| tests | pass (`just check`) |
+| lint | pass |
+| specs | pass, `steering-ui-screen` `accepted` |
+| docs | n/a, `docs/steering-ui.md` already says it at its level |
+| code review | `high` on the issue: 4 findings, below; `low` on this deliverable: no findings |
+
+red: SUS-9: `a_path_as_wide_as_the_panel_leaves_the_short_rows_on_one_row` got the rows `[0..2, 2..4, 4..6]` for
+`[0..1, 1..2, 2..4]`: the path of 79 columns sent the branch of `/home/u/Code/proj` and `/a` under their path.
+
+Code review (`high`, whole issue): 4 findings.
+- fixed: one path as wide as the panel sent the branch of every worktree under its path (this repository at 80
+  columns: its path is 79 characters).
+- fixed: the doc of `Panel::cells` and `Cells` named the queue alone.
+- fixed: the `--print` clause of SUS-H4 was checked on the panel, not on the text `print.rs` writes.
+- not filed: a wait reason holding two spaces is broken there across rows; no such reason seen (the `session-wait`
+  hooks write `stop` or the question of the agent).
+
+The issue is done: SUS-9 holds on the screen, `--print` unchanged.

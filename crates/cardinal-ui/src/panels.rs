@@ -29,13 +29,14 @@ pub struct Panel {
     pub failed: bool,
     /// The text at the right end of its top border: the usage limits of the worktrees panel (STU-37).
     pub corner: Option<String>,
-    /// The cells of the issue rows of the queue, in the order of their lines, so the screen fits them to its width
-    /// (SUQ-11).
+    /// The cells of the issue rows of the queue and of the worktree rows, in the order of their lines, so the screen
+    /// fits them to its width (SUQ-11, SUS-9).
     pub cells: Vec<Cells>,
 }
 
 /// The cells of an issue row (SUQ-3): its line, the bytes of its stem (with what comes before it), its priority, its
-/// state and what follows it (empty when nothing does), and what opens a row of its own under the stem (SUQ-11).
+/// state and what follows it (empty when nothing does), and what opens a row of its own under the stem (SUQ-11); a
+/// worktree row has its path as its stem and an empty priority and state, which take no column (SUS-9).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Cells {
     pub line: usize,

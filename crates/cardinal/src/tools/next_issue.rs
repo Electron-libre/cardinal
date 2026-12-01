@@ -435,7 +435,7 @@ fn claims(dir: &Path, stems: &[&str], trunk: &str) -> Vec<(String, Claim)> {
 /// The `merge_back` of the `[project]` table of the project whose issues are in `dir` (its parent) as written, `"pull-request"` when the file or the
 /// key is missing, `null` when the file cannot be read or parsed or the key is not a string (NXT-19).
 fn merge_back(dir: &Path) -> serde_json::Value {
-    crate::project_table::ProjectTable::read(dir.parent().unwrap_or(Path::new(".")))
+    ProjectTable::read(dir.parent().unwrap_or(Path::new("")))
         .and_then(|t| {
             t.str("merge_back")
                 .map(|v| v.unwrap_or("pull-request").to_string())

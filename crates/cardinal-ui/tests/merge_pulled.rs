@@ -339,7 +339,7 @@ fn an_open_or_closed_pull_request_of_a_pull_request_project_merges_nothing() {
     p.squash_on_host();
     refused(
         &p,
-        "foo: pull request #12 open: merge it on the host first (w, then /merge-pull-request)",
+        "foo: pull request #12 open: merge it on the host first (/merge-pull-request in its worktree, w in zellij)",
     );
     p.gh("CLOSED");
     refused(&p, "foo: pull request #12 closed: open a new one (u)");
@@ -368,5 +368,8 @@ fn an_unknown_merge_back_merges_nothing() {
         r#"merge_back "squash" of .claude/cardinal.toml is neither "local" nor "pull-request""#,
     );
     p.cardinal_merging("exit 0", r#""merge_back":null,"#);
-    refused(&p, "merge_back of .claude/cardinal.toml is unreadable");
+    refused(
+        &p,
+        "merge_back of .claude/cardinal.toml is not a string, or the file cannot be read",
+    );
 }

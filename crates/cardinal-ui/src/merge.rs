@@ -95,7 +95,10 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
             ))
         }
         MergeBack::Unknown(None) => {
-            return Err("merge_back of .claude/cardinal.toml is unreadable".to_string())
+            return Err(
+                "merge_back of .claude/cardinal.toml is not a string, or the file cannot be read"
+                    .to_string(),
+            )
         }
         MergeBack::Local | MergeBack::PullRequest => {}
     }
@@ -143,7 +146,7 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
 fn not_merged(stem: &str, branch: &str, pull: Option<&pulls::Pull>) -> String {
     match pull {
         Some(p) if p.state == "open" => format!(
-            "{stem}: pull request #{} open: merge it on the host first (w, then /merge-pull-request)",
+            "{stem}: pull request #{} open: merge it on the host first (/merge-pull-request in its worktree, w in zellij)",
             p.number
         ),
         Some(p) => format!(

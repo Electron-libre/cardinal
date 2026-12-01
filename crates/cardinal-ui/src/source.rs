@@ -78,6 +78,34 @@ pub struct Queue {
     pub next: Option<String>,
     pub issues: Vec<Issue>,
     pub problems: Vec<String>,
+    /// How the project merges an issue back (NXT-19, SUM-6).
+    pub merge_back: MergeBack,
+}
+
+/// The `merge_back` of `next-issue --json` (NXT-19): how the project merges an issue back (SUM-6).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum MergeBack {
+    /// `"local"`: the UI fast-forwards the trunk to the branch (SUM-1).
+    Local,
+    /// `"pull-request"`, or no field (the tools of an older `cardinal`): the trunk moves only by the pull of SUM-5.
+    #[default]
+    PullRequest,
+    /// Another string, or `None` for `null`: the UI merges nothing.
+    Unknown(Option<String>),
+}
+
+impl MergeBack {
+    /// The `merge_back` of the document `doc`.
+    fn of(doc: &Value) -> Self {
+        match doc.get("merge_back") {
+            None => Self::PullRequest,
+            Some(v) => match v.as_str() {
+                Some("local") => Self::Local,
+                Some("pull-request") => Self::PullRequest,
+                other => Self::Unknown(other.map(str::to_string)),
+            },
+        }
+    }
 }
 
 /// The session that holds the lock of a worktree (STU-7).
@@ -399,6 +427,7 @@ pub fn queue(dir: &Path, tabs: &[String]) -> Result<Queue, String> {
             .filter(|l| !l.trim().is_empty())
             .map(str::to_string)
             .collect(),
+        merge_back: MergeBack::of(&doc),
     })
 }
 

@@ -111,13 +111,19 @@ impl Project {
         );
     }
 
-    /// The fake `cardinal`: `foo` merge pending while the trunk lacks its close (CLM-6); `check` logs its directory
-    /// then runs `check`; `worktree close` logs its path.
+    /// The fake `cardinal` of a project that merges back by pull request.
     fn cardinal(&self, check: &str) {
+        self.cardinal_merging(check, r#""merge_back":"pull-request","#);
+    }
+
+    /// The fake `cardinal`: `foo` merge pending while the trunk lacks its close (CLM-6), the field `merge_back` of
+    /// its document `merge_back` (with its comma, or empty); `check` logs its directory then runs `check`;
+    /// `worktree close` logs its path.
+    fn cardinal_merging(&self, check: &str, merge_back: &str) {
         executable(
             &self.path("cardinal"),
             &format!(
-                "#!/bin/sh\ncase \"$1 $2\" in\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run worktree') echo \"worktree close $4\" >> '{log}'; exit 0 ;;\n  'check ') echo \"check in $(pwd)\" >> '{log}'; {check} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
+                "#!/bin/sh\ncase \"$1 $2\" in\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",{merge_back}\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",{merge_back}\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run worktree') echo \"worktree close $4\" >> '{log}'; exit 0 ;;\n  'check ') echo \"check in $(pwd)\" >> '{log}'; {check} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
                 log = self.log.display()
             ),
         );
@@ -281,10 +287,11 @@ fn a_failing_check_keeps_the_pull() {
     assert_eq!(p.rev("trunk"), p.host_trunk());
 }
 
-// spec: SUM-5
+// spec: SUM-5, SUM-6
 #[test]
-fn an_open_pull_request_merges_the_branch_and_fetches_nothing() {
+fn an_open_pull_request_of_a_local_project_merges_the_branch_and_fetches_nothing() {
     let p = project("OPEN");
+    p.cardinal_merging("exit 0", r#""merge_back":"local","#);
     p.squash_on_host();
     let remote = p.rev("origin/trunk");
     let (code, out, err) = p.ui(&["--merge", "foo"]);
@@ -312,4 +319,54 @@ fn a_branch_with_commits_after_its_merged_pull_request_is_not_pulled() {
         "{err}"
     );
     assert_eq!(p.rev("trunk"), before);
+}
+
+/// Runs `cardinal-ui --merge foo` and checks it refused with `line`, fetching nothing and leaving the trunk.
+fn refused(p: &Project, line: &str) {
+    let (before, remote) = (p.rev("trunk"), p.rev("origin/trunk"));
+    let (code, out, err) = p.ui(&["--merge", "foo"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains(line), "{err}");
+    assert_eq!(p.rev("trunk"), before, "the trunk is unchanged");
+    assert_eq!(p.rev("origin/trunk"), remote, "no fetch");
+    assert!(!p.log().contains("check in"), "{}", p.log());
+}
+
+// spec: SUM-6
+#[test]
+fn an_open_or_closed_pull_request_of_a_pull_request_project_merges_nothing() {
+    let p = project("OPEN");
+    p.squash_on_host();
+    refused(
+        &p,
+        "foo: pull request #12 open: merge it on the host first (w, then /merge-pull-request)",
+    );
+    p.gh("CLOSED");
+    refused(&p, "foo: pull request #12 closed: open a new one (u)");
+}
+
+// spec: SUM-6
+#[test]
+fn no_pull_request_read_and_no_merge_back_of_an_older_cardinal_merges_nothing() {
+    let p = project("OPEN");
+    p.cardinal_merging("exit 0", "");
+    executable(
+        &p.path("gh"),
+        "#!/bin/sh\necho 'not logged in' >&2\nexit 1\n",
+    );
+    refused(&p, "foo: no pull request read for foo: open it first (u)");
+}
+
+// spec: SUM-6
+#[test]
+fn an_unknown_merge_back_merges_nothing() {
+    let p = project("MERGED");
+    p.squash_on_host();
+    p.cardinal_merging("exit 0", r#""merge_back":"squash","#);
+    refused(
+        &p,
+        r#"merge_back "squash" of .claude/cardinal.toml is neither "local" nor "pull-request""#,
+    );
+    p.cardinal_merging("exit 0", r#""merge_back":null,"#);
+    refused(&p, "merge_back of .claude/cardinal.toml is unreadable");
 }

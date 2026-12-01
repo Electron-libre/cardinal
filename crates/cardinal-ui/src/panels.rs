@@ -488,6 +488,7 @@ mod tests {
                 ),
             ],
             problems: vec!["issue without a priority: f".to_string()],
+            merge_back: crate::source::MergeBack::PullRequest,
         };
         let (panel, _) = queue(&Ok(Milestones::default()), &Ok(q), Some(&[]));
         assert_eq!(panel.headings, [0], "an issue row is no heading");
@@ -544,6 +545,7 @@ mod tests {
                 issue("b", "ready", claim("/b")),
             ],
             problems: Vec::new(),
+            merge_back: crate::source::MergeBack::PullRequest,
         };
         let session = |waiting| crate::source::Session {
             id: "s".to_string(),

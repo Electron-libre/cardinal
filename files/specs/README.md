@@ -101,8 +101,8 @@ The order is therefore: write the spec (`draft`), get it validated, write the te
 
 `cardinal run check-specs` (part of `cardinal run project-check`) fails when: the format is wrong (a happy path
 included: its form, the requirements of the spec it names, its place before the other scenarios), an id is
-duplicated, a test cites an unknown id, an `accepted` spec has a requirement or a happy path no test cites, or an
-`accepted` spec still holds a `[NEEDS CLARIFICATION: ...]` marker. It warns of a spec with no happy path, and of one
+duplicated, a test cites an unknown id, a cited test is turned off (`#[ignore]`), an `accepted` spec has a
+requirement or a happy path no test cites, or an `accepted` spec still holds a `[NEEDS CLARIFICATION: ...]` marker. It warns of a spec with no happy path, and of one
 with no `### Behaviour` under `## Requirements`, or one that outgrows its capability: over 40 live requirements, 25000
 bytes or an Intent of 600 characters (`spec_max_requirements`, `spec_max_bytes`, `spec_max_intent` of
 `.claude/cardinal.toml`; it fails on one that is not a positive integer): each `draft` one, and the `accepted` ones in

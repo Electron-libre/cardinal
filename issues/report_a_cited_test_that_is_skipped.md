@@ -45,3 +45,41 @@ skipped, so `project-check` and the review step see it before the commit.
 # Hints
 * An `#[ignore]` on a slow test run by a separate recipe may be legitimate: the requirement may need a way out (a
   reason, as `(internal: <reason>)` gives one for TRC-6), to decide at the plan.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+Make `check-specs` fail on a citation whose test is turned off by a static marker: `#[ignore]` in Rust (TRC-25), a
+skip decorator (TRC-26) or a skip call (TRC-27) elsewhere. Out of scope: run-time skips, weakened assertions, `.only`
+on a sibling, a way out for a legitimately ignored test (none observed).
+
+## Plan
+1. [x] Rust `#[ignore]`: `citations.rs` reads the attributes between the citation and its `fn` and reports the
+   citation (file, line, ids); the existing case of `tests/check_specs.rs` that cites an ignored test uses another
+   attribute; spec amended (Behaviour/Contract, TRC-25 to TRC-27, draft); verified by a new
+   `tests/check_specs_skipped.rs` (`check_specs.rs` is over the file-size limit); makes true TRC-25 (autonomous).
+2. [ ] Other stacks: the decorator lines and the test line of a non-`.rs` citation; verified by the same test file;
+   makes true TRC-26, TRC-27; spec `accepted`; `specs/README.md` (Check) names the new problem.
+3. [ ] Instruction: one line in step 3.3 of `files/.claude/skills/issue-workflow/SKILL.md` ("never skip, weaken or
+   delete a test to reach green; a wrong test is a decision for the user"), absent from the Claude Code system
+   prompt (ADR 0037); `just sync`; verified by `just check-cardinal`.
+
+## Decisions
+- Mode: autonomous
+- Base commit: ec0a6d01c9d97d152d2b39b011f2f393ea7a7583
+- No way out for a legitimately ignored test: always a problem (non-goal of the spec) (1 a).
+- The instruction of approach 3 is added, deliverable 3 (2 a).
+- The Intent of `spec-tracing.md` is shortened under 600 characters in deliverable 1 (3 a).
+
+## Deliverable 1
+- done: `check-specs` reports a Rust citation whose test carries `#[ignore]` or `#[ignore = "..."]`; the spec takes
+  Behaviour/Contract and TRC-25 to TRC-27 (draft), its Intent under 600 characters; `specs/README.md` (Check) names
+  the problem.
+- checks: tests ok, lint ok, specs ok, docs ok (`specs/README.md`, `//!` of `citations.rs`).
+- Code review: no findings.
+- red: TRC-25: the checker passed a cited `#[ignore]` test (`: passed`).
+- not verified: `the_user_reads_the_trend_and_the_quality_per_milestone` (`cardinal-ui/tests/measures.rs`) fails when
+  the temp dir path holds `cardinal-report` (this worktree's scratchpad), on the base commit too; the checks ran with
+  another `TMPDIR`. Not filed: an artefact of the worktree name.

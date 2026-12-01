@@ -26,7 +26,7 @@ e05c3277e270ec5dc78118857d0558dc0c683040a6841da0f95d657b2443cf4f  cardinal/cardi
 76fa3d7f4bee959349e50d30d04fec3e3ecadd1b18b933e5ed632148ae732ab3  cardinal/issues.just
 ee4eade02d96d9cf9f467d5483742161df890b6fcf3c878e503afe2fb8317a78  cardinal/review.just
 6d0fd2b3fd9466e69ae94cb58c4b8a73be7bf879f736994315f7781715a1dab1  cardinal/specs.just
-ce20edbdf93ee2e850d9adbfc785cfa439106f1d12c5ec22b1c9748f5e8ffc56  specs/README.md
+c7528ccff547089587f8f2ab0e577b3f7978d692188393ddec2be564095eed10  specs/README.md
 e2d7c5b508e646ec8ef7c2875a62a24f5aca3884c08e6b8af7d30075c528152b  specs/TEMPLATE.md
 entry  {"allow":"Bash(cardinal run *)"}
 entry  {"allow":"Bash(cardinal check)"}

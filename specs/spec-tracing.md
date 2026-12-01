@@ -1,6 +1,6 @@
 ---
 id: TRC
-status: accepted
+status: draft
 adrs: []
 ---
 
@@ -8,22 +8,25 @@ adrs: []
 
 ## Intent
 
-A spec and the tests that trace it are meant to survive a rewrite of the code, so a requirement is proven by a test
-that drives the program from its boundary (command line, files, exit code, output). `check-specs` tells such a test
-from an internal one by where it sits: a test under a `src` directory calls the code from inside; a test elsewhere
-(`tests/`, the managed tests under `.claude/`) drives the boundary. A boundary proof is preferred when it is cheap and
-stable, not required: an internal test is the proof when its citation gives the reason, `// spec: ABC-1 (internal:
-<reason>)`. The checker reports the requirements whose internal proofs give no reason, as a warning. A spec opens its
-scenarios with its happy paths, the main flows of the capability, each with an id a test cites like a requirement's.
+A requirement is proven by a test that drives the program from its boundary (command line, files, exit code,
+output), so the spec and its tests survive a rewrite of the code. `check-specs` tells such a test from an internal one
+by where it sits: under a `src` directory, a test calls the code from inside. An internal proof is accepted when its
+citation gives the reason; one without is a warning. A cited test that is turned off proves nothing.
 
 ## Requirements
 
+### Behaviour
+
 - **TRC-1** (deterministic) For each spec holding requirements cited only by tests under a `src` directory, one of those citations at least giving no reason (TRC-6), the checker must print one warning to stderr naming the spec file, the count and the ids of those requirements, without failing.
+- **TRC-6** (deterministic) The checker must not list in that warning a requirement whose every citation under a `src` directory carries a reason, the text `(internal: <reason>)` after its ids with a reason that is not blank.
+- **TRC-25** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a `.rs` file one of whose attributes between it and its `fn` is `#[ignore]` or opens with `#[ignore =`.
+
+### Contract
+
 - **TRC-2** (deterministic) The checker must not list in that warning a requirement that a test outside every `src` directory also cites.
 - **TRC-3** (deterministic) The checker must not list in that warning a requirement that no test cites.
 - **TRC-4** (deterministic) The checker must not list in that warning a withdrawn requirement.
 - **TRC-5** (deterministic) The checker must count a test under `.claude/` as outside every `src` directory, whatever its path below.
-- **TRC-6** (deterministic) The checker must not list in that warning a requirement whose every citation under a `src` directory carries a reason, the text `(internal: <reason>)` after its ids with a reason that is not blank.
 - **TRC-7** (deterministic) The checker must report as a problem, naming its file and line, a citation whose `(internal: ...)` reason is blank, does not end the line with its `)`, or follows no id.
 - **TRC-8** (deterministic) The checker must read from a citation with a reason the same requirement ids as from that citation without it.
 - **TRC-9** (deterministic) The checker must read the citations of every `.rs` file under the root, whatever its directory (a crate at the root, `src/` and `tests/`, as well as `crates/` and `.claude/`), except under a directory named `.git` or `node_modules`, or a `target` directory beside a `Cargo.toml` (the build output).
@@ -42,6 +45,8 @@ scenarios with its happy paths, the main flows of the capability, each with an i
 - **TRC-22** (deterministic) The checker must read a citation of a happy path id as citing that happy path, not as an unknown id.
 - **TRC-23** (deterministic) The checker must report as a problem, naming the file and the id, a happy path of an `accepted` spec that no test cites.
 - **TRC-24** (deterministic) The checker must list in the warning of TRC-1 a happy path cited only by tests under a `src` directory, one of those citations at least giving no reason, as it lists such a requirement.
+- **TRC-26** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a file other than a `.rs` one when one of the decorator lines past it (TRC-13) names, before any `(`, `pytest.mark.skip`, `pytest.mark.xfail`, `unittest.skip`, `unittest.expectedFailure`, `Disabled` or `Ignore`.
+- **TRC-27** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a file other than a `.rs` one whose test line (TRC-13) opens with `it.skip(`, `test.skip(`, `describe.skip(`, `xit(`, `xtest(` or `xdescribe(`.
 
 ## Scenarios
 
@@ -110,6 +115,15 @@ scenarios with its happy paths, the main flows of the capability, each with an i
 - (TRC-24) Given `SYN-H1` cited only in `crates/cardinal/src/tests.rs` with `// spec: SYN-H1`, when the checker runs,
   then the boundary warning of `specs/sync.md` names `SYN-H1`.
 
+- (TRC-25) Given `// spec: SYN-1`, then `#[test]`, then `#[ignore]` or `#[ignore = "slow"]`, then `fn t() {}`, when the
+  checker runs, then it fails naming the file, the line and `SYN-1`; given `#[should_panic]` in place of the
+  `#[ignore]`, or an `#[ignore]` above another `fn` of the file, it does not.
+- (TRC-26) Given `# spec: SYN-1`, then `@pytest.mark.skip(reason="slow")` or `@unittest.expectedFailure`, then
+  `def test_x():`, when the checker runs, then it fails naming the file, the line and `SYN-1`; given
+  `@pytest.mark.skipif(sys.platform == "win32")` or `@pytest.mark.slow`, it does not.
+- (TRC-27) Given `// spec: SYN-1` above `it.skip("reuses", () => {})` or `xit("reuses", ...)` in a `.ts` test file,
+  when the checker runs, then it fails naming the file, the line and `SYN-1`; above `it("reuses", ...)`, it does not.
+
 ## Non-goals
 
 - Checking that a test outside `src` really runs the program: the place of the test is the convention.
@@ -126,3 +140,7 @@ scenarios with its happy paths, the main flows of the capability, each with an i
 - Checking that the test citing a happy path drives the whole flow, or that the path is written in the terms of the
   user: the README and `skill:write-spec` ask for it, a reader judges it.
 - Withdrawing a happy path: one that no longer holds is rewritten or deleted, its tests with it.
+- A skip decided at run time (`@pytest.mark.skipif`, `t.Skip()` in a Go test, `#[cfg_attr(..., ignore)]`), a weakened
+  assertion, or an `.only` on a sibling test: the checker reads the lines around the citation, not the run.
+- A way out for a legitimately ignored test (a slow one run by a separate recipe): none is observed; a project that
+  needs one raises it in an issue.

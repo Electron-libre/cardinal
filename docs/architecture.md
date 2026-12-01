@@ -59,7 +59,7 @@ Everything that differs between projects is a value of `.claude/cardinal.toml`, 
 | `deliverable-size`, `file-size` | `deliverable_size_limit`, `issue_size_limit`, `file_size_limit` |
 | `cardinal` itself | `fixed_context_budget`, and `disabled` of the `[cardinal]` table |
 | the tools and the skills | `roadmap` (`next-issue`, `roadmap`, `close-issue`, `release`, `review-gate`, `delivered-quality`), `architecture` (`delivered-quality`), `user_language` (`language-hint`, `rule-breaches`), `merge_back` (`next-issue`, for `cardinal-ui`) |
-| the skills, through the agent | `test_conventions`, `confidential` |
+| the skills, through the agent | `test_conventions`, `confidential`, `merge_back` (`issue-workflow`) |
 
 The tools read the `[project]` table through one reader, `ProjectTable` (`crates/cardinal/src/project_table.rs`): a
 missing file or key is an absence, a file that cannot be read or parsed, or a key of another type, is an error naming

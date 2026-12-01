@@ -85,6 +85,9 @@ fetches then fast-forwards it. Local mode is unchanged.
    SUM-5, SUM-6. (autonomous)
 3. [x] The help line and the palette offer `f merge` only when it would act (`Keys::of`); verified by a test of
    `help.rs` and `--print`; makes true SUA-15 (SUP-1 follows SUA-15). (autonomous)
+4. [x] Docs over the issue and fixes of the `high` review: `docs/workflow.md` (`f` by mode), `docs/architecture.md`
+   (the skill still reads `merge_back`), the SUM-6 messages (`w` only in zellij, `null` worded), `next_issue.rs` root;
+   verified by `merge_pulled.rs`, `next_issue_json.rs`; makes true SUM-6. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -145,3 +148,31 @@ red: SUA-15: `assertion left == right failed: open true; left [true], right [fal
 Code review: no findings
 not verified: the palette on a real terminal (it reads the same `Keys`, SUP-1)
 decisions needed: none
+
+## Summary of deliverable 4
+
+done: docs updated over `60a5ac85..HEAD`; fixes of the `high` review (see below).
+
+| check | result |
+|---|---|
+| tests | `merge_pulled` 10, `next_issue_json` 20 passed |
+| lint | project-check passed |
+| specs | SUM-6 messages reworded, still traced |
+| docs | `docs/workflow.md`, `docs/architecture.md` |
+| code review | high over the issue: 6 nits; low on this deliverable: see below |
+
+red: none (wording of messages already tested; the test changed with the code).
+
+`high` findings:
+1. Fixed: the open pull request message named `w`, which acts only in zellij.
+2. Fixed: `null` was worded `unreadable` though a key of another type gives it too.
+3. Fixed: `docs/architecture.md` dropped `merge_back` from the skills row.
+4. Fixed: `next_issue.rs` spelled the imported `ProjectTable` and a root fallback unlike `order`.
+5. Not fixed, decision 1 a: a `"local"` project on a `cardinal` older than NXT-19 is refused and pointed to `u`.
+6. not filed: the skill's pull-request branch with no `gh` or remote still prints a manual `git merge --ff-only` for the
+   user; no real case of it on a protected trunk, and that merge is the user's, not the UI's.
+Code review: low on this deliverable: no findings
+not verified: none
+decisions needed: none
+
+Done: every deliverable committed; awaiting the agreement to close.

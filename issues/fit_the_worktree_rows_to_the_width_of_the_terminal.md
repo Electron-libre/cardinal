@@ -40,6 +40,6 @@ Candidates, can be combined:
 A steering UI to command
 
 # Resources
-* `issues/fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal.md` and the module it adds.
+* `issues/done/fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal.md` and the module it adds.
 * `crates/cardinal-ui/src/panels.rs` (`worktree`), `screen.rs` (`draw_panel`, `layout`), `limits.rs` (the limits on
   the top border of this panel, STU-37).

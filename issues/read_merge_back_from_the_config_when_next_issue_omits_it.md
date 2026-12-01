@@ -80,3 +80,13 @@ once the fallback reads the config.
 - done: `MergeBack::of` reads `.claude/cardinal.toml` of the project root when the document has no `merge_back`; spec SUM-6 amended and accepted; `docs/steering-ui.md`, `docs/architecture.md` updated.
 - red: SUM-6: `merge needs zellij: run cardinal-ui in a zellij session` (a config `merge_back = 1` was read as `"pull-request"`).
 - Code review: no findings (the root `queue` reads the config from is the one `next-issue` runs in, the same file it reads).
+2. [x] Fixes of the `high` review of the issue: doc of `MergeBack`, second reader named in `docs/architecture.md`,
+   unit test of the cases of the file (bad TOML, `project` not a table, no key, another value, field of the document
+   first); verified by `the_merge_back_of_the_config_follows_the_rules_of_next_issue`; makes true SUM-6. (autonomous)
+
+## Summary of deliverable 2
+- done: the three `nit` findings of the `high` review fixed.
+- red: none (the test covers code already written).
+- Code review high: 4 findings; 3 fixed; not fixed: sharing the rule through `cardinal-state` (decision 1 a of the
+  plan: `cardinal-state` depends on `std` only; `docs/architecture.md` now names the second reader).
+- Code review low: no findings.

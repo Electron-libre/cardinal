@@ -66,7 +66,8 @@ missing file or key is an absence, a file that cannot be read or parsed, or a ke
 the file and the key. The hooks, `delivered-quality`, `next-issue` and `rule-breaches` take that error for the
 default, as their specs say (`next-issue` prints a `merge_back` of `null` instead, NXT-19), and `project-check` for an unset `check_command` (PCK-2); the other tools report it
 (`close-issue` refuses to close, CLS-10). `fixed_context_budget` and `user_language`, read with the other tables of
-the file and with `.claude/cardinal.local.toml`, keep their own readers.
+the file and with `.claude/cardinal.local.toml`, keep their own readers. `cardinal-ui`, which does not link `cardinal`, reads `merge_back` itself with
+the rules of NXT-19 when `next-issue` prints none (SUM-6): a change of those rules changes both.
 
 The change-to-documents table of `update-docs` is the project's `.claude/update-docs-map.md`. Anything else
 project-specific (a quality benchmark, a smoke test, the language-specific recipes of the `justfile`) stays in the

@@ -37,3 +37,45 @@ Review and merge a pull request by the agent
 
 # Hints
 * Never push a branch the trunk cannot fast-forward to without saying so: the rebase is the issue session's.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+The UI itself (option a) pushes the branch of a `merge pending` issue with no pull request (or only a closed one) and
+opens its pull request with `gh pr create`: title from the issue, body from its `- done:` items. Out of scope: the
+rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends STU-3, SUA-6, SUA-15, SUP-1.
+
+## Plan
+1. [x] Move the tests of `keys.rs` (796 lines) to `keys/tests.rs`, no change of behaviour; verified by `just check`;
+   makes room for the key of deliverable 3. (autonomous)
+2. [ ] `cardinal-ui --open-pr <stem>` in a new `open_pr.rs` (refusals, push, `gh pr create`, a `pulls` read that
+   tells "none" from "gh failed"); verified by `tests/open_pr.rs` (a bare remote, a fake `gh`); makes true SUO-2,
+   SUO-3, STU-3.
+3. [ ] The key `u`, its help line and palette entry, run as a task; verified by the tests of `keys`, `help.rs`,
+   `palette.rs` and a `--print` of the help line; makes true SUO-1, SUA-6, SUA-15, SUP-1.
+
+## Decisions
+- Mode: autonomous
+- Base commit: b527bc0271ccfd9008ad1283e03d7e366aa7cdd1
+- The UI pushes and runs `gh pr create` itself, no session (1 a).
+- Key `u` (2 a); flag `--open-pr <stem>` (4 a).
+- A branch lacking commits of the trunk's upstream is refused, pointing at `rebase-issue` (3 a).
+
+## Deliverable 1: the tests of `keys.rs` moved
+- done: the `tests` module of `keys.rs` moved, unchanged, to `keys/tests.rs` (`keys.rs` 796 → 348 lines); the
+  drafts of SUO and the amendments of STU-3, SUA-6, SUA-15, SUP-1 committed with it.
+
+| check | result |
+|---|---|
+| tests | `just check` passes, no test changed |
+| lint, project check | pass |
+| specs | `check-specs`: no line on SUO but its draft state |
+| docs | none (no behaviour) |
+| code review | see below |
+
+- red: none (a move).
+- Code review: no findings.
+- not verified: nothing.
+- decisions needed: none.

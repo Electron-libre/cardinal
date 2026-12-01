@@ -29,8 +29,9 @@ const OF_THE_SELECTION: [Action; 8] = [
 pub struct Keys {
     /// For each row of the queue: whether `s` would start its issue (SUA-1), never on a milestone.
     pub start: Vec<bool>,
-    /// For each row of the queue: whether `f` would merge its issue (SUM-1): `merge pending`, and its pull request
-    /// `merged` unless the project merges back locally (SUM-6); never on a milestone.
+    /// For each row of the queue: whether `f` would merge its issue (SUM-1): `merge pending`, and, unless the project
+    /// merges back locally, its pull request `merged` (SUM-6) or, in zellij, open and ready to merge (SUM-7); never on
+    /// a milestone.
     pub merge: Vec<bool>,
     /// For each row of the queue: whether `w` would start the review of its pull request, in zellij one `merge
     /// pending` whose pull request reads `open` (SUR-1).

@@ -732,3 +732,21 @@ fn the_review_tab_of_the_issue_closes_with_its_tab() {
         "{log}"
     );
 }
+
+// spec: SUE-4
+#[test]
+fn the_merge_tab_of_the_issue_closes_with_its_tab() {
+    let mut p = project(true);
+    let pid = p.session(true, false);
+    let merge = r#"{"id":9,"is_plugin":false,"tab_id":6,"tab_name":"merge-foo","terminal_command":"claude /merge-pull-request foo"}"#;
+    std::fs::write(p.path("panes"), format!("[{merge}]")).unwrap();
+    let (code, out, err) = p.end(&p.repo, "foo", true);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(ended(pid), "the session ended with the merge tab");
+    let log = p.log();
+    assert!(
+        log.contains("zellij action list-panes --json --all\nzellij action close-tab-by-id 6\n"),
+        "{log}"
+    );
+    assert!(log.ends_with(&p.closed()), "{log}");
+}

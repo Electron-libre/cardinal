@@ -14,6 +14,21 @@ pub struct PullByItself {
 }
 
 impl PullByItself {
+    /// The task `job` the user started in the read `view`: an issue they pull with `f`, its pull request read merged,
+    /// is not pulled again by itself, as a read that started before their pull ended still shows it merged (SUM-8);
+    /// one whose `f` only starts the merge of its pull request (SUM-7) is still pulled once merged.
+    pub fn pressed(
+        &mut self,
+        job: (Task, String, String),
+        view: Option<&View>,
+    ) -> (Task, String, String) {
+        let pulled = view.is_some_and(|v| v.keys.pulled.contains(&job.2));
+        if job.0 == Task::Merge && pulled {
+            self.tried.insert(job.2.clone());
+        }
+        job
+    }
+
     /// The task to start at the read `view` (see [`Self::next`]).
     pub fn at_read(&mut self, view: Option<&View>, busy: bool) -> Option<(Task, String, String)> {
         self.next(view.map(|v| &v.keys.pulled[..]), busy)
@@ -36,7 +51,8 @@ impl PullByItself {
 mod tests {
     use super::*;
 
-    // spec: SUM-8 (internal: the loop of the screen needs a real terminal)
+    // the pull and the end it starts are those of `f`, proven by SUM-H4
+    // spec: SUM-8, SUM-H5 (internal: the loop of the screen needs a real terminal)
     #[test]
     fn a_merged_pull_request_is_pulled_once_by_itself_one_issue_per_read_never_during_a_task() {
         let mut pull = PullByItself::default();
@@ -54,5 +70,23 @@ mod tests {
         assert_eq!(pull.next(Some(&pulled), false), None, "each issue once");
         assert_eq!(pull.next(Some(&[]), false), None);
         assert_eq!(pull.next(None, false), None, "before the first read");
+        // an issue the user pulled with `f` is not pulled again by a read that started before it ended
+        let mut pull = PullByItself::default();
+        let pressed = (Task::Merge, "merging a…".to_string(), "a".to_string());
+        let mut v = crate::keys::tests::view(&["a", "b"], &[]);
+        v.keys.pulled = pulled.to_vec();
+        assert_eq!(pull.pressed(pressed.clone(), Some(&v)), pressed);
+        assert_eq!(
+            pull.next(Some(&pulled), false).map(|t| t.2),
+            Some("b".to_string())
+        );
+        // one whose `f` only started the merge of its pull request is pulled once merged (SUM-7)
+        let mut pull = PullByItself::default();
+        v.keys.pulled = Vec::new();
+        pull.pressed(pressed, Some(&v));
+        assert_eq!(
+            pull.next(Some(&pulled), false).map(|t| t.2),
+            Some("a".to_string())
+        );
     }
 }

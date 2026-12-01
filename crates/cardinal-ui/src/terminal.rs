@@ -107,18 +107,19 @@ fn spawn_task(
     panics::spawn(Caught::Task, move || run_task(job, &stem), end)
 }
 
-/// The job of `action` (see [`job`]) once no task runs; while one runs (`busy`), nothing: neither a start nor
+/// The job of `action` (see [`job`]) once no task runs, told to `pull` so an issue pulled with `f` is not pulled again
+/// by itself (SUM-8); while one runs (`busy`), nothing: neither a start nor
 /// the refusal of one (SUA-6).
 fn launch(
     action: &Action,
-    sel: Selection,
-    v: Option<&View>,
+    (sel, v): (Selection, Option<&View>),
     busy: bool,
+    pull: &mut PullByItself,
 ) -> Result<Option<(Task, String, String)>, String> {
     if busy {
         return Ok(None);
     }
-    job(action, sel, v)
+    job(action, sel, v).map(|job| job.map(|j| pull.pressed(j, v)))
 }
 
 /// Starts the task `job` on `stem`, `shown` on `status` while it runs, or says there why it did not start; whether
@@ -314,7 +315,7 @@ pub fn run(
                             schedule.asked |= open(&mut terminal, &k, on, &mut status)?;
                         }
                         k if task(&k, "").is_some() => {
-                            match launch(&k, selected, view.as_ref(), busy) {
+                            match launch(&k, (selected, view.as_ref()), busy, &mut pull) {
                                 Ok(Some(t)) => busy = start(run_task, t, done.clone(), &mut status),
                                 Err(why) => status.set(Status::new(why, Kind::Error)),
                                 Ok(None) => {}
@@ -349,20 +350,31 @@ mod tests {
             let key = crate::keys::action(&KeyEvent::new(KeyCode::Char(c), KeyModifiers::NONE));
             assert!(task(&key, "").is_some(), "{c} runs a task");
             assert_eq!(
-                launch(&key, sel, Some(&v), true),
+                launch(&key, (sel, Some(&v)), true, &mut PullByItself::default()),
                 Ok(None),
                 "{c} while busy"
             );
         }
         assert!(
             matches!(
-                launch(&Action::Audit, sel, Some(&v), false),
+                launch(
+                    &Action::Audit,
+                    (sel, Some(&v)),
+                    false,
+                    &mut PullByItself::default()
+                ),
                 Ok(Some((Task::Audit, _, _)))
             ),
             "a starts the audit once none runs"
         );
         assert!(
-            launch(&Action::End, sel, Some(&v), false).is_err(),
+            launch(
+                &Action::End,
+                (sel, Some(&v)),
+                false,
+                &mut PullByItself::default()
+            )
+            .is_err(),
             "e on the queue is refused"
         );
     }
@@ -440,7 +452,15 @@ mod tests {
         };
         for a in [Action::Open, Action::Edit] {
             assert_eq!(task(&a, ""), None, "{a:?} is no task");
-            assert_eq!(launch(&a, Selection::default(), Some(&v), true), Ok(None));
+            assert_eq!(
+                launch(
+                    &a,
+                    (Selection::default(), Some(&v)),
+                    true,
+                    &mut PullByItself::default()
+                ),
+                Ok(None)
+            );
             let words = crate::document::command(&a, Selection::default(), Some(&v), &vars);
             assert!(matches!(words, Some(Ok(_))), "{a:?} while busy: {words:?}");
         }

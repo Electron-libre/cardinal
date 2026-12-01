@@ -106,7 +106,7 @@ flowchart LR
 `cardinal-ui`, an optional terminal screen, shows the queue of issues under their milestones, the worktrees with the
 session at work or waiting for you in each, the usage limits of the Claude plan and the trend of the measures. In a
 [zellij](https://zellij.dev) session it also starts the session of an issue in a worktree and a tab of its own, merges
-and cleans up a closed issue, opens or starts the review of its pull request, and opens the release, the review of the
+and cleans up a closed issue, opens, reviews or merges its pull request once its checks passed, and opens the release, the review of the
 priorities, the audit or the cut of a milestone.
 No release binary yet:
 

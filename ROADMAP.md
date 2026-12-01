@@ -50,7 +50,7 @@ The work done before this file existed is in `issues/done/`.
   - [refuse_the_local_merge_of_an_issue_when_the_project_merges_back_by_pull_request](issues/done/refuse_the_local_merge_of_an_issue_when_the_project_merges_back_by_pull_request.md)
   - [merge_a_pull_request_with_one_key_once_its_pipeline_passed](issues/done/merge_a_pull_request_with_one_key_once_its_pipeline_passed.md)
   - [fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal](issues/done/fit_the_issue_rows_of_the_queue_to_the_width_of_the_terminal.md)
-  - [fit_the_worktree_rows_to_the_width_of_the_terminal](issues/fit_the_worktree_rows_to_the_width_of_the_terminal.md)
+  - [fit_the_worktree_rows_to_the_width_of_the_terminal](issues/done/fit_the_worktree_rows_to_the_width_of_the_terminal.md)
 
 ## Stealth mode
 

@@ -112,7 +112,7 @@ What happens once the agent closes an issue on its branch depends on `merge_back
 
 | `merge_back` | The issue shows | Then |
 |---|---|---|
-| `"pull-request"` (default) | `merge pending` and `pr #<n> open`, until the host merged the pull request | `w` on the issue: review the pull request in a tab of its worktree, then type `/merge-pull-request` there; once it reads `pr #<n> merged`, `f` on the issue pulls the trunk from its remote and cleans up, or `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
+| `"pull-request"` (default) | `merge pending` and `pr #<n> open  pipeline pending`, then `ready to merge` once its checks passed (`checks failed` otherwise), until the host merged the pull request | `f` on a `ready to merge` issue: a tab of its worktree runs `/merge-pull-request`, which merges on the host once you confirm (`w` reviews the pull request first if you want); once it reads `pr #<n> merged`, `f` on the issue pulls the trunk from its remote and cleans up, or `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
 | `"local"` | `merge pending` | `f` on the issue: the screen fast-forwards the trunk of the main worktree to the branch, rebased first when another issue was merged since, then cleans up |
 
 An issue `merge pending` with no pull request (its session found no `gh` or no remote, or the project merges back
@@ -120,7 +120,7 @@ locally but wants this branch reviewed on the host): `u` on the issue pushes its
 `w` as above.
 
 `f` refuses, saying why on the status line, when the project merges back by pull request and the pull request of the
-issue is open (`w`, then `/merge-pull-request`), closed or not read (`u`), or `merge_back` holds another value, and
+issue is open with its pipeline pending or its checks failed (`w` to fix them), closed or not read (`u`), or `merge_back` holds another value, and
 when the main worktree is dirty or detached, a live session holds it, the
 rebase meets a conflict it cannot settle, or the project check fails on the rebased branch.
 
@@ -352,8 +352,11 @@ by the rule of `worktree close`.
 
 With `merge_back = "pull-request"` (or no key, or tools too old to print it), that pull is the only way `f` and
 `--merge` move the trunk: a pull request open, closed or not read (`gh` absent, failing or silent) merges nothing and
-says what to do instead (`w` then `/merge-pull-request`, or `u`), so the trunk never gets commits its protected remote
-would refuse. The UI reads the key from the `merge_back` of `next-issue --json`; a value other than `"local"` and
+says what to do instead (wait for its checks, `w` to fix them, or `u`), so the trunk never gets commits its protected
+remote would refuse. On a pull request open whose checks passed (`ready to merge`), `f` and `--merge` instead open, in
+zellij, a tab `merge-<stem>` in the linked worktree of its branch running `claude "/merge-pull-request <stem>"`, with
+the guards and the end of the waiting session of `w` below (`started the merge of <stem> in <path>`): the merge on the
+host stays the skill's, confirmed by the user; the UI never runs `gh pr merge`. The UI reads the key from the `merge_back` of `next-issue --json`; a value other than `"local"` and
 `"pull-request"` merges nothing.
 
 ### End a merged worktree
@@ -432,7 +435,7 @@ result of that task.
 
 The help line under the panels offers `: commands`, the arrows, `Tab` and `q`, then `i` on an issue or a milestone of
 the queue, `n` while the issue `next-issue` offers is not selected, and only the keys of the tasks that would act on
-what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending` (with `merge_back = "pull-request"`, once its pull request reads `merged`), `w` on one whose pull request is open (in zellij), `u` on one with
+what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending` (with `merge_back = "pull-request"`, once its pull request reads `merged`, or `ready to merge` in zellij), `w` on one whose pull request is open (in zellij), `u` on one with
 no pull request or only a closed one, `e` on a merged
 worktree, `c` on a milestone it would cut (in zellij), none of them while a task runs; a key it leaves out still
 refuses with its reason when pressed, and `--print` shows the line of the issue the screen opens on. The keys that act

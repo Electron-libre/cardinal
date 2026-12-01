@@ -111,6 +111,11 @@ impl Project {
         );
     }
 
+    /// The fake `gh` listing the pull request `#12` open, its checks `rollup` (SUQ-10).
+    fn gh_open(&self, rollup: &str) {
+        self.gh(&format!(r#"OPEN","statusCheckRollup":[{rollup}],"url":"u"#));
+    }
+
     /// The fake `cardinal` of a project that merges back by pull request.
     fn cardinal(&self, check: &str) {
         self.cardinal_merging(check, r#""merge_back":"pull-request","#);
@@ -334,12 +339,18 @@ fn refused(p: &Project, line: &str) {
 
 // spec: SUM-6
 #[test]
-fn an_open_or_closed_pull_request_of_a_pull_request_project_merges_nothing() {
+fn an_open_pull_request_not_ready_or_a_closed_one_merges_nothing() {
     let p = project("OPEN");
     p.squash_on_host();
+    p.gh_open(r#"{"status":"IN_PROGRESS","conclusion":""}"#);
     refused(
         &p,
-        "foo: pull request #12 open: merge it on the host first (/merge-pull-request in its worktree, w in zellij)",
+        "foo: pull request #12 open, pipeline pending: wait for its checks",
+    );
+    p.gh_open(r#"{"status":"COMPLETED","conclusion":"FAILURE"}"#);
+    refused(
+        &p,
+        "foo: pull request #12 open, checks failed: fix them first (/review-pull-request in its worktree, w in zellij)",
     );
     p.gh("CLOSED");
     refused(&p, "foo: pull request #12 closed: open a new one (u)");

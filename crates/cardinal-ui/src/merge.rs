@@ -4,7 +4,8 @@
 //! first rebased by `cardinal run rebase-issue` and checked by `cardinal run project-check` in its worktree (SUM-3),
 //! once the session of that worktree that only waits for the merge ended (SUM-4);
 //! when the pull request of the branch was merged on the host, the trunk is instead fast-forwarded to the remote
-//! branch it tracks (SUM-5), the only way it moves when the project merges back by pull request (SUM-6); the UI's own git commands run with the main worktree as their directory, never a linked
+//! branch it tracks (SUM-5), the only way it moves when the project merges back by pull request (SUM-6), whose pull
+//! request ready to merge starts instead its merge by `skill:merge-pull-request` in a tab of its worktree (SUM-7); the UI's own git commands run with the main worktree as their directory, never a linked
 //! one.
 
 use std::path::{Path, PathBuf};
@@ -15,7 +16,7 @@ use cardinal_state::merge::Merge;
 
 use crate::bounded;
 use crate::end;
-use crate::pulls;
+use crate::pulls::{self, Pipeline};
 use crate::source::{self, free_main_worktree, git, MergeBack, Taken};
 
 /// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`.
@@ -82,11 +83,28 @@ fn rebase(main: &Path, stem: &str, branch: &str, trunk: &str) -> Result<(), Stri
 /// Merges the issue `stem` of the project at `root` into the trunk: what was merged, or why nothing was, or why the
 /// check after the merge failed (SUM-1, SUM-2).
 pub fn merge(root: &Path, stem: &str) -> Result<String, String> {
-    merge_branch(root, stem).map(|(_, merged)| merged)
+    merge_branch(root, stem).map(Merged::line)
 }
 
-/// The merge of `merge`, with the branch of the claim it merged when it succeeded (SUE-1).
-pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String> {
+/// What the merge of an issue did.
+pub enum Merged {
+    /// The trunk moved: the branch of the claim, and the line that says so (SUM-1, SUM-5); its end follows (SUE-1).
+    Moved { branch: String, line: String },
+    /// The merge of its pull request started in a tab of its worktree (SUM-7): nothing to end yet.
+    Started(String),
+}
+
+impl Merged {
+    /// The line that says what the merge did.
+    pub fn line(self) -> String {
+        match self {
+            Self::Moved { line, .. } | Self::Started(line) => line,
+        }
+    }
+}
+
+/// The merge of `merge`, with the branch of the claim when the trunk moved (SUE-1).
+pub fn merge_branch(root: &Path, stem: &str) -> Result<Merged, String> {
     let (branch, merge_back) = pending(root, stem)?;
     match &merge_back {
         MergeBack::Unknown(Some(value)) => {
@@ -104,9 +122,16 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
     }
     let pull = pulls::pull(root, &branch);
     if let Some(pull) = pull.as_ref().filter(|p| p.state == "merged") {
-        return pull_trunk(root, stem, &branch, pull.number).map(|pulled| (branch, pulled));
+        return pull_trunk(root, stem, &branch, pull.number)
+            .map(|line| Merged::Moved { branch, line });
     }
     if merge_back == MergeBack::PullRequest {
+        let ready = pull
+            .as_ref()
+            .is_some_and(|p| p.state == "open" && p.pipeline == Pipeline::Passed);
+        if ready {
+            return crate::review::start_merge(root, stem).map(Merged::Started);
+        }
         return Err(not_merged(stem, &branch, pull.as_ref()));
     }
     // the full name: a tag of the same name would win over the branch
@@ -137,16 +162,20 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<(String, String), String>
         format!("merged {stem} ({branch}) into {trunk}")
     };
     check(&main, merged)
-        .map(|merged| (branch, merged))
+        .map(|line| Merged::Moved { branch, line })
         .map_err(|e| end::failed(&ended, e))
 }
 
 /// Why the issue `stem` of a project that merges back by pull request is not merged while the newest pull request of
-/// its branch `branch`, `pull`, is not `merged` (SUM-6).
+/// its branch `branch`, `pull`, is neither `merged` nor ready to merge (SUM-6).
 fn not_merged(stem: &str, branch: &str, pull: Option<&pulls::Pull>) -> String {
     match pull {
+        Some(p) if p.state == "open" && p.pipeline == Pipeline::Failed => format!(
+            "{stem}: pull request #{} open, checks failed: fix them first (/review-pull-request in its worktree, w in zellij)",
+            p.number
+        ),
         Some(p) if p.state == "open" => format!(
-            "{stem}: pull request #{} open: merge it on the host first (/merge-pull-request in its worktree, w in zellij)",
+            "{stem}: pull request #{} open, pipeline pending: wait for its checks",
             p.number
         ),
         Some(p) => format!(

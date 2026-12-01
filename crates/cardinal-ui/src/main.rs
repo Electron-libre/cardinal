@@ -196,7 +196,12 @@ fn merge_in_project(stem: &str) -> Result<String, String> {
 /// Merges the issue `stem`, then ends what it left once its check passed (SUM-1, SUE-1).
 fn merge_then_end(stem: &str) -> Result<String, String> {
     let root = source::root(Path::new("."));
-    end::after_merge(merge::merge_branch(&root, stem), |branch| {
+    let (branch, line) = match merge::merge_branch(&root, stem)? {
+        // the merge on the host is the skill's: its worktree stays until the pull of a later read (SUM-7)
+        merge::Merged::Started(line) => return Ok(line),
+        merge::Merged::Moved { branch, line } => (branch, line),
+    };
+    end::after_merge(Ok((branch, line)), |branch| {
         end::end_on(&root, stem, branch)
     })
 }

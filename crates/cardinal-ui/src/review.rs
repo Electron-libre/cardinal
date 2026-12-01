@@ -1,18 +1,67 @@
 //! The start of the review of the open pull request of an issue closed on its branch (SUR-1, SUR-2, SUR-3, SUR-4): in
 //! the linked worktree that has the branch of its `merge pending` claim checked out, a zellij tab `review-<stem>`
 //! running an interactive `claude` whose first message is `/review-pull-request <stem>`. The session of the issue that
-//! only waits for the user there is ended first, as before the rebase of a merge (SUM-4); one at work is refused.
+//! only waits for the user there is ended first, as before the rebase of a merge (SUM-4); one at work is refused. The
+//! merge of a pull request ready to merge starts the same way, in a tab `merge-<stem>` running
+//! `/merge-pull-request <stem>` (SUM-7).
 
 use std::path::Path;
 
 use crate::source::{self, git};
 use crate::{end, merge, pulls, skill_tab};
 
+/// A skill session started in the linked worktree of a `merge pending` issue: the review of its pull request
+/// (SUR-1) or its merge (SUM-7).
+struct InWorktree {
+    /// The action its lines name, and the prefix of its tab.
+    action: &'static str,
+    /// The skill its first message names.
+    skill: &'static str,
+}
+
+/// The review of SUR-1.
+const REVIEW: InWorktree = InWorktree {
+    action: "review",
+    skill: "review-pull-request",
+};
+
+/// The merge of SUM-7.
+const MERGE: InWorktree = InWorktree {
+    action: "merge",
+    skill: "merge-pull-request",
+};
+
 /// Starts the review of the pull request of the issue `stem` of the project at `root`: what the start did, or why
 /// nothing started (SUR-2).
 pub fn start(root: &Path, stem: &str) -> Result<String, String> {
+    start_in_worktree(root, stem, &REVIEW, |branch| {
+        match pulls::pull(root, branch) {
+            Some(pull) if pull.state == "open" => Ok(()),
+            Some(pull) => Err(format!(
+                "{stem}: pull request #{} {}, not open",
+                pull.number, pull.state
+            )),
+            None => Err(format!("{stem}: no open pull request read for {branch}")),
+        }
+    })
+}
+
+/// Starts the merge of the pull request of the issue `stem` of the project at `root`, read ready to merge by the
+/// caller: what the start did, or why nothing started (SUM-7).
+pub fn start_merge(root: &Path, stem: &str) -> Result<String, String> {
+    start_in_worktree(root, stem, &MERGE, |_| Ok(()))
+}
+
+/// Starts `session` for the issue `stem` of the project at `root`, once `pull` accepts the pull request of its
+/// branch: what the start did, or why nothing started, the guards in the order of SUR-2.
+fn start_in_worktree(
+    root: &Path,
+    stem: &str,
+    session: &InWorktree,
+    pull: impl FnOnce(&str) -> Result<(), String>,
+) -> Result<String, String> {
     if !source::in_zellij() {
-        return Err(source::needs_zellij("review"));
+        return Err(source::needs_zellij(session.action));
     }
     let branch = merge::pending_branch(root, stem)?;
     let worktrees = source::worktrees(root)?;
@@ -25,24 +74,16 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
     if !path.exists() {
         return Err(format!("{stem}: worktree {} gone", path.display()));
     }
-    match pulls::pull(root, &branch) {
-        Some(pull) if pull.state == "open" => {}
-        Some(pull) => {
-            return Err(format!(
-                "{stem}: pull request #{} {}, not open",
-                pull.number, pull.state
-            ))
-        }
-        None => return Err(format!("{stem}: no open pull request read for {branch}")),
-    }
+    pull(&branch)?;
+    let skill = session.skill;
     if !path
-        .join(".claude/skills/review-pull-request/SKILL.md")
+        .join(format!(".claude/skills/{skill}/SKILL.md"))
         .is_file()
     {
-        return Err("the skill review-pull-request is turned off".to_string());
+        return Err(format!("the skill {skill} is turned off"));
     }
-    let tab = format!("review-{stem}");
-    let message = format!("/review-pull-request {stem}");
+    let tab = format!("{}-{stem}", session.action);
+    let message = format!("/{skill} {stem}");
     if skill_tab::running(root, &tab, &message) {
         return Err(format!("a tab {tab} is already open"));
     }
@@ -57,7 +98,7 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
         }
     }
     let dir = skill_tab::open(path, &tab, &message).map_err(|e| end::failed(&done, e))?;
-    done.push(format!("started the review of {stem} in {dir}"));
+    done.push(format!("started the {} of {stem} in {dir}", session.action));
     Ok(done.join("; "))
 }
 

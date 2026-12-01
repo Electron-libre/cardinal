@@ -74,13 +74,20 @@ impl Keys {
             })
         };
         let merge_back = state.queue.as_ref().map(|q| &q.merge_back);
-        // in pull-request mode `f` only pulls a trunk whose pull request was merged on the host (SUM-6)
+        // in pull-request mode `f` pulls a trunk whose pull request was merged on the host (SUM-6), or starts in zellij
+        // the merge of one ready to merge (SUM-7)
         let merge = |row| {
             pending(row)
                 && match merge_back {
                     Ok(MergeBack::Local) => true,
-                    Ok(MergeBack::PullRequest) => issue(row)
-                        .is_some_and(|i| i.pull.as_ref().is_some_and(|p| p.state == "merged")),
+                    Ok(MergeBack::PullRequest) => issue(row).is_some_and(|i| {
+                        i.pull.as_ref().is_some_and(|p| {
+                            p.state == "merged"
+                                || (zellij
+                                    && p.state == "open"
+                                    && p.pipeline == crate::pulls::Pipeline::Passed)
+                        })
+                    }),
                     _ => false,
                 }
         };
@@ -358,12 +365,10 @@ mod tests {
         assert_eq!(Keys::of(&s, &rows, false).cut, [false; 4], "outside zellij");
     }
 
-    // spec: SUR-1, SUO-1, SUA-15 (internal: a pull request merged or not read, on the data of a read rather than a host)
-    #[test]
-    fn w_reviews_only_an_open_pull_request_in_zellij_and_u_opens_one_where_none_is_open_or_merged()
-    {
-        use crate::source::{Issue, Milestones, Queue};
-        let pending = |state: &'static str, pull: bool| Issue {
+    /// The issue `b` taken `merge pending`, its pull request `#3` in the state `state` when `pull`, its pipeline
+    /// pending.
+    fn pending(state: &'static str, pull: bool) -> crate::source::Issue {
+        crate::source::Issue {
             stem: "b".into(),
             title: None,
             goal: None,
@@ -384,8 +389,13 @@ mod tests {
                 url: String::new(),
                 pipeline: crate::pulls::Pipeline::Pending,
             }),
-        };
-        let state = |issue: Issue| State {
+        }
+    }
+
+    /// A read whose queue holds `issue`, in pull-request mode.
+    fn read_of(issue: crate::source::Issue) -> State {
+        use crate::source::{Milestones, Queue};
+        State {
             milestones: Ok(Milestones::default()),
             queue: Ok(Queue {
                 next: None,
@@ -400,7 +410,14 @@ mod tests {
             charts: crate::charts::charts(None),
             issues: crate::timeline::Timeline::default(),
             limits: String::new(),
-        };
+        }
+    }
+
+    // spec: SUR-1, SUO-1, SUA-15 (internal: a pull request merged or not read, on the data of a read rather than a host)
+    #[test]
+    fn w_reviews_only_an_open_pull_request_in_zellij_and_u_opens_one_where_none_is_open_or_merged()
+    {
+        let state = read_of;
         let rows = [Row::Issue("b".to_string())];
         let review = |issue, zellij| Keys::of(&state(issue), &rows, zellij).review;
         assert_eq!(review(pending("open", true), true), [true]);
@@ -423,6 +440,13 @@ mod tests {
         let mut ready = pending("open", false);
         ready.taken = None;
         assert_eq!(open_pr(ready), [false], "not merge pending");
+    }
+
+    // spec: SUA-15, SUM-6, SUM-7 (internal: a pull request merged, ready or not, on the data of a read rather than a host)
+    #[test]
+    fn f_pulls_a_merged_pull_request_and_starts_the_merge_of_a_ready_one_in_zellij() {
+        let state = read_of;
+        let rows = [Row::Issue("b".to_string())];
         let merge = |issue, merge_back| {
             let mut s = state(issue);
             if let Ok(q) = s.queue.as_mut() {
@@ -442,6 +466,24 @@ mod tests {
             merge(pending("merged", true), MergeBack::PullRequest),
             [true]
         );
+        // an open pull request ready to merge starts its merge in a tab, in zellij only (SUM-7)
+        let ready = || {
+            let mut issue = pending("open", true);
+            if let Some(pull) = issue.pull.as_mut() {
+                pull.pipeline = crate::pulls::Pipeline::Passed;
+            }
+            issue
+        };
+        let merge_in = |issue, zellij| {
+            let mut s = state(issue);
+            if let Ok(q) = s.queue.as_mut() {
+                q.merge_back = MergeBack::PullRequest;
+            }
+            Keys::of(&s, &rows, zellij).merge
+        };
+        assert_eq!(merge_in(ready(), true), [true]);
+        assert_eq!(merge_in(ready(), false), [false], "outside zellij");
+        assert_eq!(merge_in(pending("open", true), true), [false], "pending");
         assert_eq!(merge(pending("merged", true), MergeBack::Local), [true]);
         assert_eq!(
             merge(pending("merged", true), MergeBack::Unknown(None)),

@@ -50,6 +50,8 @@ fn executable(path: &Path, body: &str) {
 
 const SKILL: &str = ".claude/skills/review-pull-request/SKILL.md";
 
+const MERGE_SKILL: &str = ".claude/skills/merge-pull-request/SKILL.md";
+
 const BAR: &str =
     r#"{"stem":"bar","priority":"high","milestone":null,"state":"ready","taken":null}"#;
 
@@ -86,9 +88,11 @@ fn project(branch: &str) -> Project {
     let root = tempfile::tempdir().unwrap();
     let repo = root.path().join("repo");
     std::fs::create_dir_all(repo.join(".claude/skills/review-pull-request")).unwrap();
+    std::fs::create_dir_all(repo.join(".claude/skills/merge-pull-request")).unwrap();
     git(&repo, &["init", "-q", "-b", "trunk", "."]);
     std::fs::write(repo.join(SKILL), "skill\n").unwrap();
-    git(&repo, &["add", SKILL]);
+    std::fs::write(repo.join(MERGE_SKILL), "skill\n").unwrap();
+    git(&repo, &["add", SKILL, MERGE_SKILL]);
     git(&repo, &["commit", "-qm", "init", "--no-verify"]);
     let ws = root.path().join("ws");
     git(
@@ -195,8 +199,18 @@ impl Project {
 
     /// `cardinal-ui --review <stem>` run in the main worktree, in a zellij session when `zellij`.
     fn review(&self, stem: &str, zellij: bool) -> (Option<i32>, String, String) {
+        self.ui("--review", stem, zellij)
+    }
+
+    /// `cardinal-ui --merge <stem>` run in the main worktree, in a zellij session when `zellij` (SUM-7).
+    fn merge(&self, stem: &str, zellij: bool) -> (Option<i32>, String, String) {
+        self.ui("--merge", stem, zellij)
+    }
+
+    /// `cardinal-ui <option> <stem>` run in the main worktree, in a zellij session when `zellij`.
+    fn ui(&self, option: &str, stem: &str, zellij: bool) -> (Option<i32>, String, String) {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"));
-        cmd.args(["--review", stem])
+        cmd.args([option, stem])
             .current_dir(&self.repo)
             .env("CARDINAL_UI_GH", self.path("gh"))
             .env("CARDINAL_UI_CARDINAL", self.path("cardinal"))
@@ -216,6 +230,14 @@ impl Project {
 
     fn log(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap()
+    }
+
+    /// The line the fake `zellij` logs for the tab of SUM-7.
+    fn merge_tab(&self) -> String {
+        format!(
+            "zellij[action][new-tab][--cwd][{}][--name][merge-foo][--][claude][/merge-pull-request foo]\n",
+            self.ws.display()
+        )
     }
 
     /// The line the fake `zellij` logs for the tab of SUR-4.
@@ -447,4 +469,64 @@ fn the_usage_line_names_review() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+/// The list of the fake `gh`: the pull request `#12` open, its checks `rollup` (SUQ-10).
+fn open_with(rollup: &str) -> String {
+    format!(r#"[{{"number":12,"state":"OPEN","url":"u","statusCheckRollup":[{rollup}]}}]"#)
+}
+
+// spec: SUM-H5, SUM-7
+#[test]
+fn f_on_a_pull_request_ready_to_merge_starts_its_merge_in_a_tab_of_its_worktree() {
+    let mut p = project("foo");
+    let pid = p.session(true, false);
+    p.pulls(
+        &open_with(r#"{"status":"COMPLETED","conclusion":"SUCCESS"}"#),
+        0,
+    );
+    let (code, out, err) = p.merge("foo", true);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert_eq!(
+        out.trim(),
+        format!(
+            "ended session s1; started the merge of foo in {}",
+            p.ws.display()
+        )
+    );
+    assert!(ended(pid), "the waiting session ended first");
+    let log = p.log();
+    assert!(log.ends_with(&p.merge_tab()), "{log}");
+    assert!(
+        !log.contains("[pr][merge]"),
+        "the UI merges nothing on the host: {log}"
+    );
+}
+
+// spec: SUM-7
+#[test]
+fn the_merge_of_a_ready_pull_request_is_refused_outside_zellij_without_the_skill_or_twice() {
+    let p = project("foo");
+    p.pulls(&open_with(""), 0);
+    let (code, _, err) = p.merge("foo", false);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("merge needs zellij: run cardinal-ui in a zellij session"),
+        "{err}"
+    );
+    p.panes(
+        r#"[{"id":8,"is_plugin":false,"tab_id":5,"tab_name":"merge-foo","terminal_command":"claude /merge-pull-request foo"}]"#,
+    );
+    let (code, _, err) = p.merge("foo", true);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("a tab merge-foo is already open"), "{err}");
+    git(&p.ws, &["rm", "-q", MERGE_SKILL]);
+    git(&p.ws, &["commit", "-qm", "off", "--no-verify"]);
+    let (code, _, err) = p.merge("foo", true);
+    assert_eq!(code, Some(1));
+    assert!(
+        err.contains("the skill merge-pull-request is turned off"),
+        "{err}"
+    );
+    assert!(!p.log().contains("new-tab"), "{}", p.log());
 }

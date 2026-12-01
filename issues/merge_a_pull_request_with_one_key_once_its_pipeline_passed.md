@@ -79,11 +79,11 @@ and ends the issue by itself. Out of scope: merging on the host from the UI, the
 1. [x] Pipeline state: `gh pr list` reads `url,statusCheckRollup`, folded into `pipeline pending`, `ready to merge`
    or `checks failed` after `pr #<n> open` in the queue (screen and `--print`); verified by `tests/pulls.rs` (fake
    `gh`) and an internal test of the fold; makes true SUQ-8, SUQ-10. ~300 lines. (autonomous)
-2. [ ] `f` starts `/merge-pull-request`: in pull-request mode, `f` and `--merge` on `ready to merge` open the tab
+2. [x] `f` starts `/merge-pull-request`: in pull-request mode, `f` and `--merge` on `ready to merge` open the tab
    `merge-<stem>` with the guards and the end of the waiting session the review already has (the start of `review.rs`
    shared), refuse on `pipeline pending` and `checks failed`; the help line and the palette offer `f merge` on
    `ready to merge` in zellij; verified by a binary test with fake `gh` and `zellij` and the help tests; makes true
-   SUM-6, SUM-7, SUA-15. ~500 lines.
+   SUM-6, SUM-7, SUA-15. ~500 lines. (autonomous)
 3. [ ] Automatic pull and end: a read showing a pull request `merged` starts the task of `f` on its issue when no
    task runs, once per issue in a run of the screen, `pulling <stem>…` on the status line; verified by an internal
    test of the choice of the issue and of the once-only rule (the loop needs a real terminal); makes true SUM-8.
@@ -115,3 +115,25 @@ red: SUQ-10: `bad call: pr list --head a --state all --json number,state,url,sta
 `a` read `merge pending (a)`, no `pr #12 open  pipeline pending`).
 
 Code review: no findings.
+
+## Deliverable 2: `f` starts `/merge-pull-request`
+
+done: in pull-request mode, `f` and `--merge` on a pull request `ready to merge` open the tab `merge-<stem>` in the
+issue's worktree (the start of `review.rs` shared, its guards and the end of the waiting session), and leave the
+worktree for the later pull; `pipeline pending` and `checks failed` are refused with their reason; the help line and
+the palette offer `f merge` on `ready to merge` in zellij.
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean (the help test split under `too_many_lines`) |
+| specs | SUM-6, SUM-7, SUM-H5 (its tab half), SUA-15 traced |
+| docs | `docs/steering-ui.md`, `docs/architecture.md` |
+| code review | see below |
+
+red: SUM-6, SUM-7, SUM-H5, SUA-15: `--merge foo` exited 1 with `foo: pull request #12 open: merge it on the host first
+(...)` on a pull request ready to merge; the help line offered no `f merge` there.
+
+Code review: 1 finding.
+- `main.rs`: `merge_branch(..)?` returns an error before `end::after_merge`: no change needed, `after_merge` passes an
+  error through unchanged (its first line is `merged?`).

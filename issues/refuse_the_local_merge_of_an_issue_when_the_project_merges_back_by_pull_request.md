@@ -65,3 +65,45 @@ A steering UI to command
 * A `gh` that fails or is silent must not fall back to the local merge in pull-request mode: that fallback is the
   defect.
 * `u` stays allowed in local mode (non-goal of SUO): only `f` changes.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-01
+
+## Understanding
+With `merge_back = "pull-request"` (or no key), `f` and `cardinal-ui --merge` move the trunk only by the pull of SUM-5
+once the pull request reads `merged`; anything else is a refusal naming `w` or `u`. The UI learns `merge_back` from a
+new field of `next-issue --json` (option 1a, ADR 0030). A trunk behind its upstream needs nothing more: the pull
+fetches then fast-forwards it. Local mode is unchanged.
+
+## Plan
+1. [x] `next-issue --json` prints `merge_back`: the string of `[project]` as written, `"pull-request"` when absent,
+   `null` when unreadable; verified by `crates/cardinal/tests/next_issue_json.rs`; makes true NXT-19. (autonomous)
+2. [ ] The merge refuses in pull-request mode: `source::Queue` reads `merge_back`, `merge_branch` pulls on a merged
+   pull request and refuses an open, closed or unread one and an unknown mode; the fake documents of
+   `tests/merge.rs` declare `"local"`; verified by `crates/cardinal-ui/tests/merge_pulled.rs`; makes true SUM-1,
+   SUM-5, SUM-6.
+3. [ ] The help line and the palette offer `f merge` only when it would act (`Keys::of`); verified by a test of
+   `help.rs` and `--print`; makes true SUA-15 (SUP-1 follows SUA-15).
+
+## Decisions
+- Mode: autonomous
+- Base commit: 60a5ac853b8ec935a6888ee89d63b24713aed71e
+- A document of `next-issue --json` with no `merge_back` (an older `cardinal`) reads as `"pull-request"`, the default (1 a).
+
+## Summary of deliverable 1
+
+done: `next-issue --json` prints `merge_back` after `next`; docs `usage.md`, `architecture.md` (who reads the key).
+
+| check | result |
+|---|---|
+| tests | `next_issue_json` 20 passed |
+| lint | project-check passed |
+| specs | NXT-19 amended, traced; spec `draft` until SUM-6 and SUA-15 are traced |
+| docs | `docs/usage.md`, `docs/architecture.md` |
+| code review | low: no findings |
+
+red: NXT-19: `left: Null, right: "pull-request"` (no field in the document).
+Code review: no findings
+not verified: none
+decisions needed: none

@@ -64,8 +64,32 @@ fn issue<'a>(doc: &'a Value, stem: &str) -> &'a Value {
 fn no_open_issue_prints_an_empty_queue() {
     let r = repo(&[]);
     let (code, out, _) = tool(r.path(), "", &["next-issue", "--json"]);
-    assert_eq!(out, "{\"version\":1,\"next\":null,\"issues\":[]}\n");
+    assert_eq!(
+        out,
+        "{\"version\":1,\"next\":null,\"merge_back\":\"pull-request\",\"issues\":[]}\n"
+    );
     assert_eq!(code, Some(0));
+}
+
+// spec: NXT-19
+#[test]
+fn merge_back_is_the_project_key_as_written_its_default_or_null() {
+    let r = repo(&[]);
+    let (doc, _, _) = document(r.path());
+    assert_eq!(doc["merge_back"], "pull-request", "no configuration");
+    std::fs::create_dir_all(r.path().join(".claude")).unwrap();
+    let config = r.path().join(".claude/cardinal.toml");
+    for (text, expected) in [
+        ("[project]\nname = \"x\"\n", json!("pull-request")),
+        ("[project]\nmerge_back = \"local\"\n", json!("local")),
+        ("[project]\nmerge_back = \"squash\"\n", json!("squash")),
+        ("[project]\nmerge_back = 1\n", Value::Null),
+        ("not toml [", Value::Null),
+    ] {
+        std::fs::write(&config, text).unwrap();
+        let (doc, _, _) = document(r.path());
+        assert_eq!(doc["merge_back"], expected, "{text}");
+    }
 }
 
 // spec: NXT-18

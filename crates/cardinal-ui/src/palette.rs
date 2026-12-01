@@ -212,6 +212,7 @@ mod tests {
             review: vec![true],
             open_pr: vec![true],
             cut: Vec::new(),
+            pulled: Vec::new(),
             merged: vec![false, true],
             release: true,
             prioritize: true,

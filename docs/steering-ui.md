@@ -112,7 +112,7 @@ What happens once the agent closes an issue on its branch depends on `merge_back
 
 | `merge_back` | The issue shows | Then |
 |---|---|---|
-| `"pull-request"` (default) | `merge pending` and `pr #<n> open  pipeline pending`, then `ready to merge` once its checks passed (`checks failed` otherwise), until the host merged the pull request | `f` on a `ready to merge` issue: a tab of its worktree runs `/merge-pull-request`, which merges on the host once you confirm (`w` reviews the pull request first if you want); once it reads `pr #<n> merged`, `f` on the issue pulls the trunk from its remote and cleans up, or `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
+| `"pull-request"` (default) | `merge pending` and `pr #<n> open  pipeline pending`, then `ready to merge` once its checks passed (`checks failed` otherwise), until the host merged the pull request | `f` on a `ready to merge` issue: a tab of its worktree runs `/merge-pull-request`, which merges on the host once you confirm (`w` reviews the pull request first if you want); once it reads `pr #<n> merged`, the screen pulls the trunk from its remote and cleans up by itself at its next read (`f` on the issue, or `e` on its worktree once the trunk holds it, does it again after a refusal) |
 | `"local"` | `merge pending` | `f` on the issue: the screen fast-forwards the trunk of the main worktree to the branch, rebased first when another issue was merged since, then cleans up |
 
 An issue `merge pending` with no pull request (its session found no `gh` or no remote, or the project merges back
@@ -356,7 +356,10 @@ says what to do instead (wait for its checks, `w` to fix them, or `u`), so the t
 remote would refuse. On a pull request open whose checks passed (`ready to merge`), `f` and `--merge` instead open, in
 zellij, a tab `merge-<stem>` in the linked worktree of its branch running `claude "/merge-pull-request <stem>"`, with
 the guards and the end of the waiting session of `w` below (`started the merge of <stem> in <path>`): the merge on the
-host stays the skill's, confirmed by the user; the UI never runs `gh pr merge`. The UI reads the key from the `merge_back` of `next-issue --json`; a value other than `"local"` and
+host stays the skill's, confirmed by the user; the UI never runs `gh pr merge`. Once a read shows the pull request
+`merged`, the screen runs that pull and the end of the worktree by itself, `pulling <stem>…` on the status line, when no
+other task runs, one issue per read and once per issue while it runs: a pull refused (a dirty main worktree) is shown
+once, then waits for `f`. `--print` pulls nothing. The UI reads the key from the `merge_back` of `next-issue --json`; a value other than `"local"` and
 `"pull-request"` merges nothing.
 
 ### End a merged worktree

@@ -32,6 +32,7 @@ mod panels;
 mod panics;
 mod print;
 mod prioritize;
+mod pull_by_itself;
 mod pulls;
 mod release;
 mod review;

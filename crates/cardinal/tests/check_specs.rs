@@ -362,7 +362,7 @@ fn format_checks(case: &Case) {
     case(
         "citation above attributes and a fn passes",
         SPEC,
-        "// spec: RER-1, RER-2\n#[tokio::test]\n#[ignore]\nasync fn t() {}\n",
+        "// spec: RER-1, RER-2\n#[tokio::test]\n#[should_panic]\nasync fn t() {}\n",
         &[],
         None,
     );

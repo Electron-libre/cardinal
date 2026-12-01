@@ -1,6 +1,7 @@
 //! What `cardinal-ui` reads of a project (STU-3): the documents of `cardinal run next-issue --json`,
 //! `cardinal run roadmap --json` and `cardinal run release --json` (NXT-19, RMP-8, REL-15) and the worktrees git lists, each with the session of its lock
-//! (WSL-9) and its wait mark (SWT-3), the pull requests of the `merge pending` branches (SUQ-8) and, in a zellij
+//! (WSL-9) and its wait mark (SWT-3), the pull requests of the `merge pending` branches (SUQ-8), the `merge_back` of `.claude/cardinal.toml` when
+//! `next-issue` prints none (SUM-6) and, in a zellij
 //! session, the names of its tabs (STU-10). A source that cannot
 //! be read gives the line its panel shows instead (STU-6).
 
@@ -87,7 +88,7 @@ pub struct Queue {
 pub enum MergeBack {
     /// `"local"`: the UI fast-forwards the trunk to the branch (SUM-1).
     Local,
-    /// `"pull-request"`, or no field (the tools of an older `cardinal`): the trunk moves only by the pull of SUM-5.
+    /// `"pull-request"`: the trunk moves only by the pull of SUM-5.
     #[default]
     PullRequest,
     /// Another string, or `None` for `null`: the UI merges nothing.
@@ -95,16 +96,42 @@ pub enum MergeBack {
 }
 
 impl MergeBack {
-    /// The `merge_back` of the document `doc`.
-    fn of(doc: &Value) -> Self {
+    /// The `merge_back` of the document `doc`, else, when it has no such field (the tools of an older `cardinal`),
+    /// that of the configuration of the project at `root` (SUM-6).
+    fn of(doc: &Value, root: &Path) -> Self {
         match doc.get("merge_back") {
-            None => Self::PullRequest,
-            Some(v) => match v.as_str() {
-                Some("local") => Self::Local,
-                Some("pull-request") => Self::PullRequest,
-                other => Self::Unknown(other.map(str::to_string)),
-            },
+            None => Self::named(configured(root).as_deref()),
+            Some(v) => Self::named(v.as_str()),
         }
+    }
+
+    /// The `merge_back` named `name`, `None` for `null`.
+    fn named(name: Option<&str>) -> Self {
+        match name {
+            Some("local") => Self::Local,
+            Some("pull-request") => Self::PullRequest,
+            other => Self::Unknown(other.map(str::to_string)),
+        }
+    }
+}
+
+/// The `merge_back` of the `[project]` table of `.claude/cardinal.toml` of the project at `root` as `next-issue`
+/// writes it (NXT-19): `"pull-request"` when the file or the key is missing, `None` when the file cannot be read or
+/// parsed or the key is not a string.
+fn configured(root: &Path) -> Option<String> {
+    let text = match std::fs::read_to_string(root.join(".claude/cardinal.toml")) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some("pull-request".into()),
+        Err(_) => return None,
+    };
+    let config: toml::Table = text.parse().ok()?;
+    match config.get("project") {
+        None => Some("pull-request".into()),
+        Some(toml::Value::Table(project)) => match project.get("merge_back") {
+            None => Some("pull-request".into()),
+            Some(v) => v.as_str().map(str::to_string),
+        },
+        Some(_) => None,
     }
 }
 
@@ -427,7 +454,7 @@ pub fn queue(dir: &Path, tabs: &[String]) -> Result<Queue, String> {
             .filter(|l| !l.trim().is_empty())
             .map(str::to_string)
             .collect(),
-        merge_back: MergeBack::of(&doc),
+        merge_back: MergeBack::of(&doc, dir),
     })
 }
 

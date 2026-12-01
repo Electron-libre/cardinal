@@ -350,7 +350,7 @@ request was merged), or the trunk has commits the remote lacks (push or drop the
 squash or a rebase on the host leaves the branch out of the trunk's history: the end below still counts it merged,
 by the rule of `worktree close`.
 
-With `merge_back = "pull-request"` (or no key, or tools too old to print it), that pull is the only way `f` and
+With `merge_back = "pull-request"` (or no key), that pull is the only way `f` and
 `--merge` move the trunk: a pull request open, closed or not read (`gh` absent, failing or silent) merges nothing and
 says what to do instead (wait for its checks, `w` to fix them, or `u`), so the trunk never gets commits its protected
 remote would refuse. On a pull request open whose checks passed (`ready to merge`), `f` and `--merge` instead open, in
@@ -359,7 +359,8 @@ the guards and the end of the waiting session of `w` below (`started the merge o
 host stays the skill's, confirmed by the user; the UI never runs `gh pr merge`. Once a read shows the pull request
 `merged`, the screen runs that pull and the end of the worktree by itself, `pulling <stem>…` on the status line, when no
 other task runs, one issue per read and once per issue while it runs: a pull refused (a dirty main worktree) is shown
-once, then waits for `f`. `--print` pulls nothing. The UI reads the key from the `merge_back` of `next-issue --json`; a value other than `"local"` and
+once, then waits for `f`. `--print` pulls nothing. The UI reads the key from the `merge_back` of `next-issue --json`, or from `.claude/cardinal.toml` itself
+when tools pinned to an older revision print none; a value other than `"local"` and
 `"pull-request"` merges nothing.
 
 ### End a merged worktree

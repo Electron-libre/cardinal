@@ -370,6 +370,25 @@ fn no_pull_request_read_and_no_merge_back_of_an_older_cardinal_merges_nothing() 
 
 // spec: SUM-6
 #[test]
+fn no_merge_back_of_an_older_cardinal_reads_the_one_of_the_config() {
+    let p = project("OPEN");
+    p.cardinal_merging("exit 0", "");
+    std::fs::create_dir_all(p.ws.join(".claude")).unwrap();
+    let config = p.ws.join(".claude/cardinal.toml");
+    std::fs::write(&config, "[project]\nmerge_back = 1\n").unwrap();
+    refused(
+        &p,
+        "merge_back of .claude/cardinal.toml is not a string, or the file cannot be read",
+    );
+    std::fs::write(&config, "[project]\nmerge_back = \"local\"\n").unwrap();
+    let (code, out, err) = p.ui(&["--merge", "foo"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("merged foo (foo) into trunk"), "{out}");
+    assert_eq!(p.rev("trunk"), p.rev("foo"));
+}
+
+// spec: SUM-6
+#[test]
 fn an_unknown_merge_back_merges_nothing() {
     let p = project("MERGED");
     p.squash_on_host();

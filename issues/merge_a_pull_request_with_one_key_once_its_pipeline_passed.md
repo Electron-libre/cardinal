@@ -84,10 +84,10 @@ and ends the issue by itself. Out of scope: merging on the host from the UI, the
    shared), refuse on `pipeline pending` and `checks failed`; the help line and the palette offer `f merge` on
    `ready to merge` in zellij; verified by a binary test with fake `gh` and `zellij` and the help tests; makes true
    SUM-6, SUM-7, SUA-15. ~500 lines. (autonomous)
-3. [ ] Automatic pull and end: a read showing a pull request `merged` starts the task of `f` on its issue when no
+3. [x] Automatic pull and end: a read showing a pull request `merged` starts the task of `f` on its issue when no
    task runs, once per issue in a run of the screen, `pulling <stem>…` on the status line; verified by an internal
    test of the choice of the issue and of the once-only rule (the loop needs a real terminal); makes true SUM-8.
-   ~200 lines.
+   ~200 lines. (autonomous)
 4. [ ] Link: `pr #<n>` an OSC 8 hyperlink on the screen (the cells of the drawn buffer rewritten, ratatui 0.29 has
    no hyperlink), plain in `--print`; `pr: <url>` in the summary `i`; verified by a test of the buffer and
    `tests/print_screen.rs`; makes true SUQ-9; specs back to `accepted`. ~200 lines.
@@ -137,3 +137,23 @@ red: SUM-6, SUM-7, SUM-H5, SUA-15: `--merge foo` exited 1 with `foo: pull reques
 Code review: 1 finding.
 - `main.rs`: `merge_branch(..)?` returns an error before `end::after_merge`: no change needed, `after_merge` passes an
   error through unchanged (its first line is `merged?`).
+
+## Deliverable 3: automatic pull and end
+
+done: at a read that shows a `merge pending` issue whose pull request reads `merged` in pull-request mode, the screen
+starts the task of `f` on it (`pulling <stem>…`) when no task runs and it is not quitting, one issue per read, once
+per issue in a run (`pull_by_itself.rs`, `Keys::pulled`).
+
+| check | result |
+|---|---|
+| tests | `just check` green |
+| lint | clean |
+| specs | SUM-8 traced (internal: the loop needs a real terminal) |
+| docs | `docs/steering-ui.md`, `docs/architecture.md` |
+| code review | see below |
+
+red: SUM-8: `no field pulled on type help::Keys` (and no module `pull_by_itself` before it).
+
+not verified: the loop itself in a real terminal (the start at a read is three lines in `terminal.rs`).
+
+Code review: no findings.

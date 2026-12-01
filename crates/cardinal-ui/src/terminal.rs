@@ -6,7 +6,7 @@
 //! milestone (SUA-19), `a` the audit of the code (SUA-23), each task on a thread of its own; a worktree that starts to wait for the user notifies the
 //! desktop (STU-29); `g` switches to the charts of the measures, then to their table, where `m` takes the measures
 //! again (STU-17), and back (SUC-1); the mark of an issue at work turns at each tick (SUQ-4); `i` unfolds the summary
-//! of the selected issue (SUQ-6); `o` and `O` give the terminal to the viewer or the editor of its document (SUD-1, SUD-2); `n` selects the issue `next-issue` offers (STU-36); `:` opens the command palette
+//! of the selected issue (SUQ-6); a read that shows a pull request merged on the host pulls it by itself (SUM-8); `o` and `O` give the terminal to the viewer or the editor of its document (SUD-1, SUD-2); `n` selects the issue `next-issue` offers (STU-36); `:` opens the command palette
 //! (SUP-1).
 
 use std::sync::mpsc;
@@ -18,6 +18,7 @@ use crate::keys::{ended, job, quits, screen_key, task, Action, Ended, Screen, Se
 use crate::notify::{self, Notifier};
 use crate::palette::Palette;
 use crate::panics::{self, Caught};
+use crate::pull_by_itself::PullByItself;
 use crate::screen::{draw, View};
 use crate::spinner;
 use crate::status::{Kind, Status};
@@ -232,6 +233,7 @@ pub fn run(
         let mut series = 0;
         let mut unfolded = false;
         let mut palette = None;
+        let mut pull = PullByItself::default();
         let started = Instant::now();
         loop {
             if schedule.start(Instant::now()) && ask.send(()).is_err() {
@@ -239,6 +241,11 @@ pub fn run(
             }
             if received(&read_panels, &mut view, &mut selected, &mut notifier)? {
                 schedule.ended(Instant::now());
+                // a pull request merged on the host is pulled with no key, one issue per read (SUM-8)
+                let pulled = view.as_ref().map_or(&[][..], |v| &v.keys.pulled[..]);
+                if let Some(t) = pull.next(pulled, busy || quitting) {
+                    busy = start(run_task, t, done.clone(), &mut status);
+                }
             }
             if let Some(line) = notifier.failure() {
                 // beside the line of a task, which it must not hide, nor the task that ends after it

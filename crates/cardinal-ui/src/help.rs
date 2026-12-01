@@ -40,6 +40,9 @@ pub struct Keys {
     pub open_pr: Vec<bool>,
     /// For each row of the queue: whether `c` would cut its milestone, in zellij one `shaped` or `idea` (SUA-19).
     pub cut: Vec<bool>,
+    /// The issues the screen pulls by itself (SUM-8): `merge pending`, their pull request read `merged`, the project
+    /// merging back by pull request; in the order of the queue.
+    pub pulled: Vec<String>,
     /// For each worktree, in the order of its panel: whether its row reads `merged`, so `e` would end it (SUE-1).
     pub merged: Vec<bool>,
     /// Whether `v` would start the release: in zellij, a milestone awaits its release (SUA-4).
@@ -106,6 +109,17 @@ impl Keys {
             review: rows.iter().map(review).collect(),
             open_pr: rows.iter().map(open_pr).collect(),
             cut: rows.iter().map(|r| zellij && cuttable(state, r)).collect(),
+            pulled: match merge_back {
+                Ok(MergeBack::PullRequest) => issues
+                    .iter()
+                    .filter(|i| {
+                        matches!(&i.taken, Some(Taken::Claim { state, .. }) if state == "merge pending")
+                            && i.pull.as_ref().is_some_and(|p| p.state == "merged")
+                    })
+                    .map(|i| i.stem.clone())
+                    .collect(),
+                _ => Vec::new(),
+            },
             merged: state
                 .worktrees
                 .as_ref()
@@ -233,6 +247,7 @@ mod tests {
             review: Vec::new(),
             open_pr: Vec::new(),
             cut: Vec::new(),
+            pulled: Vec::new(),
             merged: vec![false, true, false],
             release: false,
             prioritize: false,
@@ -271,6 +286,7 @@ mod tests {
             review: Vec::new(),
             open_pr: Vec::new(),
             cut: Vec::new(),
+            pulled: Vec::new(),
             merged: vec![false, true],
             release: false,
             prioritize: false,
@@ -442,7 +458,7 @@ mod tests {
         assert_eq!(open_pr(ready), [false], "not merge pending");
     }
 
-    // spec: SUA-15, SUM-6, SUM-7 (internal: a pull request merged, ready or not, on the data of a read rather than a host)
+    // spec: SUA-15, SUM-6, SUM-7, SUM-8 (internal: a pull request merged, ready or not, on the data of a read rather than a host)
     #[test]
     fn f_pulls_a_merged_pull_request_and_starts_the_merge_of_a_ready_one_in_zellij() {
         let state = read_of;
@@ -484,6 +500,26 @@ mod tests {
         assert_eq!(merge_in(ready(), true), [true]);
         assert_eq!(merge_in(ready(), false), [false], "outside zellij");
         assert_eq!(merge_in(pending("open", true), true), [false], "pending");
+        // the screen pulls by itself only a merged pull request, in pull-request mode (SUM-8)
+        let pulled = |issue, merge_back| {
+            let mut s = state(issue);
+            if let Ok(q) = s.queue.as_mut() {
+                q.merge_back = merge_back;
+            }
+            Keys::of(&s, &rows, false).pulled
+        };
+        assert_eq!(
+            pulled(pending("merged", true), MergeBack::PullRequest),
+            ["b"]
+        );
+        assert_eq!(
+            pulled(pending("merged", true), MergeBack::Local),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            pulled(ready(), MergeBack::PullRequest),
+            Vec::<String>::new()
+        );
         assert_eq!(merge(pending("merged", true), MergeBack::Local), [true]);
         assert_eq!(
             merge(pending("merged", true), MergeBack::Unknown(None)),
@@ -501,6 +537,7 @@ mod tests {
             review: vec![true],
             open_pr: vec![true],
             cut: Vec::new(),
+            pulled: Vec::new(),
             merged: vec![false, true],
             release: true,
             prioritize: true,

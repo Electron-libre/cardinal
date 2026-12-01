@@ -201,6 +201,19 @@ fn open(
     }
 }
 
+/// Writes the links of the pull requests of `view` over the frame `drawn` when the panels are `shown`, as the cells
+/// of Ratatui cannot hold an escape sequence (SUQ-9).
+fn links(
+    shown: Screen,
+    view: Option<&View>,
+    drawn: &ratatui::buffer::Buffer,
+) -> std::io::Result<()> {
+    match (shown, view) {
+        (Screen::Panels, Some(v)) => crate::link::write(&mut std::io::stdout(), drawn, &v.links),
+        _ => Ok(()),
+    }
+}
+
 /// Runs the screen in the terminal until the user quits (STU-2): `read` gives the panels, run on a thread of its
 /// own so the keys are answered during a slow read; `run_task` runs the task of `s` or `f` on the selected issue, of
 /// `e` on the selected worktree, of `c` on the selected milestone, or of `v`, `p`, `a` or `E` (SUA-1, SUM-1, SUE-1, SUA-19, SUA-4, SUA-16, SUA-23, SUE-2), on a thread too, one at a time, its result on the status line; `if_stale` starts the measure of a missing or old one once the panic hook is set, and `measure` a measure on `m` of the charts and the measures (SUC-1),
@@ -242,8 +255,7 @@ pub fn run(
             if received(&read_panels, &mut view, &mut selected, &mut notifier)? {
                 schedule.ended(Instant::now());
                 // a pull request merged on the host is pulled with no key, one issue per read (SUM-8)
-                let pulled = view.as_ref().map_or(&[][..], |v| &v.keys.pulled[..]);
-                if let Some(t) = pull.next(pulled, busy || quitting) {
+                if let Some(t) = pull.at_read(view.as_ref(), busy || quitting) {
                     busy = start(run_task, t, done.clone(), &mut status);
                 }
             }
@@ -264,7 +276,8 @@ pub fn run(
                 spinner::turn(&mut v.panels[0], spinner::frame(started.elapsed()));
             }
             let state = (selected, shown, busy, unfolded, palette.as_ref(), series);
-            terminal.draw(|f| draw(f, view.as_ref(), state, &status, &theme))?;
+            let frame = terminal.draw(|f| draw(f, view.as_ref(), state, &status, &theme))?;
+            links(shown, view.as_ref(), frame.buffer)?;
             if event::poll(TICK)? {
                 if let Event::Key(key) = event::read()? {
                     let pressed = crate::palette::pressed(

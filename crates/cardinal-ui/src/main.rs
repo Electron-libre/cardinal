@@ -22,6 +22,7 @@ mod end;
 mod help;
 mod keys;
 mod limits;
+mod link;
 mod mark;
 mod measures;
 mod merge;
@@ -76,6 +77,7 @@ fn read(measuring: bool, measure_error: Option<String>) -> screen::View {
     let documents = document::of(&root, state.queue.as_ref().ok(), milestones, &rows);
     screen::View {
         documents,
+        links: link::of(state.queue.as_ref().ok()),
         panels,
         rows,
         row_lines,

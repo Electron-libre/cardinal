@@ -32,14 +32,26 @@ pub fn of(queue: Option<&Queue>, milestones: &[Milestone], rows: &[Row]) -> Vec<
                     title: issue
                         .and_then(|i| i.title.clone())
                         .unwrap_or_else(|| stem.clone()),
-                    text: issue
-                        .and_then(|i| i.goal.clone())
-                        .unwrap_or_else(|| "no goal".to_string()),
+                    text: text(issue),
                 })
             }
             Row::Milestone(name) => milestones.iter().find(|m| &m.name == name).map(milestone),
         })
         .collect()
+}
+
+/// The text of the summary of `issue`: its goal, then the address of its pull request when it has one (SUQ-9).
+fn text(issue: Option<&crate::source::Issue>) -> String {
+    let goal = issue
+        .and_then(|i| i.goal.clone())
+        .unwrap_or_else(|| "no goal".to_string());
+    match issue
+        .and_then(|i| i.pull.as_ref())
+        .filter(|p| !p.url.is_empty())
+    {
+        Some(pull) => format!("{goal}\npr: {}", pull.url),
+        None => goal,
+    }
 }
 
 /// The summary of the milestone `m`: its name over its state, its goal and its why (SUQ-6).
@@ -197,6 +209,33 @@ mod tests {
         };
         v.summaries = of(Some(&queue), &[], &v.rows);
         v
+    }
+
+    // spec: SUQ-9 (internal: the summary unfolds only in a screen that needs a real terminal)
+    #[test]
+    fn the_summary_of_an_issue_ends_with_the_address_of_its_pull_request() {
+        let pull = |url: &str| crate::pulls::Pull {
+            number: 12,
+            state: "open",
+            url: url.to_string(),
+            pipeline: crate::pulls::Pipeline::Passed,
+        };
+        let issue = |pull| Issue {
+            stem: "a".to_string(),
+            title: None,
+            goal: Some("Make a work.".to_string()),
+            priority: None,
+            state: "ready".to_string(),
+            milestone: None,
+            depends_on: Vec::new(),
+            taken: None,
+            tab: false,
+            pull,
+        };
+        let with = issue(Some(pull("https://h/12")));
+        assert_eq!(text(Some(&with)), "Make a work.\npr: https://h/12");
+        assert_eq!(text(Some(&issue(Some(pull(""))))), "Make a work.");
+        assert_eq!(text(Some(&issue(None))), "Make a work.");
     }
 
     /// The read of `queue_view` with the heading of the milestone `One` above its issues, `one` its milestone.

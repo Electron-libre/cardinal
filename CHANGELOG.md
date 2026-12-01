@@ -4,6 +4,34 @@ The notable changes of each version, newest first ([Keep a Changelog](https://ke
 [Semantic Versioning](https://semver.org/)). Each section is written by `cardinal run release <version>` from the commits,
 then reread before the release is committed.
 
+## [6.6.0] - 2026-12-01
+
+### Milestones
+
+- Review and merge a pull request by the agent
+
+### Added
+
+- show the pull request of a merge pending issue
+- review and merge a pull request on the user's confirmation
+- split the review of a pull request from its merge
+- let a project turn off the pull request skills
+- start the review of an open pull request from the command line
+- start the review of a pull request with the key w
+- close the review tab of an issue at the end of its worktree
+- pull the trunk of an issue merged on the host
+- push a ready branch and open its pull request from a shell
+- push a ready branch and open its pull request with the key u
+
+### Fixed
+
+- ask gh only for a named branch, a minute after the last read
+- guard the rewrite and the skipped review of a merge
+- refuse a review next to a session back at work
+- end a worktree whose branch was squash merged on the host
+- fetch the trunk without a prompt and keep late work
+- say why a push or gh failed when opening a pull request
+
 ## [6.5.0] - 2026-11-30
 
 ### Milestones

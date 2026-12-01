@@ -329,3 +329,21 @@ The released milestones, moved out of the roadmap by `release`, oldest first.
   - [write_scratch_files_to_the_scratchpad_of_claude_code](issues/done/write_scratch_files_to_the_scratchpad_of_claude_code.md)
   - [slim_the_issue_workflow_skill](issues/done/slim_the_issue_workflow_skill.md)
   - [drop_the_instructions_the_claude_code_prompt_already_gives](issues/done/drop_the_instructions_the_claude_code_prompt_already_gives.md)
+
+## Review and merge a pull request by the agent
+
+- Goal: once the pull request of an issue is open on GitHub, let the user start, from the command line or a key of
+  `cardinal-ui`, an agent that reviews it, fixes what the review finds, and merges it on the user's confirmation; and
+  open the pull request of an issue whose branch is ready with one key of the UI.
+- Why: the request of the user on 2026-11-30. With `merge_back = "pull-request"` the agent pushes and opens the pull
+  request, then the review and the merge are left to the user on the host, outside the flow Cardinal steers. The
+  `/ship` and `/steward` of Claude Code watch a pull request but are told never to merge it, so the merge needs its own
+  confirmed step (milestone User control).
+- State: done
+- Released: v6.6.0
+- Issues:
+  - [write_a_skill_to_review_and_merge_a_pull_request](issues/done/write_a_skill_to_review_and_merge_a_pull_request.md)
+  - [show_the_pull_request_of_an_issue_in_the_ui](issues/done/show_the_pull_request_of_an_issue_in_the_ui.md)
+  - [review_and_merge_a_pull_request_from_the_ui](issues/done/review_and_merge_a_pull_request_from_the_ui.md)
+  - [open_the_pull_request_of_a_ready_branch_from_the_ui](issues/done/open_the_pull_request_of_a_ready_branch_from_the_ui.md)
+  - [bring_a_pull_request_merged_on_the_host_into_the_trunk](issues/done/bring_a_pull_request_merged_on_the_host_into_the_trunk.md)

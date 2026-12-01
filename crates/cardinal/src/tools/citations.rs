@@ -192,7 +192,8 @@ pub(super) struct Cite {
 
 /// Ids cited by the `// spec: A-1, B-2` comments of `files`, with the files that cite them and whether the citation gives a
 /// reason. A citation sits right above a test: only attributes and other comments may come between it and the `fn`;
-/// any other place is a problem, and so is a reason that is blank, misplaced or unclosed (TRC-7).
+/// any other place is a problem, and so is a reason that is blank, misplaced or unclosed (TRC-7), and a test that is
+/// turned off (TRC-25 to TRC-27).
 pub(super) fn citations(
     root: &Path,
     files: &[PathBuf],
@@ -214,14 +215,19 @@ pub(super) fn citations(
             let Some(list) = citation_list(markers, line) else {
                 continue;
             };
-            let mut past = lines[i + 1..].iter().map(|l| l.trim());
-            let between: Vec<&str> = past
-                .by_ref()
+            // the attributes and comments, or the decorators (with the lines of their open parentheses) and comments
+            let mut depth = 0usize;
+            let between: Vec<&str> = lines[i + 1..]
+                .iter()
+                .map(|l| l.trim())
                 .take_while(|l| {
                     if rust {
                         l.starts_with("#[") || l.starts_with("//")
+                    } else if depth > 0 || l.starts_with('@') {
+                        depth = paren_depth(depth, l);
+                        true
                     } else {
-                        l.starts_with('@') || MARKERS.iter().any(|m| l.starts_with(m))
+                        MARKERS.iter().any(|m| l.starts_with(m))
                     }
                 })
                 .collect();
@@ -271,6 +277,25 @@ pub(super) fn citations(
     cited
 }
 
+/// The parentheses left open past `line`, `depth` being those open before it; those of a quoted string or of a
+/// trailing comment (`#` or `//`) do not count.
+fn paren_depth(mut depth: usize, line: &str) -> usize {
+    let mut quote = None;
+    for (i, c) in line.char_indices() {
+        if quote.is_none() && (c == '#' || line[i..].starts_with("//")) {
+            break;
+        }
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (None, '"' | '\'') => quote = Some(c),
+            (None, '(') => depth += 1,
+            (None, ')') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    depth
+}
+
 /// The decorators that turn off a test in the other stacks, read before any `(` (TRC-26).
 const SKIP_DECORATORS: &[&str] = &[
     "pytest.mark.skip",
@@ -291,26 +316,27 @@ const SKIP_CALLS: &[&str] = &[
     "xdescribe(",
 ];
 
-/// The marker that turns off the test of a citation, among the lines `between` the citation and its test line `next`:
-/// an `#[ignore]` attribute, with or without its reason, in a `.rs` file (TRC-25); a skip decorator (TRC-26) or a
-/// skip call on the test line (TRC-27) elsewhere.
+/// The line that turns off the test of a citation, among the lines `between` the citation and its test line `next`:
+/// one holding an `#[ignore]` attribute, with or without its reason, in a `.rs` file (TRC-25); one holding a skip
+/// decorator, whatever the decorators and the comment beside it (TRC-26), or the skip call of the test line (TRC-27)
+/// elsewhere.
 fn skip_marker<'a>(rust: bool, between: &[&'a str], next: Option<&'a str>) -> Option<&'a str> {
     if rust {
-        return between
-            .iter()
-            .find(|l| {
-                l.strip_prefix("#[ignore")
-                    .is_some_and(|rest| rest.trim_start().starts_with([']', '=']))
-            })
-            .copied();
+        return between.iter().copied().find(|l| {
+            l.starts_with("#[")
+                && l.split("#[ignore")
+                    .skip(1)
+                    .any(|rest| rest.trim_start().starts_with([']', '=']))
+        });
     }
-    let decorator = between.iter().find(|l| {
-        l.strip_prefix('@').is_some_and(|d| {
-            let name = d.split_once('(').map_or(d, |(name, _)| name).trim();
-            SKIP_DECORATORS.contains(&name)
-        })
+    let decorator = between.iter().copied().find(|l| {
+        l.starts_with('@')
+            && l.split('@').skip(1).any(|d| {
+                let name = d.split(|c: char| c == '(' || c.is_whitespace()).next();
+                name.is_some_and(|name| SKIP_DECORATORS.contains(&name))
+            })
     });
-    decorator.copied().or_else(|| {
+    decorator.or_else(|| {
         next.and_then(|l| SKIP_CALLS.iter().find(|c| l.starts_with(**c)))
             .map(|c| c.trim_end_matches('('))
     })

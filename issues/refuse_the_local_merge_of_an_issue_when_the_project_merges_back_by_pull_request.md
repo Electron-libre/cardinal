@@ -1,0 +1,67 @@
+---
+priority: high
+why: 'on a host whose trunk is protected, the key f moves the local trunk ahead of its remote past the checks of the host, and the trunk can no longer be pushed nor pulled'
+---
+# Refuse the local merge of an issue when the project merges back by pull request
+
+# Goal
+With `merge_back = "pull-request"`, the trunk reaches the host only through a pull request merged there, once the
+checks of the host passed; the trunk of the host may be protected (no push, required checks). Yet the key `f` and
+`cardinal-ui --merge <stem>` fast-forward the local trunk to the issue branch whenever its pull request is not
+`merged` (open, closed, none read). The local trunk then holds commits its remote lacks: they cannot be pushed to a
+protected trunk, they skipped the checks of the host, and the next `f` on a merged pull request refuses with
+`<trunk> has commits <upstream> lacks: push or drop them first` (SUM-5).
+
+The expected outcome: when the project merges back by pull request, the UI moves the trunk of the main worktree only
+by a fast-forward to its fetched upstream, once the pull request of the issue reads `merged` (SUM-5). An open pull
+request, a closed one or none is a refusal that says what to do instead (`w` then `/merge-pull-request`, or `u`).
+With `merge_back = "local"`, nothing changes.
+
+# Findings
+* Reported by the user on 2026-12-01: the pull-request
+  mode must steer a remote repository whose `main` is protected, with no push on `main`, no local operation on a
+  `main` behind `origin`, and no merge before the pipeline passes.
+* `specs/steering-ui-merge.md`, last SUM-5 scenario: "Given the pull request of `foo` open, when `cardinal-ui --merge
+  foo` runs, then it merges the branch `foo` as SUM-1 says and fetches nothing". SUM-5 ends with: "A pull request
+  that is not `merged`, or none (`gh` absent, failing, silent), leaves the merge of SUM-1."
+* `crates/cardinal-ui/src/merge.rs` (`merge_branch`): only `pulls::pull(..).state == "merged"` switches to the pull
+  of SUM-5; every other case runs `git merge --ff-only refs/heads/<branch>`. No source file of `cardinal-ui` reads
+  `merge_back`, nor `.claude/cardinal.toml` at all.
+* `docs/steering-ui.md`, "4. Merge back": `f` is documented for `"pull-request"` only once the pull request reads
+  `merged`; the code does not enforce it.
+* The UI never pushes the trunk (non-goal of SUM), and `u` pushes only the issue branch (SUO-3).
+
+# Approach
+1. Give the UI the `merge_back` of the project. Candidates: (a) a field of a JSON document the UI already reads
+   (`cardinal run next-issue --json`, NXT-19), so it keeps reading the project only through `cardinal run` (ADR 0030);
+   (b) the UI reads `[project] merge_back` of `.claude/cardinal.toml` and `.claude/cardinal.local.toml` itself. An
+   unknown value: a refusal, as `issue-workflow` stops on one.
+2. In `merge_branch`, when `merge_back` is `"pull-request"` (the default): a pull request `merged` runs the pull of
+   SUM-5 as today; any other state, or none read (`gh` absent, failing, silent), merges nothing and says why, e.g.
+   `<stem>: pull request #<n> open: merge it on the host (w, then /merge-pull-request)`, `<stem>: no pull request
+   read: open it first (u)`. The key `f` and `cardinal-ui --merge` alike.
+3. The help line and the palette offer `f merge` on a `merge pending` issue only when it would act (local mode, or a
+   pull request `merged`).
+4. Optional, to discuss at step 1: the pull of SUM-5 already fetches before it fast-forwards and refuses a trunk
+   ahead of its upstream; check whether a trunk behind its upstream needs anything more (it is fast-forwarded).
+
+# Specs
+* `specs/steering-ui-merge.md`: amends SUM-1, SUM-2 and SUM-5 (the last SUM-5 scenario flips), maybe a new SUM-n for
+  the refusal by mode.
+* `specs/steering-ui-actions.md` (SUA-15) and `specs/steering-ui-palette.md` (SUP-1) if step 3 changes what they offer.
+* `specs/next-issue.md` (NXT-19) if option 1a adds a field to its document.
+
+# Milestone
+A steering UI to command
+
+# Resources
+* `specs/steering-ui-merge.md`, `specs/steering-ui-pull-request.md`, `specs/steering-ui-queue.md` (SUQ-8)
+* `crates/cardinal-ui/src/merge.rs`, `crates/cardinal-ui/src/pulls.rs`
+* `docs/steering-ui.md` ("4. Merge back", "Merge an issue"), `docs/adr/0030-the-steering-ui-is-a-crate-of-its-own.md`,
+  `docs/adr/0038-the-agent-merges-a-pull-request-only-on-a-confirmed-step.md`
+* `files/.claude/skills/issue-workflow/details.md` ("Merge back", how the skill reads `merge_back`)
+
+# Hints
+* A `gh` that fails or is silent must not fall back to the local merge in pull-request mode: that fallback is the
+  defect.
+* `u` stays allowed in local mode (non-goal of SUO): only `f` changes.

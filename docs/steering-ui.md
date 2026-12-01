@@ -195,6 +195,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | `--start <stem>` | `s` (from a shell of the zellij session) |
 | `--merge <stem>` | `f` |
 | `--review <stem>` | `w` |
+| `--open-pr <stem>` | pushes the branch of a `merge pending` issue and opens its pull request |
 | `--end <stem>`, `--end-merged` | `e`, `E` |
 | `--release`, `--prioritize`, `--audit`, `--cut <milestone>` | `v`, `p`, `a`, `c` |
 
@@ -202,7 +203,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 |---|---|
 | `CARDINAL_UI_CARDINAL` | the `cardinal` of the `PATH` |
 | `CARDINAL_UI_ZELLIJ` | the `zellij` of the `PATH` |
-| `CARDINAL_UI_GH` | the `gh` of the `PATH`, which reads the pull requests |
+| `CARDINAL_UI_GH` | the `gh` of the `PATH`, which reads and opens the pull requests |
 | `CARDINAL_UI_VIEWER` | the viewer of `o` (`glow -p`, else `$PAGER`, else `less`) |
 | `VISUAL`, `EDITOR` | the editor of `O` (else `xdg-open`) |
 | `CARDINAL_UI_NOTIFY` | `notify-send`, run with the title `<branch> waits` and the reason |
@@ -396,6 +397,17 @@ outside zellij, on an issue not `merge pending`, a branch no linked worktree has
 a pull request merged, closed or not read (`gh pr list --head <branch>`, 10 s), a worktree without
 `skill:review-pull-request`, a `review-<stem>` tab still running that `claude`, or a session at work there (no wait
 mark) or a dirty worktree. The end of the worktree (`e`) closes that tab too.
+
+### Pull request of a ready branch
+
+`cardinal-ui --open-pr <stem>`, on an issue closed on its branch (`merge pending`) that has no pull request, or only a
+closed one, pushes that branch to the remote the trunk tracks (`git push -u`, no prompt, 60 s) then opens its pull
+request to the trunk with `gh pr create`: titled after the issue, its body the `- done:` items of its tracking; the
+line names the URL. It serves the branch whose issue session could not open it (no `gh`, no remote, a project that
+merges back locally but wants this branch reviewed on the host). Nothing is pushed (exit 1, saying why) on an issue not
+`merge pending`, a branch without the close, a detached main worktree, a trunk that tracks no remote branch, a branch
+the trunk's upstream, as last fetched, is not an ancestor of (rebase it first: the UI rebases nothing), a pull request
+open or merged, or a `gh` that cannot list them; a failed `gh pr create` is named after the push it follows.
 
 ### Help line, palette and status line
 

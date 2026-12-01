@@ -27,7 +27,7 @@ pub struct Pull {
 type Pulls = Vec<(String, Option<Pull>)>;
 
 /// The `gh` to run: `CARDINAL_UI_GH`, else `gh` on the `PATH` (SUQ-8).
-fn gh() -> PathBuf {
+pub(crate) fn gh() -> PathBuf {
     std::env::var_os("CARDINAL_UI_GH").map_or_else(|| PathBuf::from("gh"), PathBuf::from)
 }
 
@@ -112,6 +112,12 @@ fn newest(dir: &Path, branches: &[&str]) -> Pulls {
 
 /// The newest pull request whose head is `branch`; `None` when it has none or `gh` cannot tell (SUQ-8).
 pub fn pull(dir: &Path, branch: &str) -> Option<Pull> {
+    list(dir, branch).ok().flatten()
+}
+
+/// The newest pull request whose head is `branch`, `None` when it has none; `Err` when `gh` cannot run, exits
+/// non-zero, does not answer within [`LIMIT`] or prints no list it reads (SUQ-8, SUO-2).
+pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, ()> {
     let args = [
         "pr",
         "list",
@@ -126,11 +132,14 @@ pub fn pull(dir: &Path, branch: &str) -> Option<Pull> {
     ];
     let mut command = Command::new(gh());
     command.args(args).current_dir(dir);
-    let (out, _, code) = crate::bounded::run("gh pr list", &mut command, LIMIT).ok()??;
-    if code != 0 {
-        return None;
+    let Ok(Some((out, _, 0))) = crate::bounded::run("gh pr list", &mut command, LIMIT) else {
+        return Err(());
+    };
+    let list: serde_json::Value = serde_json::from_str(out.trim()).map_err(|_| ())?;
+    if list.as_array().is_some_and(Vec::is_empty) {
+        return Ok(None);
     }
-    parse(&out)
+    parse(&out).map(Some).ok_or(())
 }
 
 /// The first pull request of the list `gh pr list --json number,state` printed as `out`.

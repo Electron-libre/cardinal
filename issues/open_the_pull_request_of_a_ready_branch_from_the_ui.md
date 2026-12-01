@@ -50,9 +50,9 @@ rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends 
 ## Plan
 1. [x] Move the tests of `keys.rs` (796 lines) to `keys/tests.rs`, no change of behaviour; verified by `just check`;
    makes room for the key of deliverable 3. (autonomous)
-2. [ ] `cardinal-ui --open-pr <stem>` in a new `open_pr.rs` (refusals, push, `gh pr create`, a `pulls` read that
+2. [x] `cardinal-ui --open-pr <stem>` in a new `open_pr.rs` (refusals, push, `gh pr create`, a `pulls` read that
    tells "none" from "gh failed"); verified by `tests/open_pr.rs` (a bare remote, a fake `gh`); makes true SUO-2,
-   SUO-3, STU-3.
+   SUO-3, STU-3. (autonomous)
 3. [ ] The key `u`, its help line and palette entry, run as a task; verified by the tests of `keys`, `help.rs`,
    `palette.rs` and a `--print` of the help line; makes true SUO-1, SUA-6, SUA-15, SUP-1.
 
@@ -78,4 +78,25 @@ rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends 
 - red: none (a move).
 - Code review: no findings.
 - not verified: nothing.
+- decisions needed: none.
+
+## Deliverable 2: `--open-pr <stem>`
+- done: `cardinal-ui --open-pr <stem>` (`open_pr.rs`) refuses as SUO-2 says, then pushes the branch (`git push -u`, no
+  prompt, 60 s) and runs `gh pr create` with the title and the `- done:` items of the closed issue; `merge.rs` shares
+  the read of the trunk's upstream (`merge::upstream`) and the no-prompt git run (`merge::remote_git`) with the fetch
+  of SUM-5; `pulls::list` tells "none" from "gh failed"; SUO-3 names the title of an issue with no heading; docs:
+  `docs/steering-ui.md`, `docs/architecture.md`, `README.md`.
+
+| check | result |
+|---|---|
+| tests | `tests/open_pr.rs` 10 pass, `open_pr.rs` 1 unit test; `merge_pulled`, `pulls` unchanged and passing |
+| lint, project check | pass |
+| specs | `check-specs`: no line on SUO but its draft state |
+| docs | updated |
+| code review | see below |
+
+- red: SUO-H1, SUO-2, SUO-3: the 10 tests of `tests/open_pr.rs` failed with exit `Some(2)` (the usage line:
+  `--open-pr` unknown).
+- Code review: no findings.
+- not verified: a real `gh` and a real host (fakes and a local bare remote only).
 - decisions needed: none.

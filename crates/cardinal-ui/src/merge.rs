@@ -131,23 +131,10 @@ fn check(main: &Path, done: String) -> Result<String, String> {
 /// whose pull request `#number` was merged on the host, then runs `cardinal check`; else why not (SUM-5).
 fn pull_trunk(root: &Path, stem: &str, branch: &str, number: u64) -> Result<String, String> {
     let (main, trunk) = free_main_worktree(root)?;
-    // `for-each-ref` reads the branch itself, never a tag of the same name
-    let head = format!("refs/heads/{trunk}");
-    let upstream = git(
-        &main,
-        &[
-            "for-each-ref",
-            "--format=%(upstream) %(upstream:short) %(upstream:remotename)",
-            &head,
-        ],
-    )?;
-    let mut fields = upstream.split_whitespace();
-    let (Some(full), Some(name), Some(remote)) = (fields.next(), fields.next(), fields.next())
-    else {
-        return Err(format!(
-            "{trunk} tracks no remote branch: set its upstream first"
-        ));
-    };
+    let Upstream {
+        full, name, remote, ..
+    } = &upstream(&main, &trunk)?;
+    let (full, name) = (full.as_str(), name.as_str());
     fetch(&main, remote)?;
     let close = format!("{full}:issues/done/{stem}.md");
     if source::git_run(&main, &["cat-file", "-e", &close])?.2 != 0 {
@@ -179,16 +166,59 @@ fn pull_trunk(root: &Path, stem: &str, branch: &str, number: u64) -> Result<Stri
     )
 }
 
-/// How long the fetch of SUM-5 may run before it is killed.
-const FETCH_LIMIT: Duration = Duration::from_secs(60);
+/// The remote branch the trunk tracks (SUM-5, SUO-2).
+pub struct Upstream {
+    /// Its full name, `refs/remotes/origin/main`.
+    pub full: String,
+    /// Its short name, `origin/main`.
+    pub name: String,
+    /// Its remote, `origin`.
+    pub remote: String,
+    /// Its name on its remote, `main`.
+    pub base: String,
+}
 
-/// Fetches `remote` in the main worktree `main`, never asking for a password or a passphrase on the terminal the UI
-/// draws on, killed after [`FETCH_LIMIT`] (SUM-5).
+/// The remote branch the branch `trunk` of the worktree `main` tracks; else why not (SUM-5, SUO-2).
+pub fn upstream(main: &Path, trunk: &str) -> Result<Upstream, String> {
+    // `for-each-ref` reads the branch itself, never a tag of the same name
+    let head = format!("refs/heads/{trunk}");
+    let line = git(
+        main,
+        &[
+            "for-each-ref",
+            "--format=%(upstream) %(upstream:short) %(upstream:remotename) %(upstream:remoteref)",
+            &head,
+        ],
+    )?;
+    let fields: Vec<&str> = line.split_whitespace().collect();
+    let [full, name, remote, base] = fields[..] else {
+        return Err(format!(
+            "{trunk} tracks no remote branch: set its upstream first"
+        ));
+    };
+    Ok(Upstream {
+        full: full.to_string(),
+        name: name.to_string(),
+        remote: remote.to_string(),
+        base: base.strip_prefix("refs/heads/").unwrap_or(base).to_string(),
+    })
+}
+
+/// How long the fetch of SUM-5 and the push of SUO-3 may run before they are killed.
+const REMOTE_LIMIT: Duration = Duration::from_secs(60);
+
+/// Fetches `remote` in the main worktree `main` (SUM-5).
 fn fetch(main: &Path, remote: &str) -> Result<(), String> {
-    let name = format!("git fetch --quiet {remote}");
+    remote_git(main, &["fetch", "--quiet", remote])
+}
+
+/// Runs `git args`, which reaches a remote, in the main worktree `main`, never asking for a password or a passphrase
+/// on the terminal the UI draws on, killed after [`REMOTE_LIMIT`] (SUM-5, SUO-3).
+pub fn remote_git(main: &Path, args: &[&str]) -> Result<(), String> {
+    let name = format!("git {}", args.join(" "));
     let mut command = Command::new("git");
     command
-        .args(["fetch", "--quiet", remote])
+        .args(args)
         .current_dir(main)
         .env("GIT_TERMINAL_PROMPT", "0");
     if std::env::var_os("GIT_SSH_COMMAND").is_none() {
@@ -197,12 +227,12 @@ fn fetch(main: &Path, remote: &str) -> Result<(), String> {
             "ssh -o BatchMode=yes -o ConnectTimeout=10",
         );
     }
-    match bounded::run(&name, &mut command, FETCH_LIMIT)? {
+    match bounded::run(&name, &mut command, REMOTE_LIMIT)? {
         Some((_, _, 0)) => Ok(()),
         Some((_, err, code)) => Err(source::failure(&name, code, &err)),
         None => Err(format!(
             "{name}: no answer after {} s",
-            FETCH_LIMIT.as_secs()
+            REMOTE_LIMIT.as_secs()
         )),
     }
 }

@@ -1,8 +1,8 @@
 //! The citations of the tests (`// spec: ID`, or the comment marker of the test file's language, TRC-12): the test
 //! files of a root, whatever its layout (TRC-9 to TRC-11), the ids each cites and whether it gives the reason of an
-//! internal proof (TRC-6 to TRC-8) and whether its test is turned off (TRC-25), the managed and internal test files
-//! (TRC-1, TRC-5, TRC-14). `check-specs`, `spec-coverage` and `delivered-quality` read them; `name_matches` is also the
-//! file-name glob of `git_diff.rs` (the lock files) and `tools/mod.rs` (the patterns a command acts on).
+//! internal proof (TRC-6 to TRC-8) and whether its test is turned off (TRC-25 to TRC-27), the managed and internal test
+//! files (TRC-1, TRC-5, TRC-14). `check-specs`, `spec-coverage` and `delivered-quality` read them; `name_matches` is
+//! also the file-name glob of `git_diff.rs` (the lock files) and `tools/mod.rs` (the patterns a command acts on).
 
 use super::repo_files;
 use crate::project_table::ProjectTable;
@@ -252,7 +252,7 @@ pub(super) fn citations(
                     i + 1
                 ));
             }
-            if let Some(marker) = skip_marker(rust, &between) {
+            if let Some(marker) = skip_marker(rust, &between, next) {
                 out.push(format!(
                     "{name}:{}: the test of `spec: {}` is skipped by `{marker}`: a skipped test proves no requirement",
                     i + 1,
@@ -271,16 +271,49 @@ pub(super) fn citations(
     cited
 }
 
-/// The marker that turns off the test of a citation, among the lines `between` the citation and its test (TRC-25):
-/// an `#[ignore]` attribute, with or without its reason.
-fn skip_marker<'a>(rust: bool, between: &[&'a str]) -> Option<&'a str> {
-    if !rust {
-        return None;
+/// The decorators that turn off a test in the other stacks, read before any `(` (TRC-26).
+const SKIP_DECORATORS: &[&str] = &[
+    "pytest.mark.skip",
+    "pytest.mark.xfail",
+    "unittest.skip",
+    "unittest.expectedFailure",
+    "Disabled",
+    "Ignore",
+];
+
+/// The calls that declare a turned-off test in the other stacks (TRC-27).
+const SKIP_CALLS: &[&str] = &[
+    "it.skip(",
+    "test.skip(",
+    "describe.skip(",
+    "xit(",
+    "xtest(",
+    "xdescribe(",
+];
+
+/// The marker that turns off the test of a citation, among the lines `between` the citation and its test line `next`:
+/// an `#[ignore]` attribute, with or without its reason, in a `.rs` file (TRC-25); a skip decorator (TRC-26) or a
+/// skip call on the test line (TRC-27) elsewhere.
+fn skip_marker<'a>(rust: bool, between: &[&'a str], next: Option<&'a str>) -> Option<&'a str> {
+    if rust {
+        return between
+            .iter()
+            .find(|l| {
+                l.strip_prefix("#[ignore")
+                    .is_some_and(|rest| rest.trim_start().starts_with([']', '=']))
+            })
+            .copied();
     }
-    between
-        .iter()
-        .find(|l| **l == "#[ignore]" || l.starts_with("#[ignore ="))
-        .copied()
+    let decorator = between.iter().find(|l| {
+        l.strip_prefix('@').is_some_and(|d| {
+            let name = d.split_once('(').map_or(d, |(name, _)| name).trim();
+            SKIP_DECORATORS.contains(&name)
+        })
+    });
+    decorator.copied().or_else(|| {
+        next.and_then(|l| SKIP_CALLS.iter().find(|c| l.starts_with(**c)))
+            .map(|c| c.trim_end_matches('('))
+    })
 }
 
 /// Whether a test file is a managed one, under `.claude/`.

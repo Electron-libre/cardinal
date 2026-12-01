@@ -1,6 +1,6 @@
 ---
 id: TRC
-status: draft
+status: accepted
 adrs: []
 ---
 
@@ -19,7 +19,7 @@ citation gives the reason; one without is a warning. A cited test that is turned
 
 - **TRC-1** (deterministic) For each spec holding requirements cited only by tests under a `src` directory, one of those citations at least giving no reason (TRC-6), the checker must print one warning to stderr naming the spec file, the count and the ids of those requirements, without failing.
 - **TRC-6** (deterministic) The checker must not list in that warning a requirement whose every citation under a `src` directory carries a reason, the text `(internal: <reason>)` after its ids with a reason that is not blank.
-- **TRC-25** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a `.rs` file one of whose attributes between it and its `fn` is `#[ignore]` or opens with `#[ignore =`.
+- **TRC-25** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a `.rs` file one of whose attributes between it and its `fn` is `#[ignore]` or opens with `#[ignore` then `=`, spaces between them aside.
 
 ### Contract
 
@@ -115,9 +115,9 @@ citation gives the reason; one without is a warning. A cited test that is turned
 - (TRC-24) Given `SYN-H1` cited only in `crates/cardinal/src/tests.rs` with `// spec: SYN-H1`, when the checker runs,
   then the boundary warning of `specs/sync.md` names `SYN-H1`.
 
-- (TRC-25) Given `// spec: SYN-1`, then `#[test]`, then `#[ignore]` or `#[ignore = "slow"]`, then `fn t() {}`, when the
-  checker runs, then it fails naming the file, the line and `SYN-1`; given `#[should_panic]` in place of the
-  `#[ignore]`, or an `#[ignore]` above another `fn` of the file, it does not.
+- (TRC-25) Given `// spec: SYN-1`, then `#[test]`, then `#[ignore]`, `#[ignore = "slow"]` or `#[ignore="slow"]`, then
+  `fn t() {}`, when the checker runs, then it fails naming the file, the line and `SYN-1`; given `#[should_panic]` or
+  `#[ignored_by_nothing]` in place of the `#[ignore]`, or an `#[ignore]` above another `fn` of the file, it does not.
 - (TRC-26) Given `# spec: SYN-1`, then `@pytest.mark.skip(reason="slow")` or `@unittest.expectedFailure`, then
   `def test_x():`, when the checker runs, then it fails naming the file, the line and `SYN-1`; given
   `@pytest.mark.skipif(sys.platform == "win32")` or `@pytest.mark.slow`, it does not.

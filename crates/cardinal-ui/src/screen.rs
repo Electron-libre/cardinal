@@ -125,8 +125,14 @@ pub(crate) fn draw_panel(
     let (p, rows) = crate::fit::fit(p, usize::from(area.width.saturating_sub(2)));
     let p = &p;
     let selected = selected.and_then(|line| rows.get(line).cloned());
+    // the last row of the selected issue shown, its first row before it when they do not all fit
+    let height = area.height.saturating_sub(2);
     let scroll = selected.as_ref().map_or(0, |r| {
-        offset(r.end.saturating_sub(1), area.height.saturating_sub(2))
+        let last = r
+            .end
+            .saturating_sub(1)
+            .min(r.start + usize::from(height.max(1)) - 1);
+        offset(last, height)
     });
     let lines: Vec<Line> = p
         .lines
@@ -556,6 +562,39 @@ mod tests {
             .find(|y| row(*y).contains("issue30"))
             .expect("the selected issue is shown");
         assert!(buf[(3, y)].modifier.contains(Modifier::REVERSED));
+    }
+
+    // spec: SUQ-11 (internal: the selection of a screen that needs a real terminal)
+    #[test]
+    fn a_selected_issue_taller_than_the_panel_keeps_its_first_row_shown() {
+        let line = format!(
+            "  a  high  ready  claimed in /{}  session ended",
+            "p".repeat(9)
+        );
+        let at = |w: &str| line.find(w).unwrap();
+        let queue = Panel {
+            title: "Queue".into(),
+            lines: vec![line.clone()],
+            marks: Vec::new(),
+            headings: Vec::new(),
+            failed: false,
+            corner: None,
+            cells: vec![crate::panels::Cells {
+                line: 0,
+                ranges: [
+                    0..3,
+                    at("high")..at("high") + 4,
+                    at("ready")..at("ready") + 5,
+                    at("claimed")..line.len(),
+                ],
+                hang: "     ".to_string(),
+            }],
+        };
+        let area = Rect::new(0, 0, 32, 4);
+        let mut buf = Buffer::empty(area);
+        draw_panel(&queue, area, &mut buf, Some(0), &Theme::default());
+        let row = (0..32).map(|x| buf[(x, 1)].symbol()).collect::<String>();
+        assert!(row.contains("a  high  ready"), "{row}");
     }
 
     // spec: SUQ-11 (internal: the selection of a screen that needs a real terminal)

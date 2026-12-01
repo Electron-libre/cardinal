@@ -65,8 +65,12 @@ fn words(s: &Styled, sep: &str) -> Vec<Styled> {
         word.marks = s
             .marks
             .iter()
-            .filter(|(r, _)| r.start >= range.start && r.end <= range.end)
-            .map(|(r, role)| (r.start - range.start..r.end - range.start, *role))
+            // a mark across parts keeps its role on the bytes of each part it covers
+            .filter(|(r, _)| r.start < range.end && r.end > range.start)
+            .map(|(r, role)| {
+                let (from, to) = (r.start.max(range.start), r.end.min(range.end));
+                (from - range.start..to - range.start, *role)
+            })
             .collect();
         found.push(word);
     }
@@ -117,7 +121,10 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
         // each word after the state while it fits, the others on rows of their own under the stem; a word wider
         // than such a row broken at its spaces
         let room = columns.saturating_sub(width(&c.hang));
+        // the first word after the state starts at one column on every row it fits after it (SUQ-3)
+        let after = stem + priority + state + 6;
         let mut fresh = false;
+        let mut leading = true;
         for word in words(&rest, "  ") {
             let parts = if width(&word.text) > room {
                 words(&word, " ")
@@ -128,16 +135,22 @@ pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
             let broken = parts.len() > 1;
             for (k, part) in parts.into_iter().enumerate() {
                 let sep = if k == 0 { "  " } else { " " };
-                let full = width(&row.text) + sep.len() + width(&part.text) > columns;
+                let start = if leading {
+                    after
+                } else {
+                    width(&row.text) + sep.len()
+                };
+                let full = start + width(&part.text) > columns;
                 if !fresh && (full || (broken && k == 0)) {
                     lines.push(std::mem::replace(&mut row, Styled::plain(c.hang.as_str())));
                     fresh = true;
                 }
                 if !fresh {
-                    row.push(sep);
+                    row.pad(start);
                 }
                 row.append(part);
                 fresh = false;
+                leading = false;
             }
         }
         lines.push(row);
@@ -239,6 +252,46 @@ mod tests {
         let (fitted, rows) = fit(&p, 60);
         assert_eq!(fitted.lines, p.lines);
         assert_eq!(rows, vec![0..1]);
+    }
+
+    // spec: SUQ-11 (internal: the roles are drawn only in a terminal)
+    #[test]
+    fn a_word_broken_at_its_spaces_keeps_its_role() {
+        let path = format!("/{},", "p".repeat(30));
+        let claim = format!("claimed in {path} session ended");
+        let mut p = queue(&[("  a", "high", "ready", &claim, "     ")]);
+        let at = p.lines[0].find("session ended").unwrap();
+        p.marks.push(Mark {
+            line: 0,
+            range: at..at + "session ended".len(),
+            role: Role::Muted,
+        });
+        let (fitted, _) = fit(&p, 50);
+        let muted: Vec<&str> = fitted
+            .marks
+            .iter()
+            .filter(|m| m.role == Role::Muted)
+            .map(|m| &fitted.lines[m.line][m.range.clone()])
+            .collect();
+        assert_eq!(muted.concat().replace(' ', ""), "sessionended");
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn what_follows_the_state_keeps_its_column_on_the_rows_that_fit() {
+        let wide = format!("claimed in /{}", "p".repeat(50));
+        let p = queue(&[
+            ("  a", "high", "ready", "tab", "     "),
+            ("  b", "low", "blocked", "tab", "     "),
+            ("  c", "low", "ready", &wide, "     "),
+        ]);
+        let (fitted, _) = fit(&p, 60);
+        assert_eq!(
+            fitted.lines[0].find("tab"),
+            fitted.lines[1].find("tab"),
+            "{:?}",
+            fitted.lines
+        );
     }
 
     // spec: SUQ-11 (internal: the roles are drawn only in a terminal)

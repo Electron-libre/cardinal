@@ -73,6 +73,10 @@ Out of scope: the worktrees panel, `--print`, shortening the words themselves (c
 2. [x] Move the tests of `panels.rs` to `panels/tests.rs`, no change of behaviour: deliverable 1 brings `panels.rs`
    to 892 lines, over the limit of 800, and a move counts twice, so it gets a deliverable of its own; verified by
    `just check`, `file-size` listing no file. (autonomous)
+3. [x] Fix the findings of the `high` review in SUQ-11: a word broken at its spaces keeps the roles of its parts, the
+   first word after the state keeps its column on the rows where it fits, a selected issue taller than the panel
+   keeps its first row shown; SUQ-11 worded to match; verified by three new unit tests of `fit.rs` and
+   `screen.rs`; makes true SUQ-11. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -122,3 +126,32 @@ lines.
 red: none (a move, no test).
 
 Code review: no findings.
+
+## Summary of deliverable 3
+done: the fixes of the `high` review of the issue in `fit.rs` and `screen.rs`, and SUQ-11 worded to match (the
+column of the first word after the state, the first row of a selected issue taller than the panel).
+
+| check | result |
+|---|---|
+| tests | pass (`just check`) |
+| lint | pass |
+| specs | pass, `steering-ui-queue` `accepted` |
+| docs | n/a, `docs/steering-ui.md` already says it at its level |
+| code review | `high` on the issue: 7 findings, below; `low` on this deliverable: no findings |
+
+red: SUQ-11: `a_word_broken_at_its_spaces_keeps_its_role` found no `muted` word for `sessionended`,
+`what_follows_the_state_keeps_its_column_on_the_rows_that_fit` found `tab` at columns 18 and 20, and
+`a_selected_issue_taller_than_the_panel_keeps_its_first_row_shown` did not show `a  high  ready`.
+
+Code review (`high`, whole issue): 7 findings.
+- fixed: a mark across the parts of a broken word was dropped (`session ended`, `merge pending` lost their role).
+- fixed: a selected issue taller than the panel showed its last row only.
+- fixed: what follows the state lost its column on the rows that fit once another row did not.
+- not filed: `pr #<n>` broken across rows loses its OSC 8 link; it takes a room under the stem narrower than
+  `pr #<n> open` (about 12 columns), no real terminal is that narrow.
+- not filed: `fit` runs several times per frame and clones the panel; no cost measured.
+- not filed: `cut` to 0 columns writes `…`, a mark across the cut of a stem is dropped; the stem keeps half the
+  inner width, and the only mark of a stem (the spinner) is before it.
+- not filed: two spaces inside a worktree path or a branch split it as a word; no such path seen.
+
+The issue is done: SUQ-11 holds on the screen, `--print` unchanged.

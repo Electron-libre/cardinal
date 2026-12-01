@@ -103,6 +103,9 @@ pub(crate) fn render(
 
 /// The areas of `panels` over `area` as [`render`] lays them out, then those of the status line and of the help.
 pub(crate) fn layout(area: Rect, panels: &[Panel], status: &Status) -> std::rc::Rc<[Rect]> {
+    // the rows of each panel fitted to the width of the screen (SUQ-11)
+    let columns = usize::from(area.width.saturating_sub(2));
+    let height = |p: &Panel| height(&crate::fit::fit(p, columns).0);
     let first = panels.first().map_or(0, |p| height(p).min(3));
     let constraints = std::iter::once(Constraint::Min(first))
         .chain(panels.iter().skip(1).map(|p| Constraint::Max(height(p))))
@@ -110,8 +113,8 @@ pub(crate) fn layout(area: Rect, panels: &[Panel], status: &Status) -> std::rc::
     Layout::vertical(constraints).split(area)
 }
 
-/// Draws `p` bordered over `area`, its line `selected` highlighted across the inner width and kept visible, in the
-/// roles of `theme` (SUS-1).
+/// Draws `p` bordered over `area`, fitted to its inner width (SUQ-11), the rows of its line `selected` highlighted
+/// across the inner width and kept visible, in the roles of `theme` (SUS-1).
 pub(crate) fn draw_panel(
     p: &Panel,
     area: Rect,
@@ -119,7 +122,18 @@ pub(crate) fn draw_panel(
     selected: Option<usize>,
     theme: &Theme,
 ) {
-    let scroll = selected.map_or(0, |line| offset(line, area.height.saturating_sub(2)));
+    let (p, rows) = crate::fit::fit(p, usize::from(area.width.saturating_sub(2)));
+    let p = &p;
+    let selected = selected.and_then(|line| rows.get(line).cloned());
+    // the last row of the selected issue shown, its first row before it when they do not all fit
+    let height = area.height.saturating_sub(2);
+    let scroll = selected.as_ref().map_or(0, |r| {
+        let last = r
+            .end
+            .saturating_sub(1)
+            .min(r.start + usize::from(height.max(1)) - 1);
+        offset(last, height)
+    });
     let lines: Vec<Line> = p
         .lines
         .iter()
@@ -143,16 +157,18 @@ pub(crate) fn draw_panel(
         .block(block)
         .scroll((scroll, 0))
         .render(area, buf);
-    // the whole inner row, not only its characters: the paragraph styles the graphemes alone
-    let row = selected
-        .and_then(|line| u16::try_from(line).ok())
-        .and_then(|line| line.checked_sub(scroll))
-        .filter(|row| *row < inner.height);
-    if let Some(row) = row {
-        buf.set_style(
-            Rect::new(inner.x, inner.y + row, inner.width, 1),
-            theme.selected(),
-        );
+    // the whole inner rows, not only their characters: the paragraph styles the graphemes alone
+    for line in selected.into_iter().flatten() {
+        let row = u16::try_from(line)
+            .ok()
+            .and_then(|line| line.checked_sub(scroll))
+            .filter(|row| *row < inner.height);
+        if let Some(row) = row {
+            buf.set_style(
+                Rect::new(inner.x, inner.y + row, inner.width, 1),
+                theme.selected(),
+            );
+        }
     }
 }
 
@@ -252,6 +268,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let panels = [
             panel("Queue", &["> b", "  a"]),
@@ -290,6 +307,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let panels = [panel("Queue"), panel("Worktrees"), panel("Measures")];
         let mut status = Status::default();
@@ -327,6 +345,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let panels = [
             panel("Queue", &["> b", "  a"]),
@@ -361,6 +380,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let ready = crate::panels::Mark {
             line: 0,
@@ -435,6 +455,7 @@ mod tests {
             },
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let ready = |line| crate::panels::Mark {
             line,
@@ -518,6 +539,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let queue = (1..=40).map(|i| format!("  issue{i:02}")).collect();
         let panels = [
@@ -540,6 +562,92 @@ mod tests {
             .find(|y| row(*y).contains("issue30"))
             .expect("the selected issue is shown");
         assert!(buf[(3, y)].modifier.contains(Modifier::REVERSED));
+    }
+
+    // spec: SUQ-11 (internal: the selection of a screen that needs a real terminal)
+    #[test]
+    fn a_selected_issue_taller_than_the_panel_keeps_its_first_row_shown() {
+        let line = format!(
+            "  a  high  ready  claimed in /{}  session ended",
+            "p".repeat(9)
+        );
+        let at = |w: &str| line.find(w).unwrap();
+        let queue = Panel {
+            title: "Queue".into(),
+            lines: vec![line.clone()],
+            marks: Vec::new(),
+            headings: Vec::new(),
+            failed: false,
+            corner: None,
+            cells: vec![crate::panels::Cells {
+                line: 0,
+                ranges: [
+                    0..3,
+                    at("high")..at("high") + 4,
+                    at("ready")..at("ready") + 5,
+                    at("claimed")..line.len(),
+                ],
+                hang: "     ".to_string(),
+            }],
+        };
+        let area = Rect::new(0, 0, 32, 4);
+        let mut buf = Buffer::empty(area);
+        draw_panel(&queue, area, &mut buf, Some(0), &Theme::default());
+        let row = (0..32).map(|x| buf[(x, 1)].symbol()).collect::<String>();
+        assert!(row.contains("a  high  ready"), "{row}");
+    }
+
+    // spec: SUQ-11 (internal: the selection of a screen that needs a real terminal)
+    #[test]
+    fn every_row_of_a_fitted_issue_is_highlighted() {
+        let line = format!("  a  high  ready  claimed in /{}", "p".repeat(10));
+        let at = |w: &str| line.find(w).unwrap();
+        let queue = Panel {
+            title: "Queue".into(),
+            lines: vec![line.clone(), "  b  low   ready".to_string()],
+            marks: Vec::new(),
+            headings: Vec::new(),
+            failed: false,
+            corner: None,
+            cells: vec![
+                crate::panels::Cells {
+                    line: 0,
+                    ranges: [
+                        0..3,
+                        at("high")..at("high") + 4,
+                        at("ready")..at("ready") + 5,
+                        at("claimed")..line.len(),
+                    ],
+                    hang: "     ".to_string(),
+                },
+                crate::panels::Cells {
+                    line: 1,
+                    ranges: [0..3, 5..8, 11..16, 16..16],
+                    hang: "     ".to_string(),
+                },
+            ],
+        };
+        let area = Rect::new(0, 0, 40, 8);
+        let mut buf = Buffer::empty(area);
+        render(
+            area,
+            &mut buf,
+            (&[queue], HELP),
+            Some((0, 0)),
+            &Status::default(),
+            &Theme::default(),
+        );
+        let row = |y: u16| (0..40).map(|x| buf[(x, y)].symbol()).collect::<String>();
+        assert!(row(1).contains("a  high  ready"), "{}", row(1));
+        assert!(row(2).contains("claimed in"), "{}", row(2));
+        assert!(row(3).contains("  b  low   ready"), "{}", row(3));
+        for (y, selected) in [(1, true), (2, true), (3, false)] {
+            assert_eq!(
+                buf[(30, y)].modifier.contains(Modifier::REVERSED),
+                selected,
+                "row {y}"
+            );
+        }
     }
 
     // spec: SUE-1 (internal: the selection of a screen that needs a real terminal)
@@ -568,6 +676,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let panels = [
             panel("Queue", &["> b"]),
@@ -601,6 +710,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let worktrees = (1..=20).map(|i| format!("/ws{i:02}")).collect();
         let panels = [

@@ -110,6 +110,7 @@ pub(crate) fn panels<'a>(
         headings: Vec::new(),
         failed: false,
         corner: None,
+        cells: Vec::new(),
     };
     let mut room = usize::from(area.height / 3).max(1);
     let mut panels = vec![shown[0].clone(), summary(room), shown[1].clone()];

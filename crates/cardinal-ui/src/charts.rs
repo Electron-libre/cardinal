@@ -232,6 +232,7 @@ pub fn panel(chart: &Chart, width: usize) -> Panel {
         headings: Vec::new(),
         failed: false,
         corner: None,
+        cells: Vec::new(),
     }
 }
 
@@ -253,6 +254,7 @@ pub(crate) fn head(p: &Panel) -> Panel {
         headings: Vec::new(),
         failed: p.failed,
         corner: None,
+        cells: Vec::new(),
     }
 }
 
@@ -461,6 +463,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         render_charts(
             area,
@@ -542,6 +545,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let area = Rect::new(0, 0, 140, 30);
         let mut buf = Buffer::empty(area);
@@ -605,6 +609,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         let area = Rect::new(0, 0, 140, rows);
         let mut buf = Buffer::empty(area);
@@ -702,6 +707,7 @@ mod tests {
             headings: Vec::new(),
             failed: false,
             corner: None,
+            cells: Vec::new(),
         };
         assert_eq!(head(&panel).lines, ["measured 09:05"]);
     }

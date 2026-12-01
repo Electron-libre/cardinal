@@ -1,0 +1,325 @@
+//! The issue rows of the queue fitted to the width of the screen (SUQ-11): narrower stems so the priority and the
+//! state stay shown, and what follows the state on rows of their own under the stem when it does not fit after it.
+
+use std::ops::Range;
+
+use ratatui::text::Span;
+
+use crate::panels::Panel;
+use crate::styled::Styled;
+
+/// The display columns of `text`.
+fn width(text: &str) -> usize {
+    Span::raw(text).width()
+}
+
+/// The bytes `range` of the line `n` of `p`, with the words of its marks inside them.
+fn slice(p: &Panel, n: usize, range: &Range<usize>) -> Styled {
+    let mut s = Styled::plain(p.lines[n].get(range.clone()).unwrap_or(""));
+    s.marks = p
+        .marks
+        .iter()
+        .filter(|m| m.line == n && m.range.start >= range.start && m.range.end <= range.end)
+        .map(|m| {
+            (
+                m.range.start - range.start..m.range.end - range.start,
+                m.role,
+            )
+        })
+        .collect();
+    s
+}
+
+/// `s` cut to `columns` display columns, its last one `…` when it is wider.
+fn cut(mut s: Styled, columns: usize) -> Styled {
+    if width(&s.text) <= columns {
+        return s;
+    }
+    let room = columns.saturating_sub(1);
+    let (mut end, mut used) = (0, 0);
+    for (i, c) in s.text.char_indices() {
+        let w = width(c.encode_utf8(&mut [0; 4]));
+        if used + w > room {
+            break;
+        }
+        used += w;
+        end = i + c.len_utf8();
+    }
+    s.text.truncate(end);
+    s.marks.retain(|(r, _)| r.end <= end);
+    s.push("…");
+    s
+}
+
+/// The parts of `s` between the separators `sep`, each with its marks.
+fn words(s: &Styled, sep: &str) -> Vec<Styled> {
+    let mut found = Vec::new();
+    let mut start = 0;
+    for part in s.text.split(sep) {
+        let range = start..start + part.len();
+        start = range.end + sep.len();
+        if part.is_empty() {
+            continue;
+        }
+        let mut word = Styled::plain(part);
+        word.marks = s
+            .marks
+            .iter()
+            // a mark across parts keeps its role on the bytes of each part it covers
+            .filter(|(r, _)| r.start < range.end && r.end > range.start)
+            .map(|(r, role)| {
+                let (from, to) = (r.start.max(range.start), r.end.min(range.end));
+                (from - range.start..to - range.start, *role)
+            })
+            .collect();
+        found.push(word);
+    }
+    found
+}
+
+/// `p` fitted to `columns` display columns (SUQ-11), with the rows each line of `p` takes in it: `p` itself when its
+/// issue rows fit, else its issue rows with narrower stems and what follows their state under them when it does not
+/// fit after it; the other lines as they are.
+pub(crate) fn fit(p: &Panel, columns: usize) -> (Panel, Vec<Range<usize>>) {
+    let fits = p
+        .cells
+        .iter()
+        .all(|c| p.lines.get(c.line).is_none_or(|l| width(l) <= columns));
+    if fits {
+        return (p.clone(), (0..p.lines.len()).map(|n| n..n + 1).collect());
+    }
+    let parts: Vec<[Styled; 4]> = p
+        .cells
+        .iter()
+        .map(|c| [0, 1, 2, 3].map(|k| slice(p, c.line, &c.ranges[k])))
+        .collect();
+    let widest = |k: usize| parts.iter().map(|c| width(&c[k].text)).max().unwrap_or(0);
+    let (priority, state) = (widest(1), widest(2));
+    // the stems leave room to the priority and the state, half the width at least
+    let stem = widest(0).min(
+        columns
+            .saturating_sub(priority + state + 4)
+            .max(columns / 2),
+    );
+    let mut parts = p.cells.iter().zip(parts).peekable();
+    let mut lines: Vec<Styled> = Vec::new();
+    let mut rows = Vec::new();
+    for n in 0..p.lines.len() {
+        let first = lines.len();
+        let Some((c, [s, pr, st, rest])) = parts.next_if(|(c, _)| c.line == n) else {
+            let mut line = slice(p, n, &(0..p.lines[n].len()));
+            line.heading = p.headings.contains(&n);
+            lines.push(line);
+            rows.push(first..lines.len());
+            continue;
+        };
+        let mut row = cut(s, stem);
+        row.pad(stem + 2);
+        row.append(pr);
+        row.pad(stem + priority + 4);
+        row.append(st);
+        // each word after the state while it fits, the others on rows of their own under the stem; a word wider
+        // than such a row broken at its spaces
+        let room = columns.saturating_sub(width(&c.hang));
+        // the first word after the state starts at one column on every row it fits after it (SUQ-3)
+        let after = stem + priority + state + 6;
+        let mut fresh = false;
+        let mut leading = true;
+        for word in words(&rest, "  ") {
+            let parts = if width(&word.text) > room {
+                words(&word, " ")
+            } else {
+                vec![word]
+            };
+            // a broken word starts on a row of its own
+            let broken = parts.len() > 1;
+            for (k, part) in parts.into_iter().enumerate() {
+                let sep = if k == 0 { "  " } else { " " };
+                let start = if leading {
+                    after
+                } else {
+                    width(&row.text) + sep.len()
+                };
+                let full = start + width(&part.text) > columns;
+                if !fresh && (full || (broken && k == 0)) {
+                    lines.push(std::mem::replace(&mut row, Styled::plain(c.hang.as_str())));
+                    fresh = true;
+                }
+                if !fresh {
+                    row.pad(start);
+                }
+                row.append(part);
+                fresh = false;
+                leading = false;
+            }
+        }
+        lines.push(row);
+        rows.push(first..lines.len());
+    }
+    let mut fitted = Panel::styled(p.title.clone(), lines, p.failed);
+    fitted.corner.clone_from(&p.corner);
+    (fitted, rows)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::panels::{Cells, Mark};
+    use crate::theme::Role;
+
+    /// A queue panel of `rows`: each its stem, priority, state and what follows, aligned as SUQ-3 draws them, and
+    /// the hang of its rows under the stem.
+    fn queue(rows: &[(&str, &str, &str, &str, &str)]) -> Panel {
+        let columns = |k: usize| {
+            rows.iter()
+                .map(|r| width([r.0, r.1, r.2][k]))
+                .max()
+                .unwrap_or(0)
+        };
+        let at = [0, columns(0) + 2, columns(0) + columns(1) + 4, 0];
+        let at = [at[0], at[1], at[2], at[2] + columns(2) + 2];
+        let mut lines = Vec::new();
+        let mut cells = Vec::new();
+        for (n, r) in rows.iter().enumerate() {
+            let mut line = Styled::default();
+            let mut ranges: [Range<usize>; 4] = Default::default();
+            for (k, cell) in [r.0, r.1, r.2, r.3].into_iter().enumerate() {
+                if k > 0 && !cell.is_empty() {
+                    line.pad(at[k]);
+                }
+                let start = line.text.len();
+                line.push(cell);
+                ranges[k] = start..line.text.len();
+            }
+            lines.push(line);
+            cells.push(Cells {
+                line: n,
+                ranges,
+                hang: r.4.to_string(),
+            });
+        }
+        Panel {
+            cells,
+            ..Panel::styled("Queue".into(), lines, false)
+        }
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn what_follows_the_state_goes_under_the_stem_when_it_does_not_fit() {
+        let path = "/home/user/Code/project-a-worktree-name";
+        let claim = format!("claimed in {path}");
+        let p = queue(&[
+            ("  a", "high", "ready", &claim, "  │  "),
+            ("  └─ b", "low", "blocked", "tab", "     "),
+        ]);
+        let (fitted, rows) = fit(&p, 60);
+        assert_eq!(rows, vec![0..2, 2..3]);
+        assert_eq!(fitted.lines[0], "  a     high  ready");
+        assert_eq!(fitted.lines[1], format!("  │  {claim}"));
+        assert_eq!(fitted.lines[2], "  └─ b  low   blocked  tab");
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn a_long_stem_is_cut_so_its_priority_and_state_stay_shown() {
+        let stem = format!("  {}", "s".repeat(70));
+        let p = queue(&[(&stem, "medium", "on hold", "", "     ")]);
+        let (fitted, rows) = fit(&p, 60);
+        assert_eq!(rows, vec![0..1]);
+        let line = &fitted.lines[0];
+        assert_eq!(width(line), 60, "{line}");
+        assert!(line.ends_with("…  medium  on hold"), "{line}");
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn a_word_wider_than_a_row_under_the_stem_breaks_at_its_spaces() {
+        let path = format!("/{},", "p".repeat(30));
+        let claim = format!("claimed in {path} session ended");
+        let p = queue(&[("  a", "high", "ready", &claim, "     ")]);
+        let (fitted, rows) = fit(&p, 50);
+        assert_eq!(rows, vec![0..3]);
+        assert_eq!(fitted.lines[0], "  a  high  ready");
+        assert_eq!(fitted.lines[1], format!("     claimed in {path}"));
+        assert_eq!(fitted.lines[2], "     session ended");
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn rows_that_fit_stay_as_they_are() {
+        let p = queue(&[("  a", "high", "ready", "tab", "     ")]);
+        let (fitted, rows) = fit(&p, 60);
+        assert_eq!(fitted.lines, p.lines);
+        assert_eq!(rows, vec![0..1]);
+    }
+
+    // spec: SUQ-11 (internal: the roles are drawn only in a terminal)
+    #[test]
+    fn a_word_broken_at_its_spaces_keeps_its_role() {
+        let path = format!("/{},", "p".repeat(30));
+        let claim = format!("claimed in {path} session ended");
+        let mut p = queue(&[("  a", "high", "ready", &claim, "     ")]);
+        let at = p.lines[0].find("session ended").unwrap();
+        p.marks.push(Mark {
+            line: 0,
+            range: at..at + "session ended".len(),
+            role: Role::Muted,
+        });
+        let (fitted, _) = fit(&p, 50);
+        let muted: Vec<&str> = fitted
+            .marks
+            .iter()
+            .filter(|m| m.role == Role::Muted)
+            .map(|m| &fitted.lines[m.line][m.range.clone()])
+            .collect();
+        assert_eq!(muted.concat().replace(' ', ""), "sessionended");
+    }
+
+    // spec: SUQ-11 (internal: the width of a terminal, which `--print` widens to its longest line)
+    #[test]
+    fn what_follows_the_state_keeps_its_column_on_the_rows_that_fit() {
+        let wide = format!("claimed in /{}", "p".repeat(50));
+        let p = queue(&[
+            ("  a", "high", "ready", "tab", "     "),
+            ("  b", "low", "blocked", "tab", "     "),
+            ("  c", "low", "ready", &wide, "     "),
+        ]);
+        let (fitted, _) = fit(&p, 60);
+        assert_eq!(
+            fitted.lines[0].find("tab"),
+            fitted.lines[1].find("tab"),
+            "{:?}",
+            fitted.lines
+        );
+    }
+
+    // spec: SUQ-11 (internal: the roles are drawn only in a terminal)
+    #[test]
+    fn the_words_keep_their_role_on_their_new_row() {
+        let mut p = queue(&[(
+            "  a",
+            "high",
+            "ready",
+            "merge pending (a-long-branch-name)  pr #12 open  ready to merge",
+            "     ",
+        )]);
+        let line = p.lines[0].clone();
+        let at = line.find("ready to merge").unwrap();
+        p.marks.push(Mark {
+            line: 0,
+            range: at..at + "ready to merge".len(),
+            role: Role::Pass,
+        });
+        let (fitted, _) = fit(&p, 40);
+        let n = fitted
+            .lines
+            .iter()
+            .position(|l| l.contains("ready to merge"))
+            .unwrap();
+        assert!(n > 0);
+        let m = fitted.marks.iter().find(|m| m.line == n).unwrap();
+        assert_eq!(&fitted.lines[n][m.range.clone()], "ready to merge");
+        assert_eq!(m.role, Role::Pass);
+    }
+}

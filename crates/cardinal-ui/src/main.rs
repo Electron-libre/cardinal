@@ -19,6 +19,7 @@ mod clock;
 mod cut;
 mod document;
 mod end;
+mod fit;
 mod help;
 mod keys;
 mod limits;

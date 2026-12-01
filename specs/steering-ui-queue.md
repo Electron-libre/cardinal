@@ -1,6 +1,6 @@
 ---
 id: SUQ
-status: accepted
+status: draft
 adrs: [0030]
 ---
 
@@ -20,12 +20,14 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
 - **SUQ-4** (deterministic) An issue claimed by a session at work must show a mark that turns, and one claimed by a session that waits for the user a mark that stays still, between its tree and its stem, so the eye finds them at once: a claim (STU-1) other than `merge pending` whose session has not ended is waiting when the worktree of STU-7 at the path of the claim waits (STU-13), else at work; no issue has a mark while the worktrees cannot be read (STU-6). On the screen the mark at work is one frame of `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` in `accent`, the next one every 100 ms whether a read ended or not, and the waiting mark `‖` in `warn`; `cardinal-ui --print` writes `⠿` at work and `‖` waiting, so its output stays the same from one run to the next.
 - **SUQ-5** (deterministic) The heading of a section must read apart from the issue rows: `■ ` before its line of SUQ-1, an empty line above every heading but the first of the panel, and on the screen the whole heading in `accent` and bold, the words of SUS-5 it holds (`(on hold)`, `awaits release`) in their own role and bold; `--print` keeps the `■ ` and the empty lines, so its text tells a milestone from an issue without colors.
 - **SUQ-6** (deterministic) On the panels, with the selection in the queue (STU-14) on an issue or on the heading of a milestone, the key `i` must unfold the summary of the selected row and, pressed again, fold it: a panel under the queue, above the worktrees; for an issue, titled with its `title` (its stem when it has none) and holding its `goal` (NXT-19), `no goal` when it is `null`; for a milestone, titled with its name and holding three paragraphs, `state: <state>` (`(none)` when it has none) followed by `, on hold: <reason>` when it is on hold (`, on hold` when the reason is empty), `goal: <goal>` and `why: <why>` (RMP-8), `no goal` and `no why` when they are `null`; the summary is folded when the screen starts, stays unfolded or folded across the reads and the moves of the selection, from an issue to a heading and back, showing the row selected, and is not drawn while the selection is in the worktrees or the queue holds no issue nor heading the selection stops on (an empty queue, or a `next-issue` that cannot be read and no milestone, STU-6); `--print` shows it folded.
-- **SUQ-8** (deterministic) An issue a claim in the state `merge pending` takes must show, after its `merge pending (<branch>)`, the newest pull request whose head is `<branch>` (STU-3) as `pr #<number> open`, `pr #<number> merged` or `pr #<number> closed`, so the user sees whether it awaits a review, was merged on the host or was dropped; nothing when `<branch>` has none, or when the `gh` it runs (the program named by `CARDINAL_UI_GH`, else `gh` on the `PATH`) cannot run, exits non-zero (no remote, not logged in, an error of the host), does not answer within 10 seconds or prints no list it reads, and no error line either, as SUA-10 for zellij.
+- **SUQ-9** (deterministic) On the screen, the `pr #<number>` of SUQ-8 must be an OSC 8 hyperlink to the `url` of that pull request (`ESC ] 8 ; ; <url> ESC \` before it, `ESC ] 8 ; ; ESC \` after it), so a terminal that supports them opens the pull request on a click; `--print` prints it as plain text; the summary of SUQ-6 of such an issue shows `pr: <url>` on a row of its own after its goal, on the screen and in `--print`.
+- **SUQ-8** (deterministic) An issue a claim in the state `merge pending` takes must show, after its `merge pending (<branch>)`, the newest pull request whose head is `<branch>` (STU-3) as `pr #<number> open`, `pr #<number> merged` or `pr #<number> closed`, an open one followed by the state of its pipeline, `pipeline pending`, `ready to merge` or `checks failed` (SUQ-10), so the user sees whether it awaits its checks, can be merged, was merged on the host or was dropped; nothing when `<branch>` has none, or when the `gh` it runs (the program named by `CARDINAL_UI_GH`, else `gh` on the `PATH`) cannot run, exits non-zero (no remote, not logged in, an error of the host), does not answer within 10 seconds or prints no list it reads, and no error line either, as SUA-10 for zellij.
 
 ### Contract
 
 - **SUQ-3** (deterministic) An issue row of the queue must read `> ` for the issue `next-issue` offers, else two spaces, then the tree of SUQ-1 (per level above its own, `│  ` when that level has an issue after it, else three spaces; then `├─ ` when its own level has an issue after it, else `└─ `; nothing at the root), the mark of SUQ-4 and a space when it has one, its stem, its priority (`no priority` when it has none), its state, then what takes it, the pull request of SUQ-8, `tab` (STU-10) and the words of SUQ-2, separated by two spaces; the priority, the state and what follows it each start at one display column on every issue row of the panel, that of the longest cell before it plus two.
 - **SUQ-7** (deterministic) The summary of SUQ-6 must show its text (the goal of an issue, the paragraphs of a milestone) wrapped at the words to the inner width of its panel, a word wider than that cut across the rows, each paragraph from a row of its own, on the rows it needs plus its two borders, at most a third of the height of the screen and no more than the other panels, the status line and the help leave it (one row of text at least), its last row ending with `…` when the text needs more, the queue keeping the other rows.
+- **SUQ-10** (deterministic) The pull request of SUQ-8 must be read with `gh pr list --head <branch> --state all --json number,state,url,statusCheckRollup --limit 1`, and the checks of its `statusCheckRollup` folded into one state: `checks failed` when a check run has the `conclusion` `FAILURE`, `CANCELLED`, `TIMED_OUT`, `ACTION_REQUIRED` or `STARTUP_FAILURE`, or a status context the `state` `FAILURE` or `ERROR`; else `pipeline pending` when a check run has a `status` other than `COMPLETED`, or a status context the `state` `PENDING` or `EXPECTED`; else `ready to merge`, every check passed (`SUCCESS`, `NEUTRAL`, `SKIPPED`) or none. On the screen `ready to merge` is drawn in the role `pass`, `checks failed` in `fail` and `pipeline pending` in `info` (SUS-1).
 
 ## Scenarios
 
@@ -47,8 +49,8 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   from a row of its own; when they press `↓` to its first issue, it reads the title and the goal of that issue.
 - **SUQ-H5** (happy; SUQ-8) Given `a` claimed `merge pending` on the branch `a` whose pull request `#12` is open, and
   `b` claimed `merge pending` on `b` whose pull request `#13` was merged on the host, when the user runs
-  `cardinal-ui --print`, then the row of `a` reads `merge pending (a)  pr #12 open` and that of `b` `merge pending
-  (b)  pr #13 merged`.
+  `cardinal-ui --print`, then the row of `a` reads `merge pending (a)  pr #12 open  ready to merge` once its checks
+  passed and that of `b` `merge pending (b)  pr #13 merged`.
 
 - (SUQ-1) Given an open issue whose only dependency is closed, then it is at the root of its section.
 - (SUQ-1) Given `x` of milestone `Two` that depends on the open `a` of `One`, then `x` is at the root of `Two` with
@@ -93,6 +95,12 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   queue shows no error line.
 - (SUQ-8) Given a `gh` that does not answer, then the queue is drawn after 10 seconds with no `pr #`.
 - (SUQ-8) Given a claim that is not `merge pending`, then `gh` is not run for its branch.
+- (SUQ-10) Given an open pull request with a check run `IN_PROGRESS` and one `FAILURE`, then its row reads `pr #12
+  open  checks failed`; with one `IN_PROGRESS` and one `SUCCESS`, `pr #12 open  pipeline pending`; with an empty
+  `statusCheckRollup`, `pr #12 open  ready to merge`.
+- (SUQ-10) Given a merged pull request whose checks failed, then its row reads `pr #13 merged`, no state of pipeline.
+- (SUQ-9) Given `a` selected with its pull request `#12` at `https://host/o/r/pull/12`, when the user presses `i`,
+  then the summary shows `pr: https://host/o/r/pull/12`; `--print` shows `pr #12` with no escape sequence.
 
 ## Non-goals
 
@@ -101,8 +109,8 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   its `waiting since` already reads the wait.
 - Telling a wait without the mark of SWT-3: in a project that turns off the `session-wait` hooks, a live claim reads
   at work.
-- Acting on a pull request (review, open, merge on the host) or showing its checks and reviews: the queue only reads
-  its state.
+- Acting on a pull request (review, open, merge on the host) or showing each of its checks and its reviews: the queue
+  only reads its state and the one state of its pipeline.
 - Folding a section or a subtree, drawing an issue under several parents, or showing the closed issues an open one
   depends on.
 - The goal of an issue as the branch of a linked worktree words it: the summary reads the issue file of the work tree

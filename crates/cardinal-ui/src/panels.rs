@@ -172,6 +172,15 @@ fn pull_role(state: &str) -> Role {
     }
 }
 
+/// The role of the state of a pipeline (SUQ-10): passed passes, failed fails, pending informs.
+fn pipeline_role(pipeline: crate::pulls::Pipeline) -> Role {
+    match pipeline {
+        crate::pulls::Pipeline::Passed => Role::Pass,
+        crate::pulls::Pipeline::Failed => Role::Fail,
+        crate::pulls::Pipeline::Pending => Role::Info,
+    }
+}
+
 /// The role of the state of an issue (NXT-19), none for another one.
 fn state_role(state: &str) -> Option<Role> {
     match state {
@@ -219,6 +228,11 @@ fn cells(
     if let Some(pull) = &i.pull {
         let mut line = Styled::plain(format!("pr #{} ", pull.number));
         line.mark(pull.state, pull_role(pull.state));
+        // the pipeline of a pull request still open (SUQ-10)
+        if pull.state == "open" {
+            line.push("  ");
+            line.mark(pull.pipeline.words(), pipeline_role(pull.pipeline));
+        }
         words.push(line);
     }
     if i.tab {

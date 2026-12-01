@@ -133,4 +133,31 @@ mod tests {
             ("s".to_string(), String::new())
         );
     }
+
+    // spec: SUO-1 (internal: the selection moves only in a screen that needs a real terminal)
+    #[test]
+    fn u_opens_the_pull_request_of_an_issue_of_the_queue_never_a_heading_nor_a_worktree() {
+        use crate::keys::tests::queue;
+        use crate::keys::{job, Action, Focus, Selection, Task};
+        let v = queue(&["#One", "a", "#Two", "c"], &[0, 1, 3, 4]);
+        let at = |focus, row| Selection {
+            focus,
+            row,
+            worktree: 0,
+        };
+        let refused = Err("u acts on an issue of the queue: select one".to_string());
+        assert_eq!(job(&Action::OpenPr, at(Focus::Queue, 2), Some(&v)), refused);
+        assert_eq!(
+            job(&Action::OpenPr, at(Focus::Worktrees, 3), Some(&v)),
+            refused
+        );
+        assert_eq!(
+            job(&Action::OpenPr, at(Focus::Queue, 3), Some(&v)),
+            Ok(Some((
+                Task::OpenPr,
+                "opening the pull request of c…".to_string(),
+                "c".to_string()
+            )))
+        );
+    }
 }

@@ -26,8 +26,11 @@ pub enum Row {
 /// Why `s` and `f` act on nothing with the selection on a milestone (STU-14).
 const ON_A_MILESTONE: &str = "s and f act on an issue: select one";
 
-/// Why `w` runs nothing off an issue of the queue (SUR-1).
-const REVIEW_AN_ISSUE: &str = "w acts on an issue of the queue: select one";
+/// Why `w` or `u` runs nothing off an issue of the queue (SUR-1, SUO-1).
+fn an_issue(action: &Action) -> String {
+    let key = if *action == Action::OpenPr { 'u' } else { 'w' };
+    format!("{key} acts on an issue of the queue: select one")
+}
 
 /// Why `c` acts on nothing with the selection on an issue or a worktree (SUA-19).
 const NOT_A_MILESTONE: &str = "c acts on a milestone: select its heading";
@@ -128,6 +131,8 @@ pub enum Action {
     Merge,
     /// `w`: starts the review of the open pull request of the selected issue (SUR-1).
     Review,
+    /// `u`: pushes the branch of the selected issue and opens its pull request (SUO-1).
+    OpenPr,
     End,
     EndMerged,
     Release,
@@ -160,6 +165,7 @@ pub enum Task {
     Start,
     Merge,
     Review,
+    OpenPr,
     End,
     EndMerged,
     Release,
@@ -174,6 +180,7 @@ pub(crate) fn task(action: &Action, stem: &str) -> Option<(Task, String)> {
         Action::Start => Some((Task::Start, format!("starting {stem}…"))),
         Action::Merge => Some((Task::Merge, format!("merging {stem}…"))),
         Action::Review => Some((Task::Review, format!("starting the review of {stem}…"))),
+        Action::OpenPr => Some((Task::OpenPr, format!("opening the pull request of {stem}…"))),
         Action::End => Some((Task::End, format!("ending {stem}…"))),
         Action::EndMerged => Some((Task::EndMerged, "ending the merged worktrees…".to_string())),
         Action::Release => Some((Task::Release, "starting the release…".to_string())),
@@ -212,11 +219,11 @@ pub(crate) fn job(
         (Action::Start | Action::Merge, Focus::Worktrees) => {
             return Err("s and f act on the queue: Tab to it".to_string())
         }
-        (Action::Review, Focus::Queue) => match v.rows.get(sel.row) {
-            Some(Row::Milestone(_)) => return Err(REVIEW_AN_ISSUE.to_string()),
+        (Action::Review | Action::OpenPr, Focus::Queue) => match v.rows.get(sel.row) {
+            Some(Row::Milestone(_)) => return Err(an_issue(action)),
             _ => v.stem(sel.row).map(str::to_string),
         },
-        (Action::Review, Focus::Worktrees) => return Err(REVIEW_AN_ISSUE.to_string()),
+        (Action::Review | Action::OpenPr, Focus::Worktrees) => return Err(an_issue(action)),
         (Action::End, Focus::Worktrees) => match v.worktrees.get(sel.worktree) {
             Some((path, None)) => return Err(format!("{path}: detached, no issue to end")),
             Some((_, Some(branch))) => Some(branch.clone()),
@@ -253,6 +260,7 @@ pub fn action(key: &KeyEvent) -> Action {
         KeyCode::Char('s') => Action::Start,
         KeyCode::Char('f') => Action::Merge,
         KeyCode::Char('w') => Action::Review,
+        KeyCode::Char('u') => Action::OpenPr,
         KeyCode::Char('e') => Action::End,
         KeyCode::Char('E') => Action::EndMerged,
         KeyCode::Char('v') => Action::Release,

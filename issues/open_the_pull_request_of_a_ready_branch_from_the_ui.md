@@ -53,8 +53,8 @@ rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends 
 2. [x] `cardinal-ui --open-pr <stem>` in a new `open_pr.rs` (refusals, push, `gh pr create`, a `pulls` read that
    tells "none" from "gh failed"); verified by `tests/open_pr.rs` (a bare remote, a fake `gh`); makes true SUO-2,
    SUO-3, STU-3. (autonomous)
-3. [ ] The key `u`, its help line and palette entry, run as a task; verified by the tests of `keys`, `help.rs`,
-   `palette.rs` and a `--print` of the help line; makes true SUO-1, SUA-6, SUA-15, SUP-1.
+3. [x] The key `u`, its help line and palette entry, run as a task; verified by the tests of `keys`, `help.rs`,
+   `palette.rs` and a `--print` of the help line; makes true SUO-1, SUA-6, SUA-15, SUP-1. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -99,4 +99,24 @@ rebase, a fetch, updating an open pull request. Requirements: SUO (new), amends 
   `--open-pr` unknown).
 - Code review: no findings.
 - not verified: a real `gh` and a real host (fakes and a local bare remote only).
+- decisions needed: none.
+
+## Deliverable 3: the key `u`
+- done: `u` on a `merge pending` issue with no pull request read, or only a closed one, runs the opening of
+  deliverable 2 as a task (`opening the pull request of <stem>…`); `u pull request` on the help line after `w review`
+  and in the palette; `u` off an issue of the queue says `u acts on an issue of the queue: select one` (shared with
+  `w`); SUO, STU, SUA and SUP `accepted`; docs: the keys, the merge back and the command line of
+  `docs/steering-ui.md`.
+
+| check | result |
+|---|---|
+| tests | `help.rs`, `palette.rs`, `keys/tests.rs`, `open_pr.rs` and `tests/print_help.rs` pass |
+| lint, project check | pass |
+| specs | `check-specs`: no line on the specs changed |
+| docs | updated |
+| code review | see below |
+
+- red: SUO-1: the tests failed to compile (`help::Keys` has no field `open_pr`, no `Action::OpenPr`).
+- Code review: no findings.
+- not verified: the key pressed in a real terminal (`--print` and the internal tests only).
 - decisions needed: none.

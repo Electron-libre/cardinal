@@ -1,6 +1,6 @@
 ---
 id: SUO
-status: draft
+status: accepted
 adrs: [0022, 0038]
 ---
 

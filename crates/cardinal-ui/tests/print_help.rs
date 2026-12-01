@@ -64,7 +64,7 @@ fn a_working_claim_whose_session_ended_offers_its_start_and_a_live_one_nothing()
     }
 }
 
-// spec: SUA-15
+// spec: SUA-15, SUO-1
 #[test]
 fn a_merge_pending_issue_offers_its_merge_and_the_keys_of_the_whole_project_stay_off_the_line() {
     let p = project();
@@ -81,14 +81,14 @@ fn a_merge_pending_issue_offers_its_merge_and_the_keys_of_the_whole_project_stay
     let (_, out, _) = ui_in(&p.repo, &cardinal, Some(&zellij), &["--print"]);
     assert_eq!(
         help(&out),
-        ": commands  ↑↓ select  tab panel  q quit  i summary  f merge",
+        ": commands  ↑↓ select  tab panel  q quit  i summary  f merge  u pull request",
         "{out}"
     );
     // the release, the end of the merged worktrees and the review of the priorities are in the palette (SUP-1)
     let (_, out, _) = ui(&p.repo, &cardinal, &["--print"]);
     assert_eq!(
         help(&out),
-        ": commands  ↑↓ select  tab panel  q quit  i summary  f merge",
+        ": commands  ↑↓ select  tab panel  q quit  i summary  f merge  u pull request",
         "{out}"
     );
 }

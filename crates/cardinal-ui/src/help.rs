@@ -13,17 +13,18 @@ use crate::source::{State, Taken};
 const ALWAYS: &str = ": commands  ↑↓ select  tab panel  q quit";
 
 /// The actions of the keys that act on what is selected, the only ones the help line lists besides `ALWAYS`.
-const OF_THE_SELECTION: [Action; 7] = [
+const OF_THE_SELECTION: [Action; 8] = [
     Action::Summary,
     Action::Next,
     Action::Start,
     Action::Merge,
     Action::Review,
+    Action::OpenPr,
     Action::End,
     Action::Cut,
 ];
 
-/// The keys of the tasks that would act in a read (SUA-1, SUM-1, SUR-1, SUA-4, SUA-16, SUA-23, SUE-1, SUE-2).
+/// The keys of the tasks that would act in a read (SUA-1, SUM-1, SUR-1, SUO-1, SUA-4, SUA-16, SUA-23, SUE-1, SUE-2).
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Keys {
     /// For each row of the queue: whether `s` would start its issue (SUA-1), never on a milestone.
@@ -33,6 +34,9 @@ pub struct Keys {
     /// For each row of the queue: whether `w` would start the review of its pull request, in zellij one `merge
     /// pending` whose pull request reads `open` (SUR-1).
     pub review: Vec<bool>,
+    /// For each row of the queue: whether `u` would open its pull request, one `merge pending` with no pull request
+    /// read or only a closed one (SUO-1).
+    pub open_pr: Vec<bool>,
     /// For each row of the queue: whether `c` would cut its milestone, in zellij one `shaped` or `idea` (SUA-19).
     pub cut: Vec<bool>,
     /// For each worktree, in the order of its panel: whether its row reads `merged`, so `e` would end it (SUE-1).
@@ -73,10 +77,15 @@ impl Keys {
                 && merge(row)
                 && issue(row).is_some_and(|i| i.pull.as_ref().is_some_and(|p| p.state == "open"))
         };
+        let open_pr = |row| {
+            merge(row)
+                && issue(row).is_some_and(|i| i.pull.as_ref().is_none_or(|p| p.state == "closed"))
+        };
         Self {
             start: rows.iter().map(start).collect(),
             merge: rows.iter().map(merge).collect(),
             review: rows.iter().map(review).collect(),
+            open_pr: rows.iter().map(open_pr).collect(),
             cut: rows.iter().map(|r| zellij && cuttable(state, r)).collect(),
             merged: state
                 .worktrees
@@ -123,6 +132,11 @@ pub(crate) fn offered(v: &View, sel: Selection, busy: bool) -> Vec<(&'static str
             queue && at(&keys.review, sel.row),
             "w review",
             Action::Review,
+        ),
+        (
+            queue && at(&keys.open_pr, sel.row),
+            "u pull request",
+            Action::OpenPr,
         ),
         (
             !queue && at(&keys.merged, sel.worktree),
@@ -198,6 +212,7 @@ mod tests {
             start: vec![true, false],
             merge: vec![false, true],
             review: Vec::new(),
+            open_pr: Vec::new(),
             cut: Vec::new(),
             merged: vec![false, true, false],
             release: false,
@@ -235,6 +250,7 @@ mod tests {
             start: vec![false],
             merge: vec![true],
             review: Vec::new(),
+            open_pr: Vec::new(),
             cut: Vec::new(),
             merged: vec![false, true],
             release: false,
@@ -268,6 +284,7 @@ mod tests {
             start: vec![false, true],
             merge: vec![false, false],
             review: Vec::new(),
+            open_pr: Vec::new(),
             cut: vec![true, false],
             ..Keys::default()
         };
@@ -329,9 +346,10 @@ mod tests {
         assert_eq!(Keys::of(&s, &rows, false).cut, [false; 4], "outside zellij");
     }
 
-    // spec: SUR-1 (internal: a pull request merged or not read, on the data of a read rather than a host)
+    // spec: SUR-1, SUO-1 (internal: a pull request merged or not read, on the data of a read rather than a host)
     #[test]
-    fn w_reviews_only_an_open_pull_request_in_zellij() {
+    fn w_reviews_only_an_open_pull_request_in_zellij_and_u_opens_one_where_none_is_open_or_merged()
+    {
         use crate::source::{Issue, Milestones, Queue};
         let pending = |state: &'static str, pull: bool| Issue {
             stem: "b".into(),
@@ -379,6 +397,14 @@ mod tests {
             [false],
             "no pull request read"
         );
+        let open_pr = |issue| Keys::of(&state(issue), &rows, false).open_pr;
+        assert_eq!(open_pr(pending("open", false)), [true], "none read");
+        assert_eq!(open_pr(pending("closed", true)), [true]);
+        assert_eq!(open_pr(pending("open", true)), [false]);
+        assert_eq!(open_pr(pending("merged", true)), [false]);
+        let mut ready = pending("open", false);
+        ready.taken = None;
+        assert_eq!(open_pr(ready), [false], "not merge pending");
     }
 
     // spec: SUA-15 (internal: a task runs only in a screen that needs a real terminal)
@@ -389,6 +415,7 @@ mod tests {
             start: vec![true],
             merge: vec![true],
             review: vec![true],
+            open_pr: vec![true],
             cut: Vec::new(),
             merged: vec![false, true],
             release: true,
@@ -398,6 +425,10 @@ mod tests {
         assert_eq!(
             line(&v, Selection::default(), true),
             ": commands  ↑↓ select  tab panel  q quit  i summary"
+        );
+        assert_eq!(
+            line(&v, Selection::default(), false),
+            ": commands  ↑↓ select  tab panel  q quit  i summary  s start  f merge  w review  u pull request"
         );
     }
 

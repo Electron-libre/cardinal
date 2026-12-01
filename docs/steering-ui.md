@@ -115,6 +115,10 @@ What happens once the agent closes an issue on its branch depends on `merge_back
 | `"pull-request"` (default) | `merge pending` and `pr #<n> open`, until the host merged the pull request | `w` on the issue: review the pull request in a tab of its worktree, then type `/merge-pull-request` there; once it reads `pr #<n> merged`, `f` on the issue pulls the trunk from its remote and cleans up, or `e` on its worktree (`Tab` moves to the worktrees panel) once the trunk holds it |
 | `"local"` | `merge pending` | `f` on the issue: the screen fast-forwards the trunk of the main worktree to the branch, rebased first when another issue was merged since, then cleans up |
 
+An issue `merge pending` with no pull request (its session found no `gh` or no remote, or the project merges back
+locally but wants this branch reviewed on the host): `u` on the issue pushes its branch and opens its pull request, then
+`w` as above.
+
 `f` refuses, saying why on the status line, when the main worktree is dirty or detached, a live session holds it, the
 rebase meets a conflict it cannot settle, or the project check fails on the rebased branch.
 
@@ -170,6 +174,7 @@ trends with their sample, never a pass or a fail: [`skill:evaluate-harness`](eva
 | `s` | a ready issue, in zellij | start its session in a worktree and a tab, or resume one that ended |
 | `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host, then clean up |
 | `w` | an issue `merge pending` whose pull request is open, in zellij | review the pull request in a tab of its worktree |
+| `u` | an issue `merge pending` with no pull request, or only a closed one | push its branch and open its pull request to the trunk |
 | `e` | a merged worktree | end its session and tab, remove the worktree and its branch |
 | `E` | any | `e` on every merged worktree |
 | `c` | a milestone `shaped` or `idea`, in zellij | cut it into issues in a tab |
@@ -195,7 +200,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | `--start <stem>` | `s` (from a shell of the zellij session) |
 | `--merge <stem>` | `f` |
 | `--review <stem>` | `w` |
-| `--open-pr <stem>` | pushes the branch of a `merge pending` issue and opens its pull request |
+| `--open-pr <stem>` | `u` |
 | `--end <stem>`, `--end-merged` | `e`, `E` |
 | `--release`, `--prioritize`, `--audit`, `--cut <milestone>` | `v`, `p`, `a`, `c` |
 
@@ -400,7 +405,7 @@ mark) or a dirty worktree. The end of the worktree (`e`) closes that tab too.
 
 ### Pull request of a ready branch
 
-`cardinal-ui --open-pr <stem>`, on an issue closed on its branch (`merge pending`) that has no pull request, or only a
+`u` on an issue of the queue, or `cardinal-ui --open-pr <stem>`, on an issue closed on its branch (`merge pending`) that has no pull request, or only a
 closed one, pushes that branch to the remote the trunk tracks (`git push -u`, no prompt, 60 s) then opens its pull
 request to the trunk with `gh pr create`: titled after the issue, its body the `- done:` items of its tracking; the
 line names the URL. It serves the branch whose issue session could not open it (no `gh`, no remote, a project that
@@ -411,13 +416,14 @@ open or merged, or a `gh` that cannot list them; a failed `gh pr create` is name
 
 ### Help line, palette and status line
 
-`s`, `f`, `w`, `e`, `c`, `E`, `v`, `p` and `a` start nothing, and show no refusal, while a start, a merge, an end, a
-release start, a review start, an audit start or a cut start runs, and `q` then quits once it ended, printing the
+`s`, `f`, `w`, `u`, `e`, `c`, `E`, `v`, `p` and `a` start nothing, and show no refusal, while a start, a merge, an end, a
+release start, a review start, the opening of a pull request, an audit start or a cut start runs, and `q` then quits once it ended, printing the
 result of that task.
 
 The help line under the panels offers `: commands`, the arrows, `Tab` and `q`, then `i` on an issue or a milestone of
 the queue, `n` while the issue `next-issue` offers is not selected, and only the keys of the tasks that would act on
-what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending`, `w` on one whose pull request is open (in zellij), `e` on a merged
+what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending`, `w` on one whose pull request is open (in zellij), `u` on one with
+no pull request or only a closed one, `e` on a merged
 worktree, `c` on a milestone it would cut (in zellij), none of them while a task runs; a key it leaves out still
 refuses with its reason when pressed, and `--print` shows the line of the issue the screen opens on. The keys that act
 whatever the selection (`E` while a worktree is merged, `v` while a milestone awaits its release in zellij, `p` while

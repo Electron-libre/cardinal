@@ -50,6 +50,7 @@ fn the_arrows_and_j_k_move_the_selection_and_s_starts() {
 fn f_merges_the_selected_issue() {
     assert_eq!(action(&press(KeyCode::Char('f'))), Action::Merge);
     assert_eq!(action(&press(KeyCode::Char('w'))), Action::Review);
+    assert_eq!(action(&press(KeyCode::Char('u'))), Action::OpenPr);
     assert_eq!(
         task(&Action::Merge, "foo").map(|(_, s)| s),
         Some("merging foo…".to_string())

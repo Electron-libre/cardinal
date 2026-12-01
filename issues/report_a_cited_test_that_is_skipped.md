@@ -65,6 +65,9 @@ on a sibling, a way out for a legitimately ignored test (none observed).
 3. [x] Instruction: one line in step 3.3 of `files/.claude/skills/issue-workflow/SKILL.md` ("never skip, weaken or
    delete a test to reach green; a wrong test is a decision for the user"), absent from the Claude Code system
    prompt (ADR 0037); `just sync`; verified by `just check-cardinal` (autonomous).
+4. [x] Final review fixes: a skip marker among other markers on its line, or after a decorator whose arguments span
+   lines (TRC-13, TRC-25, TRC-26 reworded); the Intent keeps the managed tests and the happy paths; doc comments;
+   verified by `check_specs_skipped.rs` (autonomous).
 
 ## Decisions
 - Mode: autonomous
@@ -100,3 +103,28 @@ on a sibling, a way out for a legitimately ignored test (none observed).
 - checks: tests ok, lint ok, specs ok, docs ok, `just check-cardinal` ok.
 - red: none (an instruction, no test).
 - Code review: no findings.
+
+## Deliverable 4 (the `high` review of `ec0a6d01..HEAD`)
+- done: a skip marker is read among the other attributes or decorators of its line and past a trailing comment, and
+  past a decorator whose parentheses span lines (TRC-13 skips those lines too); the Intent names the managed tests and
+  the happy paths again; the doc comment of `citations()` names the skip problem; a non-goal lists the other
+  spellings of a skip.
+- checks: tests ok, lint ok, specs ok, docs ok (spec, doc comments; `update-docs` on `ec0a6d01..HEAD`: nothing else
+  names the problems of `check-specs`).
+- red: TRC-25, TRC-26: `#[test] #[ignore]`, `@pytest.mark.skip  # flaky` and a multi-line `@pytest.mark.parametrize(`
+  above `@pytest.mark.skip` passed.
+- Code review (`high`): 7 findings.
+  - multi-line decorator hides a skip: fixed.
+  - several markers on a line, trailing comment: fixed.
+  - aliases, qualified names, chained calls: a non-goal of the spec.
+  - `spec-coverage` counts a skipped citation as coverage: not filed: no case, the check already fails on it.
+  - a misplaced and skipped citation gives two problems: kept, both are true.
+  - doc comment of `citations()`: fixed.
+  - Intent lost the managed tests and the happy paths: fixed.
+- Code review (`low` of the fixes): 2 findings.
+  - a comment naming `#[ignore]` or a skip decorator was read as one: fixed, only attribute and decorator lines are
+    read.
+  - a `(` inside a quoted string of a decorator kept the parentheses open: fixed, quoted text is not counted.
+  - not verified: these two cases were tested after their fix, not red first.
+- Code review (`low` of those fixes): 1 finding: a trailing comment of a decorator counted its parentheses and
+  quotes: fixed, the count stops at an unquoted `#` or `//`.

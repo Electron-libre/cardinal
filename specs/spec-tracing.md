@@ -10,8 +10,10 @@ adrs: []
 
 A requirement is proven by a test that drives the program from its boundary (command line, files, exit code,
 output), so the spec and its tests survive a rewrite of the code. `check-specs` tells such a test from an internal one
-by where it sits: under a `src` directory, a test calls the code from inside. An internal proof is accepted when its
-citation gives the reason; one without is a warning. A cited test that is turned off proves nothing.
+by where it sits: under a `src` directory, a test calls the code from inside; under `.claude/`, a managed test drives
+the boundary. An internal proof is accepted when its
+citation gives the reason; one without is a warning. The happy paths that open the scenarios are cited like the
+requirements. A cited test that is turned off proves nothing.
 
 ## Requirements
 
@@ -19,7 +21,7 @@ citation gives the reason; one without is a warning. A cited test that is turned
 
 - **TRC-1** (deterministic) For each spec holding requirements cited only by tests under a `src` directory, one of those citations at least giving no reason (TRC-6), the checker must print one warning to stderr naming the spec file, the count and the ids of those requirements, without failing.
 - **TRC-6** (deterministic) The checker must not list in that warning a requirement whose every citation under a `src` directory carries a reason, the text `(internal: <reason>)` after its ids with a reason that is not blank.
-- **TRC-25** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a `.rs` file one of whose attributes between it and its `fn` is `#[ignore]` or opens with `#[ignore` then `=`, spaces between them aside.
+- **TRC-25** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a `.rs` file one of whose attribute lines between it and its `fn` holds `#[ignore]`, or `#[ignore` then `=`, spaces between them aside.
 
 ### Contract
 
@@ -33,7 +35,7 @@ citation gives the reason; one without is a warning. A cited test that is turned
 - **TRC-10** (deterministic) The checker must not read the `.rs` files under a directory named like one of the `skipped_dirs` of `.claude/cardinal.toml`.
 - **TRC-11** (deterministic) When `.claude/cardinal.toml` sets `spec_files`, the checker must read, instead of the `.rs` files, the files whose name matches one of its patterns, with the exclusions of TRC-9 and TRC-10; a pattern matches the file name alone, `*` standing for any run of characters and every other character for itself.
 - **TRC-12** (deterministic) The checker must read as a citation a line whose trimmed text starts with the line-comment marker of its file's extension followed by ` spec:`: `//` for `rs`, `ts`, `tsx`, `js`, `jsx`, `mjs`, `cjs`, `go`, `java`, `kt`, `kts`, `scala`, `swift`, `c`, `cc`, `cpp`, `h`, `hpp`, `cs`, `dart` and `php`; `#` for `py`, `sh`, `bash`, `zsh`, `bats`, `rb`, `pl`, `r` (either case), `ex`, `exs` and `nix`; `--` for `lua`, `sql`, `hs` and `elm`; `;`, once or more, for `clj`, `cljs`, `lisp`, `el`, `scm` and `rkt`; any of the four for another extension.
-- **TRC-13** (deterministic) The checker must report as a problem, naming its file and line, a citation of a file other than a `.rs` one whose next line, past the comment lines (any marker of TRC-12) and the decorator lines (trimmed text starting with `@`), is blank or missing; a citation of a `.rs` file keeps the rule of `specs/README.md`, a `fn` past the attributes and comments.
+- **TRC-13** (deterministic) The checker must report as a problem, naming its file and line, a citation of a file other than a `.rs` one whose next line, past the comment lines (any marker of TRC-12) and the decorator lines (trimmed text starting with `@`, with the lines that follow up to the `)` closing its open parentheses), is blank or missing; a citation of a `.rs` file keeps the rule of `specs/README.md`, a `fn` past the attributes and comments.
 - **TRC-14** (deterministic) When `.claude/cardinal.toml` sets `internal_dirs`, the checker must count as calling the code from inside (TRC-1 to TRC-6) the tests under a directory named like one of its entries, instead of those under a `src` directory.
 - **TRC-15** (deterministic) The checker must report as a problem a pattern of `spec_files` or an entry of `internal_dirs` that holds a `/` or a `\`, naming it.
 - **TRC-16** (deterministic) The checker must report as a problem a `spec_files` or an `internal_dirs` of `.claude/cardinal.toml` that is not a list of strings, naming the key.
@@ -45,7 +47,7 @@ citation gives the reason; one without is a warning. A cited test that is turned
 - **TRC-22** (deterministic) The checker must read a citation of a happy path id as citing that happy path, not as an unknown id.
 - **TRC-23** (deterministic) The checker must report as a problem, naming the file and the id, a happy path of an `accepted` spec that no test cites.
 - **TRC-24** (deterministic) The checker must list in the warning of TRC-1 a happy path cited only by tests under a `src` directory, one of those citations at least giving no reason, as it lists such a requirement.
-- **TRC-26** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a file other than a `.rs` one when one of the decorator lines past it (TRC-13) names, before any `(`, `pytest.mark.skip`, `pytest.mark.xfail`, `unittest.skip`, `unittest.expectedFailure`, `Disabled` or `Ignore`.
+- **TRC-26** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a file other than a `.rs` one when one of the decorator lines past it (TRC-13) holds a decorator whose name, ended by a `(` or a space, is `pytest.mark.skip`, `pytest.mark.xfail`, `unittest.skip`, `unittest.expectedFailure`, `Disabled` or `Ignore`.
 - **TRC-27** (deterministic) The checker must report as a problem, naming its file, its line and its ids, a citation of a file other than a `.rs` one whose test line (TRC-13) opens with `it.skip(`, `test.skip(`, `describe.skip(`, `xit(`, `xtest(` or `xdescribe(`.
 
 ## Scenarios
@@ -87,7 +89,7 @@ citation gives the reason; one without is a warning. A cited test that is turned
 - (TRC-12) Given `-- spec: SYN-1` in `t/a.foo` matched by `spec_files = ["*.foo"]`, when the checker runs, then
   `SYN-1` is cited.
 - (TRC-13) Given `# spec: SYN-1`, then `@pytest.mark.slow`, then `def test_x():` in a `.py` test file, when the
-  checker runs, then it reports no problem; given `# spec: SYN-1` on the last line, or followed by a blank line, it
+  checker runs, then it reports no problem, nor with a `@pytest.mark.parametrize(` whose arguments span lines; given `# spec: SYN-1` on the last line, or followed by a blank line, it
   fails naming the file and line.
 - (TRC-14) Given `internal_dirs = ["lib"]`, `SYN-1` cited only in `lib/a_test.py` and `SYN-2` only in `src/b_test.py`,
   when the checker runs, then the boundary warning names `SYN-1` alone.
@@ -115,12 +117,14 @@ citation gives the reason; one without is a warning. A cited test that is turned
 - (TRC-24) Given `SYN-H1` cited only in `crates/cardinal/src/tests.rs` with `// spec: SYN-H1`, when the checker runs,
   then the boundary warning of `specs/sync.md` names `SYN-H1`.
 
-- (TRC-25) Given `// spec: SYN-1`, then `#[test]`, then `#[ignore]`, `#[ignore = "slow"]` or `#[ignore="slow"]`, then
-  `fn t() {}`, when the checker runs, then it fails naming the file, the line and `SYN-1`; given `#[should_panic]` or
+- (TRC-25) Given `// spec: SYN-1`, then `#[test]`, then `#[ignore]`, `#[ignore = "slow"]` or `#[ignore="slow"]` (or
+  the one line `#[test] #[ignore]`), then `fn t() {}`, when the checker runs, then it fails naming the file, the line and `SYN-1`; given `#[should_panic]` or
   `#[ignored_by_nothing]` in place of the `#[ignore]`, or an `#[ignore]` above another `fn` of the file, it does not.
 - (TRC-26) Given `# spec: SYN-1`, then `@pytest.mark.skip(reason="slow")` or `@unittest.expectedFailure`, then
-  `def test_x():`, when the checker runs, then it fails naming the file, the line and `SYN-1`; given
-  `@pytest.mark.skipif(sys.platform == "win32")` or `@pytest.mark.slow`, it does not.
+  `def test_x():`, when the checker runs, then it fails naming the file, the line and `SYN-1`, as it does
+  given `@pytest.mark.slow @pytest.mark.skip`, `@pytest.mark.skip  # flaky`, or a `@pytest.mark.parametrize(` whose
+  arguments span lines above the `@pytest.mark.skip`; given `@pytest.mark.skipif(sys.platform == "win32")` or
+  `@pytest.mark.slow`, it does not.
 - (TRC-27) Given `// spec: SYN-1` above `it.skip("reuses", () => {})` or `xit("reuses", ...)` in a `.ts` test file,
   when the checker runs, then it fails naming the file, the line and `SYN-1`; above `it("reuses", ...)`, it does not.
 
@@ -144,3 +148,6 @@ citation gives the reason; one without is a warning. A cited test that is turned
   assertion, or an `.only` on a sibling test: the checker reads the lines around the citation, not the run.
 - A way out for a legitimately ignored test (a slow one run by a separate recipe): none is observed; a project that
   needs one raises it in an issue.
+- The other spellings of a skip: an imported alias (`@skip`, `@mark.skip`), a qualified name
+  (`@org.junit.jupiter.api.Disabled`), a chained call (`it.skip.each(`, `test.describe.skip(`), a call with no
+  parentheses (`xit "copies" do`): the checker knows the common spelling of each stack.

@@ -121,3 +121,45 @@ fn a_skip_call_is_reported() {
         );
     }
 }
+
+// spec: TRC-25, TRC-26
+#[test]
+fn a_skip_marker_among_other_markers_is_reported() {
+    assert_skipped(
+        "",
+        "tests/t.rs",
+        "// spec: SYN-1\n#[test] #[ignore]\nfn t() {}\n",
+        1,
+        "SYN-1",
+    );
+    for decorators in [
+        "@pytest.mark.parametrize(\n    \"x\", [1, 2],\n)\n@pytest.mark.skip",
+        "@pytest.mark.skip  # flaky",
+        "@pytest.mark.slow @pytest.mark.skip",
+    ] {
+        let body = format!("# spec: SYN-1\n{decorators}\ndef test_x(x):\n    pass\n");
+        assert_skipped(OTHERS, "tests/test_a.py", &body, 1, "SYN-1");
+    }
+    assert_skipped(
+        OTHERS,
+        "src/test/ATest.java",
+        "// spec: SYN-2\n@Test @Disabled\nvoid copies() {}\n",
+        1,
+        "SYN-2",
+    );
+    assert_passes(
+        OTHERS,
+        "tests/test_a.py",
+        "# spec: SYN-1\n@pytest.mark.parametrize(\n    \"x\", [1, 2],\n)\ndef test_x(x):\n    pass\n",
+    );
+    assert_passes(
+        "",
+        "tests/t.rs",
+        "// spec: SYN-1\n#[test]\n// not #[ignore]: runs in CI\nfn t() {}\n",
+    );
+    assert_passes(
+        OTHERS,
+        "tests/test_a.py",
+        "# spec: SYN-1\n# was @pytest.mark.skip, fixed now\n@pytest.mark.slow  # see (issue\n@pytest.mark.parametrize(\"x\", [\"a(b\"])\ndef test_x(x):\n    pass\n",
+    );
+}

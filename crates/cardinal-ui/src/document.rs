@@ -3,6 +3,7 @@
 //! viewer of `o` and the editor of `O`, read from the variables of the user and the `PATH` (SUD-5, SUD-6).
 
 use std::ffi::OsString;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 
 use crate::keys::{Action, Focus, Row, Selection};
@@ -47,14 +48,23 @@ pub(crate) fn command(
 /// when it exits 0 (SUD-7).
 pub(crate) fn run(words: &[String]) -> Option<Status> {
     let (program, args) = words.split_first()?;
-    let ran = std::process::Command::new(program)
-        .args(args)
-        .spawn()
-        .and_then(|mut child| {
-            // after the spawn, so the program keeps its own Ctrl+C
-            let _ignored = Ignored::signals();
-            child.wait()
+    // before the spawn, so a signal the program sends at once finds them ignored already
+    let ignored = Ignored::signals();
+    let before = ignored.0;
+    let mut command = std::process::Command::new(program);
+    command.args(args);
+    // SAFETY: only `signal`, async-signal-safe, runs between the fork and the exec
+    unsafe {
+        command.pre_exec(move || {
+            // the program keeps the Ctrl+C and Ctrl+\\ of the screen as it was before
+            for (s, disposition) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(before) {
+                libc::signal(s, disposition);
+            }
+            Ok(())
         });
+    }
+    let ran = command.spawn().and_then(|mut child| child.wait());
+    drop(ignored);
     let line = match ran {
         Ok(status) if status.success() => return None,
         Ok(status) => match status.code() {

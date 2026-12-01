@@ -422,6 +422,29 @@ fn worktree(w: &Worktree) -> Styled {
     line
 }
 
+/// The worktrees panel of `read` (STU-7), with the cells of each worktree row so the screen fits them to its width
+/// (SUS-9): its path, no priority nor state, then its branch and what follows it, under the path when they do not fit.
+fn worktrees_panel(read: &Result<Vec<Worktree>, String>) -> Panel {
+    let mut p = panel("Worktrees", read, |ws| ws.iter().map(worktree).collect());
+    if let Ok(ws) = read {
+        p.cells = ws
+            .iter()
+            .zip(&p.lines)
+            .enumerate()
+            .map(|(line, (w, text))| {
+                let path = w.path.len();
+                let rest = (path + 2).min(text.len());
+                Cells {
+                    line,
+                    ranges: [0..path, path..path, path..path, rest..text.len()],
+                    hang: "  ".to_string(),
+                }
+            })
+            .collect();
+    }
+    p
+}
+
 /// The panel of the last measure (STU-16): `measuring` on its first line while one runs (STU-17), the error of the
 /// last one above it (STU-19).
 fn measures(measure: &[String], running: bool, error: Option<&str>) -> Panel {
@@ -457,9 +480,7 @@ pub fn panels(state: &State) -> ([Panel; 3], Vec<(Row, usize)>) {
         queue,
         Panel {
             corner: Some(state.limits.clone()).filter(|l| !l.is_empty()),
-            ..panel("Worktrees", &state.worktrees, |ws| {
-                ws.iter().map(worktree).collect()
-            })
+            ..worktrees_panel(&state.worktrees)
         },
         measures(
             &state.measure,

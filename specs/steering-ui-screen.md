@@ -21,6 +21,7 @@ status line that shows what an action did or why it refused.
 - **SUS-6** (deterministic) The screen of STU-1 and `--print` must show the mark of Cardinal, ` ✦ Cardinal `, at the right end of the top border of the queue panel, against its corner, the screen drawing it in `accent`, taking no row of its own; a panel too narrow to hold its title, the mark and one cell of border between them shows its title alone.
 - **SUS-7** (deterministic) A task of a key of SUA, SUM or SUE (SUA-6) that panics must end like a task that failed: the status line of SUS-2 reads `the task panicked: <message of the panic>` in `fail`, the keys of SUA-6 start a task again, `q` pressed during it quits once it has panicked and prints that line on stderr, and the screen stays drawn in the terminal until the user quits, the panic printing nothing over it.
 - **SUS-8** (deterministic) A measure of STU-17 or a notification of STU-30 that panics must end like one that failed, the screen staying drawn and the panic printing nothing over it: the measure leaves the `Measures` panel showing `the measure panicked: <message of the panic>` above the last measure, as STU-19 shows a failed step, and `m` measures again; the notification leaves the status line showing `notify: the notification panicked: <message of the panic>` as STU-30 shows a failed one, the first time only.
+- **SUS-9** (deterministic) On the screen, when a row of the worktrees panel (STU-7, STU-13, STU-23) is wider than the inner width of the panel, the worktree rows must fit that width instead of being cut at its border, so a terminal that is not full screen still shows whether each worktree is `free`, merged, held by a session that ended or waiting for the user: the paths cut with `…` to that width; the branch and what follows it go after the path on its row while they fit, the branch at one column on every row where it fits there, the rest on rows of their own under the path, opening with two spaces, broken between the words the row separates by two spaces (the branch, `merged`, the session, its wait), a word wider than such a row starting a row of its own and broken at its spaces; the selection of SUE-1 highlights every row of the selected worktree and keeps them shown, its first row when the panel cannot hold them all. When every worktree row fits the panel, they read as STU-7 draws them, and `--print`, as wide as its longest line (STU-4), keeps one row per worktree.
 
 ### Contract
 
@@ -51,6 +52,11 @@ status line that shows what an action did or why it refused.
   `merged <stem> (<branch>) into <trunk>` in `pass`.
 - **SUS-H3** (happy; SUS-6) Given an 80×24 terminal, when the screen draws, then the top border of the queue panel
   reads ` Queue ` at its left and ` ✦ Cardinal ` at its right in `accent`, and the queue keeps every row it had.
+- **SUS-H4** (happy; SUS-9) Given a linked worktree whose path is 60 characters long, on a branch of 40 characters,
+  held by a session waiting for the user, when the user opens `cardinal-ui` in a terminal 80 columns wide, then the
+  row of that worktree reads its path, and the rows under it its branch, its session and
+  `waiting since <HH:MM>: <reason>`; when they select it, all its rows are highlighted; `cardinal-ui --print` keeps
+  them on one row.
 - (SUS-7) Given a start whose task panics with `boom`, then the status line reads `the task panicked: boom` in
   `fail`, the screen is still drawn, and `s` on a ready issue starts its task.
 - (SUS-7) Given a merge whose task panics after the user pressed `q`, then the screen quits and prints `the task

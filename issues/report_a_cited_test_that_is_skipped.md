@@ -62,9 +62,9 @@ on a sibling, a way out for a legitimately ignored test (none observed).
    `tests/check_specs_skipped.rs` (`check_specs.rs` is over the file-size limit); makes true TRC-25 (autonomous).
 2. [ ] Other stacks: the decorator lines and the test line of a non-`.rs` citation; verified by the same test file;
    makes true TRC-26, TRC-27; spec `accepted`; `specs/README.md` (Check) names the new problem.
-3. [ ] Instruction: one line in step 3.3 of `files/.claude/skills/issue-workflow/SKILL.md` ("never skip, weaken or
+3. [x] Instruction: one line in step 3.3 of `files/.claude/skills/issue-workflow/SKILL.md` ("never skip, weaken or
    delete a test to reach green; a wrong test is a decision for the user"), absent from the Claude Code system
-   prompt (ADR 0037); `just sync`; verified by `just check-cardinal`.
+   prompt (ADR 0037); `just sync`; verified by `just check-cardinal` (autonomous).
 
 ## Decisions
 - Mode: autonomous
@@ -93,3 +93,10 @@ on a sibling, a way out for a legitimately ignored test (none observed).
 - red: TRC-26, TRC-27: the checker passed a cited test skipped by a decorator or a call (`: passed`).
 - Code review: 1 finding: `#[ignore="reason"]` (no space) was missed: fixed, TRC-25 reworded, test case added.
 - not verified: the same `cardinal-ui` measures test as deliverable 1 (temp dir path), checks run with another `TMPDIR`.
+
+## Deliverable 3
+- done: step 3.3 of `issue-workflow` says never to skip, weaken or delete a test to reach green, but to ask; synced.
+  The wording is the short one: `SKILL.md` sits at its budget of 12,000 bytes (`issue_workflow_skill.rs`).
+- checks: tests ok, lint ok, specs ok, docs ok, `just check-cardinal` ok.
+- red: none (an instruction, no test).
+- Code review: no findings.

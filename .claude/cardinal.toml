@@ -20,9 +20,9 @@ check_command = "just check"
 # whose change makes a commit breaking: a raised format is one an older `cardinal` cannot read (ADR 0014).
 release_version_command = "just set-version"
 release_breaking_files = ["cardinal-format"]
-# How a closed issue branch reaches the trunk (issue-workflow, "Merge back"): merged locally in the main worktree,
-# never pushed nor proposed as a pull request.
-merge_back = "local"
+# How a closed issue branch reaches the trunk (issue-workflow, "Merge back"): the branch is pushed and its pull request
+# opened on the host, then reviewed and merged there.
+merge_back = "pull-request"
 # The documents that hold the milestones, each `## <name>` heading one (RMP-1), read by the tools `roadmap`,
 # `next-issue`, `close-issue`, `release`, `review-gate`, `delivered-quality`, `cardinal-ui` and the skills
 # `issue-workflow`, `create-issue`, `prioritize-issues`, `audit-code`. Cite a product or vision document from

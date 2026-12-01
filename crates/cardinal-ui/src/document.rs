@@ -372,6 +372,16 @@ pub(crate) mod tests {
         );
     }
 
+    /// Held by every test that calls `run`: the dispositions of `SIGINT` and `SIGQUIT` that `run` sets and restores
+    /// are the process's, so a `run` of another thread that ends would restore them under the signals the test of
+    /// SUD-7 sends to the test process.
+    pub(crate) fn signals() -> std::sync::MutexGuard<'static, ()> {
+        static SIGNALS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        SIGNALS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
     /// A script `name` in `dir` that writes its arguments to `<dir>/<name>.args` and exits `code`.
     pub(crate) fn recorder(dir: &Path, name: &str, code: i32) -> String {
         let file = dir.join(name);
@@ -396,6 +406,7 @@ pub(crate) mod tests {
     // spec: SUD-7 (internal: the program runs in the terminal of a screen that needs a real terminal)
     #[test]
     fn a_program_that_fails_or_cannot_start_leaves_its_line_one_that_succeeds_none() {
+        let _signals = signals();
         let dir = tempfile::tempdir().unwrap();
         let ok = recorder(dir.path(), "ok", 0);
         assert_eq!(run(&[ok, "a.md".to_string()]), None);
@@ -420,6 +431,7 @@ pub(crate) mod tests {
     // spec: SUD-7 (internal: the signals of the terminal reach the screen only in a real terminal)
     #[test]
     fn the_ctrl_c_of_the_program_does_not_kill_the_screen() {
+        let _signals = signals();
         let words = ["sh", "-c", "kill -INT $PPID; kill -QUIT $PPID; exit 4"].map(str::to_string);
         assert_eq!(
             run(&words),

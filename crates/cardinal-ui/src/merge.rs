@@ -152,10 +152,11 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<Merged, String> {
         rebase(&main, stem, &branch, &trunk)
             // the rebase and its check take minutes: the main worktree is checked again before the merge
             .and_then(|()| free_main_worktree(root))
-            .map_err(|e| end::failed(&ended, e))?;
+            .map_err(|e| crate::sessions::failed(&ended, e))?;
         true
     };
-    git(&main, &["merge", "--ff-only", "--quiet", &head]).map_err(|e| end::failed(&ended, e))?;
+    git(&main, &["merge", "--ff-only", "--quiet", &head])
+        .map_err(|e| crate::sessions::failed(&ended, e))?;
     let merged = if rebased {
         format!("rebased and merged {stem} ({branch}) into {trunk}")
     } else {
@@ -163,7 +164,7 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<Merged, String> {
     };
     check(&main, merged)
         .map(|line| Merged::Moved { branch, line })
-        .map_err(|e| end::failed(&ended, e))
+        .map_err(|e| crate::sessions::failed(&ended, e))
 }
 
 /// Why the issue `stem` of a project that merges back by pull request is not merged while the newest pull request of

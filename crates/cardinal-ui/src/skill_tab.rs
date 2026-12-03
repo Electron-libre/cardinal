@@ -4,8 +4,7 @@
 
 use std::path::Path;
 
-use serde_json::Value;
-
+use crate::sessions;
 use crate::source;
 
 /// A skill session the UI starts, with the lines of its refusals.
@@ -32,48 +31,17 @@ pub fn start(
     skill: &Skill,
     ready: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<String, String> {
-    if !source::in_zellij() {
-        return Err(source::needs_zellij(skill.action));
-    }
+    sessions::current().available(skill.action)?;
     let (main, _) = source::free_main_worktree(root)?;
     ready(&main)?;
     let file = format!(".claude/skills/{}/SKILL.md", skill.name);
     if !main.join(file).is_file() {
         return Err(skill.missing.to_string());
     }
-    if running(&main, skill.tab, skill.message) {
+    if sessions::current().running(&main, skill.tab, skill.message) {
         return Err(skill.busy.to_string());
     }
-    open(&main, skill.tab, skill.message)
-}
-
-/// Whether a tab `tab` holds a terminal pane still running `claude <message>`; `false` when the panes cannot be
-/// listed (SUA-11, SUA-17, SUR-2).
-pub fn running(dir: &Path, tab: &str, message: &str) -> bool {
-    let args = ["action", "list-panes", "--json", "--all"];
-    let Ok((out, _, 0)) = crate::zellij::run("zellij action list-panes", &args, dir) else {
-        return false;
-    };
-    let command = format!("claude {message}");
-    let panes = serde_json::from_str::<Value>(out.trim()).unwrap_or_default();
-    source::array(&panes).iter().any(|p| {
-        p["is_plugin"] == false
-            && p["tab_name"] == tab
-            && p["terminal_command"] == command.as_str()
-            && p["exited"] != true
-    })
-}
-
-/// Opens in `dir` a zellij tab `tab` running `claude <message>`: the path it runs in, or the failure of SUA-11.
-pub fn open(dir: &Path, tab: &str, message: &str) -> Result<String, String> {
-    let cwd = dir.display().to_string();
-    let name = "zellij action new-tab";
-    let args = [
-        "action", "new-tab", "--cwd", &cwd, "--name", tab, "--", "claude", message,
-    ];
-    let (_, err, code) = crate::zellij::run(name, &args, dir)?;
-    if code != 0 {
-        return Err(source::failure(name, code, &err));
-    }
+    let cwd = main.display().to_string();
+    sessions::current().open(&main, &cwd, skill.tab, skill.message)?;
     Ok(cwd)
 }

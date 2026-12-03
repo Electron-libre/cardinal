@@ -10,7 +10,7 @@ adrs: [0022, 0023, 0030, 0031]
 
 The keys and the flags of `cardinal-ui` (STU) that change the project: start a session on a ready issue, on the
 release of the milestones awaiting it, on the review of the order of the issues, on the audit of the code or on the cut of a milestone into
-issues, in a zellij tab of its own, each refused with its reason when the project is not ready for it; the review of its open pull request is SUR, the merge of an issue closed on its branch is SUM, the end of what it left SUE.
+issues, in a zellij tab of its own, each refused with its reason when the project is not ready for it; the review of its open pull request is SUR, the merge of an issue closed on its branch is SUM, the end of what it left SUE. What depends on a tab is per mode (SUB).
 
 ## Requirements
 

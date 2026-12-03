@@ -1,6 +1,6 @@
 ---
 id: SUB
-status: draft
+status: accepted
 adrs: [0031, 0034, 0035, 0039]
 ---
 

@@ -39,6 +39,7 @@ fn issue(stem: &str, state: &str, taken: Option<Taken>) -> crate::source::Issue 
         depends_on: Vec::new(),
         taken,
         tab: false,
+        asleep: false,
         pull: None,
     }
 }
@@ -208,6 +209,7 @@ fn the_mark_at_work_is_in_accent_and_the_waiting_one_in_warn() {
         id: "s".to_string(),
         pid: "1".to_string(),
         alive: true,
+        asleep: false,
         waiting,
     };
     let worktrees =
@@ -259,6 +261,7 @@ fn the_states_of_a_milestone_and_a_worktree_carry_their_role() {
         id: "s1".to_string(),
         pid: "1".to_string(),
         alive,
+        asleep: false,
         waiting,
     };
     let w = |session, merged| Worktree {
@@ -437,6 +440,7 @@ fn a_worktree_row_too_wide_for_the_screen_goes_under_its_path() {
                 id: "s1".to_string(),
                 pid: "1".to_string(),
                 alive: true,
+                asleep: false,
                 waiting: Some((0, "stop".to_string())),
             }),
             merged: false,

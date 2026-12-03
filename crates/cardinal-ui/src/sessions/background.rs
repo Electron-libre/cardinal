@@ -21,15 +21,17 @@ const START_LIMIT: Duration = Duration::from_secs(30);
 pub struct Background;
 
 /// A background session `claude agents` lists (SUB-9).
-struct Agent {
+pub struct Agent {
     /// The id `attach` and `stop` take.
-    id: String,
+    pub id: String,
     /// The id of its session, the one the lock of its worktree names.
-    session: String,
+    pub session: String,
     name: String,
     cwd: PathBuf,
     /// Whether its process runs: it is asleep otherwise.
-    running: bool,
+    pub running: bool,
+    /// When it started, to pick the newest (SUB-11).
+    started: u64,
 }
 
 /// The `claude` to run: `CARDINAL_UI_CLAUDE`, else `claude` on the `PATH` (SUB-8).
@@ -66,7 +68,7 @@ fn stop(dir: &Path, id: &str) -> Result<(), String> {
 }
 
 /// The background sessions `claude agents` lists, called from `dir`; its line when they cannot be read (SUB-9).
-fn agents(dir: &Path) -> Result<Vec<Agent>, String> {
+pub fn agents(dir: &Path) -> Result<Vec<Agent>, String> {
     let out = call(dir, &["agents", "--json", "--all"])?;
     let list = serde_json::from_str::<Value>(out.trim())
         .ok()
@@ -81,10 +83,44 @@ fn agents(dir: &Path) -> Result<Vec<Agent>, String> {
                 session: string(&a["sessionId"])?,
                 name: string(&a["name"])?,
                 cwd: real(Path::new(a["cwd"].as_str()?)),
+                started: a["startedAt"].as_u64().unwrap_or_default(),
                 running: a["pid"].is_number(),
             })
         })
         .collect())
+}
+
+/// The newest session of `list` named `name` asleep in the directory `cwd` (SUB-12).
+pub fn asleep<'a>(list: &'a [Agent], name: &str, cwd: &Path) -> Option<&'a Agent> {
+    let cwd = real(cwd);
+    list.iter()
+        .filter(|a| !a.running && a.name == name && a.cwd == cwd)
+        .max_by_key(|a| a.started)
+}
+
+/// Whether the session `id` of `list` is asleep in the directory `cwd` (SUB-4).
+pub fn sleeps(list: &[Agent], id: &str, cwd: &Path) -> bool {
+    let cwd = real(cwd);
+    list.iter()
+        .any(|a| !a.running && a.session == id && a.cwd == cwd)
+}
+
+/// The session of `list` to attach to in the directory `cwd`: the one `locked` names, else the newest running, else
+/// the newest asleep (SUB-11).
+fn attached<'a>(list: &'a [Agent], cwd: &Path, locked: Option<&str>) -> Option<&'a Agent> {
+    let cwd = real(cwd);
+    list.iter()
+        .filter(|a| a.cwd == cwd)
+        .max_by_key(|a| (Some(a.session.as_str()) == locked, a.running, a.started))
+}
+
+/// The command that attaches to the session of [`attached`] in the worktree `path`; why there is none (SUB-11).
+pub fn attach(path: &Path, locked: Option<&str>) -> Result<Vec<String>, String> {
+    let list = agents(path)?;
+    let agent = attached(&list, path, locked)
+        .ok_or_else(|| format!("no background session in {}", path.display()))?;
+    let program = claude().to_string_lossy().into_owned();
+    Ok(vec![program, "attach".to_string(), agent.id.clone()])
 }
 
 impl Sessions for Background {
@@ -154,5 +190,37 @@ impl Sessions for Background {
 
     fn tabs(&self, _: &Path) -> Vec<String> {
         Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // spec: SUB-11 (internal: `Enter` is a key of a screen that needs a real terminal)
+    #[test]
+    fn the_session_of_the_lock_then_the_newest_running_then_the_newest_asleep_is_attached() {
+        let agent = |id: &str, cwd: &str, running, started| Agent {
+            id: id.to_string(),
+            session: format!("session-{id}"),
+            name: "a".to_string(),
+            cwd: PathBuf::from(cwd),
+            running,
+            started,
+        };
+        let mut list = vec![
+            agent("elsewhere", "/other", true, 9),
+            agent("old", "/nowhere", false, 1),
+            agent("new", "/nowhere", false, 2),
+        ];
+        let id = |list: &[Agent], locked| {
+            attached(list, Path::new("/nowhere"), locked).map(|a| a.id.clone())
+        };
+        assert_eq!(id(&list, None).as_deref(), Some("new"));
+        assert_eq!(id(&list, Some("session-old")).as_deref(), Some("old"));
+        list.push(agent("runs", "/nowhere", true, 0));
+        assert_eq!(id(&list, None).as_deref(), Some("runs"));
+        assert_eq!(id(&list, Some("session-old")).as_deref(), Some("old"));
+        assert_eq!(id(&list[..1], None), None);
     }
 }

@@ -33,7 +33,11 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
         return Err(format!("{stem}: {}, not ready", issue.state));
     }
     let (worktree, done) = match resumed {
-        Some(w) => (resumable(root, stem, w)?, "resumed"),
+        Some(w) => {
+            let w = resumable(root, stem, w)?;
+            sessions::refuse_asleep(root, stem, Path::new(&w))?;
+            (w, "resumed")
+        }
         None => (open_worktree(root, stem)?, "started"),
     };
     let first_message = format!("/issue-workflow issues/{stem}.md");

@@ -209,6 +209,7 @@ mod tests {
             depends_on: Vec::new(),
             taken: None,
             tab: false,
+            asleep: false,
             pull,
         };
         let queue = crate::source::Queue {

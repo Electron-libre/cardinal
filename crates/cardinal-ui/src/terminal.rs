@@ -177,29 +177,45 @@ fn hand_over<T>(
     Ok(ran)
 }
 
-/// Runs the viewer or the editor of `action` on the document of what `sel` selects in `v`, the terminal handed to it,
-/// its failure or why it runs none on `status` (SUD-1, SUD-2, SUD-7); whether it ran, so the screen reads the project
-/// again and an edit shows at once (SUD-2). It runs whether a task runs or not (SUD-8).
+/// The command `action` gives the terminal to with `sel` selected in `v`, a task running when `busy`: the viewer or
+/// the editor of a document (SUD-1, SUD-2), run whether a task runs or not (SUD-8), or `claude attach` on a background
+/// session (SUB-3); `None` for another key, why it runs none.
+fn handed(
+    action: &Action,
+    (sel, v): (Selection, Option<&View>),
+    busy: bool,
+) -> Option<Result<Vec<String>, String>> {
+    crate::attach::worktree(action, sel, v, busy)
+        .map(|path| path.and_then(|p| crate::attach::command(&p)))
+        .or_else(|| {
+            let vars = crate::document::Vars::from_env();
+            crate::document::command(action, sel, v, &vars)
+        })
+}
+
+/// Gives the terminal to the command of `action` in `read` (see [`handed`]), its failure or why there is none on
+/// `status` (SUD-7): whether it ran, so the screen reads the project again and an edit shows at once (SUD-2); `None`
+/// for another key.
 fn open(
     terminal: &mut ratatui::DefaultTerminal,
     action: &Action,
-    (sel, v): (Selection, Option<&View>),
+    (read, busy): ((Selection, Option<&View>), bool),
     status: &mut Status,
-) -> std::io::Result<bool> {
-    let vars = crate::document::Vars::from_env();
-    match crate::document::command(action, sel, v, &vars) {
+) -> std::io::Result<Option<bool>> {
+    let ran = match handed(action, read, busy) {
         Some(Ok(words)) => {
             if let Some(line) = hand_over(terminal, || crate::document::run(&words))? {
                 status.set(line);
             }
-            Ok(true)
+            true
         }
         Some(Err(why)) => {
             status.set(Status::new(why, Kind::Error));
-            Ok(false)
+            false
         }
-        None => Ok(false),
-    }
+        None => return Ok(None),
+    };
+    Ok(Some(ran))
 }
 
 /// Writes the links of the pull requests of `view` over the frame `drawn` when the panels are `shown`, as the cells
@@ -297,6 +313,8 @@ pub fn run(
                         status.set(Status::new("quitting once the task ends…", Kind::Other));
                     }
                     quitting = later;
+                    let on = ((selected, view.as_ref()), busy);
+                    let ran = open(&mut terminal, &key, on, &mut status)?;
                     match key {
                         Action::Quit | Action::Charts => {}
                         Action::Refresh => schedule.asked = true,
@@ -310,10 +328,7 @@ pub fn run(
                             measure();
                             schedule.asked = true;
                         }
-                        k @ (Action::Open | Action::Edit) => {
-                            let on = (selected, view.as_ref());
-                            schedule.asked |= open(&mut terminal, &k, on, &mut status)?;
-                        }
+                        _ if ran.is_some() => schedule.asked |= ran == Some(true),
                         k if task(&k, "").is_some() => {
                             match launch(&k, (selected, view.as_ref()), busy, &mut pull) {
                                 Ok(Some(t)) => busy = start(run_task, t, done.clone(), &mut status),

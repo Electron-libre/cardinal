@@ -152,6 +152,8 @@ pub enum Action {
     Open,
     /// `O`: edits the document of the selected row (SUD-2).
     Edit,
+    /// `Enter`: attaches to the background session of the selected issue or worktree (SUB-3).
+    Attach,
     /// `:`: opens the command palette on the panels (SUP-1).
     Palette,
     /// `Esc`: back to the panels from the charts and the measures (SUC-1), else quit (STU-2).
@@ -273,6 +275,7 @@ pub fn action(key: &KeyEvent) -> Action {
         KeyCode::Char('i') => Action::Summary,
         KeyCode::Char('o') => Action::Open,
         KeyCode::Char('O') => Action::Edit,
+        KeyCode::Enter => Action::Attach,
         KeyCode::Char(':') => Action::Palette,
         _ => Action::Nothing,
     }

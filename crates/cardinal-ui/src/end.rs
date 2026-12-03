@@ -1,6 +1,6 @@
 //! The end of what a merged issue left (SUE-1, SUE-3, SUE-4): once the trunk holds the close of the issue `<stem>`,
 //! the session of the linked worktree on the branch `<stem>` ends, the zellij tabs the UI opened for it close (its
-//! issue tab, its review tab `review-<stem>` and its merge tab `merge-<stem>`, only the session's pane when a tab holds others), then `cardinal run
+//! issue tab, its review tab `review-<stem>` and its merge tab `merge-<stem>`, only the session's pane when a tab holds others; its background sessions stop in that mode, SUB-14), then `cardinal run
 //! worktree close <stem>` removes the worktree and the branch from the main worktree. Closing a tab sends `SIGHUP` to its process, on which `claude` runs its
 //! `SessionEnd` hooks; a session with no pane of the UI gets that signal directly. Nothing is ended while the session
 //! is at work (no wait mark names it), nor from a dirty or locked worktree, nor one holding another; one whose
@@ -78,14 +78,15 @@ fn running(target: &source::Worktree) -> Option<&source::Session> {
     target.session.as_ref().filter(|s| s.alive)
 }
 
-/// The steps of SUE-4 before the `worktree close`: the tab or the pane of the session of `stem` closed, else the
-/// `SIGHUP` of `session`, then the wait for it to end; what they did, or the step that failed after them.
+/// The steps of SUE-4 before the `worktree close`: the tab or the pane of the session of `stem` closed, or its
+/// background session stopped (SUB-14), else the `SIGHUP` of `session`, then the wait for it to end; what they did, or the step that failed after them.
 fn end_steps(
     root: &Path,
+    path: &Path,
     stem: &str,
     session: Option<&source::Session>,
 ) -> Result<Vec<String>, String> {
-    let (mut done, signalled) = sessions::current().end(root, stem, session)?;
+    let (mut done, signalled) = sessions::current().end(root, path, stem, session)?;
     if let Some(s) = session {
         end_session(&s.id, &s.pid, signalled, root).map_err(|e| failed(&done, e))?;
         done.push(format!("ended session {}", s.id));
@@ -108,7 +109,7 @@ pub fn end_waiting(root: &Path, stem: &str, branch: &str) -> Result<Vec<String>,
     let clean = git(Path::new(&target.path), &["status", "--porcelain"])
         .is_ok_and(|out| out.trim().is_empty());
     match running(target).filter(|s| s.waiting.is_some()) {
-        Some(session) if clean => end_steps(root, stem, Some(session)),
+        Some(session) if clean => end_steps(root, Path::new(&target.path), stem, Some(session)),
         _ => Ok(Vec::new()),
     }
 }
@@ -171,7 +172,7 @@ pub fn end_on(root: &Path, stem: &str, branch: &str) -> Result<String, String> {
     if let Some(s) = session.filter(|s| s.waiting.is_none()) {
         return Err(format!("session {} is at work in {}", s.id, path.display()));
     }
-    let done = end_steps(root, stem, session)?;
+    let done = end_steps(root, path, stem, session)?;
     let name = "worktree close";
     let (_, err, code) = source::run(
         name,

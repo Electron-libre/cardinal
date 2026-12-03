@@ -68,3 +68,4 @@ on purpose, anything a future reader would otherwise undo by accident.
 | [0036. The scratch directory of a session is the scratchpad of Claude Code](0036-the-scratch-directory-of-a-session-is-the-scratchpad-of-claude-code.md) | Accepted |
 | [0037. The harness repeats nothing of the system prompt of Claude Code](0037-the-harness-repeats-nothing-of-the-system-prompt-of-claude-code.md) | Accepted |
 | [0038. The agent merges a pull request only on a confirmed step](0038-the-agent-merges-a-pull-request-only-on-a-confirmed-step.md) | Proposed |
+| [0039. The steering UI may run its sessions in the background of Claude Code](0039-the-steering-ui-may-run-its-sessions-in-the-background.md) | Proposed |

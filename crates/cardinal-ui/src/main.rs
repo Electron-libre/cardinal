@@ -39,6 +39,7 @@ mod pulls;
 mod release;
 mod review;
 mod screen;
+mod sessions;
 mod skill_tab;
 mod source;
 mod spinner;
@@ -72,7 +73,7 @@ fn read(measuring: bool, measure_error: Option<String>) -> screen::View {
     let waits = state.worktrees.as_deref().ok().map(notify::waits);
     let (panels, rows) = panels::panels(&state);
     let (rows, row_lines): (Vec<keys::Row>, _) = rows.into_iter().unzip();
-    let keys = help::Keys::of(&state, &rows, source::in_zellij());
+    let keys = help::Keys::of(&state, &rows, sessions::available());
     let milestones = state.milestones.as_ref().map_or(&[][..], |m| &m.list[..]);
     let summaries = summary::of(state.queue.as_ref().ok(), milestones, &rows);
     let documents = document::of(&root, state.queue.as_ref().ok(), milestones, &rows);

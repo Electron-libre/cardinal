@@ -6,13 +6,12 @@
 
 use std::path::Path;
 
+use crate::sessions;
 use crate::source;
 
 /// Starts the session of the issue `stem` of the project at `root`: what was started, or why nothing was.
 pub fn start(root: &Path, stem: &str) -> Result<String, String> {
-    if !source::in_zellij() {
-        return Err(source::needs_zellij("start"));
-    }
+    sessions::current().available("start")?;
     let queue = source::queue(root, &[])?;
     let issue = queue
         .issues
@@ -38,22 +37,7 @@ pub fn start(root: &Path, stem: &str) -> Result<String, String> {
         None => (open_worktree(root, stem)?, "started"),
     };
     let first_message = format!("/issue-workflow issues/{stem}.md");
-    let tab = "zellij action new-tab";
-    let args = [
-        "action",
-        "new-tab",
-        "--cwd",
-        &worktree,
-        "--name",
-        stem,
-        "--",
-        "claude",
-        &first_message,
-    ];
-    let (_, err, code) = crate::zellij::run(tab, &args, root)?;
-    if code != 0 {
-        return Err(source::failure(tab, code, &err));
-    }
+    sessions::current().open(root, &worktree, stem, &first_message)?;
     Ok(format!("{done} {stem} in {worktree}"))
 }
 

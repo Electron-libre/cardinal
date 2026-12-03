@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use crate::source::{self, git};
-use crate::{end, merge, pulls, skill_tab};
+use crate::{end, merge, pulls, sessions};
 
 /// A skill session started in the linked worktree of a `merge pending` issue: the review of its pull request
 /// (SUR-1) or its merge (SUM-7).
@@ -60,9 +60,7 @@ fn start_in_worktree(
     session: &InWorktree,
     pull: impl FnOnce(&str) -> Result<(), String>,
 ) -> Result<String, String> {
-    if !source::in_zellij() {
-        return Err(source::needs_zellij(session.action));
-    }
+    sessions::current().available(session.action)?;
     let branch = merge::pending_branch(root, stem)?;
     let worktrees = source::worktrees(root)?;
     let target = worktrees
@@ -84,7 +82,7 @@ fn start_in_worktree(
     }
     let tab = format!("{}-{stem}", session.action);
     let message = format!("/{skill} {stem}");
-    if skill_tab::running(root, &tab, &message) {
+    if sessions::current().running(root, &tab, &message) {
         return Err(format!("a tab {tab} is already open"));
     }
     // a git that fails is named, never taken for a session at work
@@ -94,10 +92,13 @@ fn start_in_worktree(
     if let Some(session) = target.session.as_ref().filter(|s| s.alive) {
         if !done.contains(&format!("ended session {}", session.id)) {
             let works = format!("session {} works in {}", session.id, path.display());
-            return Err(end::failed(&done, works));
+            return Err(sessions::failed(&done, works));
         }
     }
-    let dir = skill_tab::open(path, &tab, &message).map_err(|e| end::failed(&done, e))?;
+    let dir = path.display().to_string();
+    sessions::current()
+        .open(path, &dir, &tab, &message)
+        .map_err(|e| sessions::failed(&done, e))?;
     done.push(format!("started the {} of {stem} in {dir}", session.action));
     Ok(done.join("; "))
 }

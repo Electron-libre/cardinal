@@ -61,7 +61,7 @@ Estimate: 300 to 500 lines of code outside the tests, about 2,500 with tests, sp
 
 # Specs
 
-* A new spec of the background sessions, and of the setting.
+* `specs/steering-ui-background.md` (SUB): the background sessions and the setting.
 * `specs/steering-ui-actions.md`, `specs/steering-ui-end.md`, `specs/steering-ui-merge.md`,
   `specs/steering-ui-review.md`, `specs/steering-ui-queue.md`: what depends on a tab, per mode.
 * `specs/steering-ui-zellij.md` stays as it is: it holds in the zellij mode.
@@ -84,3 +84,33 @@ A steering UI to command
   spec whether that is accepted.
 * The files under the jobs directory of Claude Code are no stable interface: read `claude agents --json` only.
 * The tests of the zellij mode must pass unchanged: they prove the way back.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-03
+
+## Understanding
+A second way to run the UI sessions, `claude --bg`, chosen by a personal setting; zellij stays the default and its tests
+pass unchanged. Out of scope: changing the default, removing zellij.
+The spec keeps the per-mode rules in SUB; the other specs only point to it.
+
+## Plan
+1. [x] Interface: `sessions.rs` holds open, running and end, zellij its first implementation, no change of behaviour (spec and ADR drafts committed here); verified by the zellij tests unchanged; about 350 lines of code and 220 of specs. Makes true nothing new. (autonomous)
+2. [ ] Setting and start: `sessions/mode.rs` and `background.rs` (start, list, bounds), the starts and the keys offered; gathers first, in a disposable clone, whether `--bg` survives the kill of its process group; verified by `tests/background_start.rs` with a fake `claude`; about 800 lines; makes true SUB-1, SUB-2, SUB-6 to SUB-8, SUB-10, SUB-13, SUB-15, SUB-16, SUB-H1.
+3. [ ] End: `claude stop` in the steps of SUE-4, for `e`, `E`, `f` and `w`; gathers first whether `SIGHUP` ends a background session for good; verified by `tests/background_end.rs`; about 400 lines; makes true SUB-5, SUB-14, SUB-H2.
+4. [ ] Asleep and attach: the list at the read, `asleep`, `Enter`, `s` on a session asleep, the refusal of `--start`; a module `attach.rs`; gathers first, in a pty, that `Ctrl+Z` makes `claude attach` exit; verified by `tests/background_attach.rs` and internal tests of the keys; about 800 lines; makes true SUB-3, SUB-4, SUB-9, SUB-11, SUB-12, SUB-H3, STU-3.
+5. [ ] Docs: `docs/steering-ui.md`, `docs/architecture.md`, README: experimental, how to turn it on and go back; verified by `just check`; about 120 lines.
+
+Total about 2,700 lines. No file planned passes 800 lines: new code goes in the modules named, `source.rs` (661) and `help.rs` (666) get a few lines.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 6cb3e448eb1b22b893f0a356c568ec53fe4d607c
+- Setting: the key `ui_sessions` of the personal file only, no environment variable.
+- Attach key: `Enter`.
+- The stale lock of a session asleep is accepted (WSL-1): another session may take the worktree.
+- A skill session asleep never blocks a new one; only a running one does.
+
+## Summaries
+
+1. done: the zellij calls of the starts and the ends sit behind the trait `Sessions` (`sessions.rs`, `sessions/tabs.rs`). red: none, no behaviour changed: the zellij tests pass unchanged. Code review: no findings (it read the diff of `crates/` only; the specs and docs were reread by the agent). Not verified: nothing. Decisions needed: none.

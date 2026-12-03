@@ -188,32 +188,6 @@ pub fn zellij() -> PathBuf {
     std::env::var_os("CARDINAL_UI_ZELLIJ").map_or_else(|| PathBuf::from("zellij"), PathBuf::from)
 }
 
-/// Whether the UI runs in a zellij session (SUA-1).
-pub fn in_zellij() -> bool {
-    std::env::var_os("ZELLIJ").is_some()
-}
-
-/// Why the action `action` starts nothing outside zellij (SUA-5, SUA-11, SUA-17, SUA-20, SUA-24).
-pub fn needs_zellij(action: &str) -> String {
-    format!("{action} needs zellij: run cardinal-ui in a zellij session")
-}
-
-/// The names of the tabs of the current zellij session; none outside zellij or when they cannot be listed (SUA-10).
-fn tabs(dir: &Path) -> Vec<String> {
-    if !in_zellij() {
-        return Vec::new();
-    }
-    let args = ["action", "list-tabs", "--json"];
-    let Ok((out, _, 0)) = crate::zellij::run("zellij action list-tabs --json", &args, dir) else {
-        return Vec::new();
-    };
-    let list = serde_json::from_str::<Value>(out.trim()).unwrap_or_default();
-    array(&list)
-        .iter()
-        .filter_map(|t| string(&t["name"]))
-        .collect()
-}
-
 /// The output of `program args` in `dir`: stdout, stderr and exit code; the error line of STU-6 when it cannot run.
 pub fn run(
     name: &str,
@@ -568,7 +542,7 @@ pub fn read(dir: &Path, measuring: bool, measure_error: Option<String>) -> State
     let cache = crate::measures::directory(dir);
     State {
         milestones: milestones(dir),
-        queue: queue(dir, &tabs(dir)).map(|mut q| {
+        queue: queue(dir, &crate::sessions::current().tabs(dir)).map(|mut q| {
             crate::pulls::read(dir, &mut q, chrono::Utc::now().timestamp());
             q
         }),

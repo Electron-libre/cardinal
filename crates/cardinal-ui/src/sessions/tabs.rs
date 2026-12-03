@@ -20,19 +20,23 @@ impl Sessions for Tabs {
         }
     }
 
-    fn running(&self, dir: &Path, name: &str, message: &str) -> bool {
+    fn running(&self, dir: &Path, _: &Path, name: &str, message: &str) -> Result<bool, String> {
         let args = ["action", "list-panes", "--json", "--all"];
         let Ok((out, _, 0)) = crate::zellij::run("zellij action list-panes", &args, dir) else {
-            return false;
+            return Ok(false);
         };
         let command = format!("claude {message}");
         let panes = serde_json::from_str::<Value>(out.trim()).unwrap_or_default();
-        source::array(&panes).iter().any(|p| {
+        Ok(source::array(&panes).iter().any(|p| {
             p["is_plugin"] == false
                 && p["tab_name"] == name
                 && p["terminal_command"] == command.as_str()
                 && p["exited"] != true
-        })
+        }))
+    }
+
+    fn busy(&self, _: &str, tab: &str) -> String {
+        tab.to_string()
     }
 
     fn open(&self, dir: &Path, cwd: &str, name: &str, message: &str) -> Result<(), String> {

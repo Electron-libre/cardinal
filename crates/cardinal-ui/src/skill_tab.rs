@@ -38,8 +38,8 @@ pub fn start(
     if !main.join(file).is_file() {
         return Err(skill.missing.to_string());
     }
-    if sessions::current().running(&main, skill.tab, skill.message) {
-        return Err(skill.busy.to_string());
+    if sessions::current().running(&main, &main, skill.tab, skill.message)? {
+        return Err(sessions::current().busy(skill.tab, skill.busy));
     }
     let cwd = main.display().to_string();
     sessions::current().open(&main, &cwd, skill.tab, skill.message)?;

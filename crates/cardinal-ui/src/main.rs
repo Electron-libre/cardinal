@@ -225,25 +225,36 @@ fn report(done: Result<String, String>) -> i32 {
     }
 }
 
+/// Runs `args`, whose usage is known, once the mode of the sessions is read (SUB-7); `None` for an unknown usage.
+fn dispatch(args: &[String]) -> Option<i32> {
+    let root = || source::root(Path::new("."));
+    let run: Box<dyn Fn() -> i32 + '_> = match args {
+        [] => Box::new(interactive),
+        [a] if a == "--print" => Box::new(print),
+        [a] if a == "--end-merged" => Box::new(end_merged),
+        [a] if a == "--release" => Box::new(move || report(release::start(&root()))),
+        [a] if a == "--prioritize" => Box::new(move || report(prioritize::start(&root()))),
+        [a] if a == "--audit" => Box::new(move || report(audit::start(&root()))),
+        [a, stem] if a == "--start" => Box::new(move || report(start_in_project(stem))),
+        [a, stem] if a == "--merge" => Box::new(move || report(merge_in_project(stem))),
+        [a, stem] if a == "--review" => Box::new(move || report(review::start(&root(), stem))),
+        [a, stem] if a == "--open-pr" => Box::new(move || report(open_pr::open(&root(), stem))),
+        [a, name] if a == "--cut" => Box::new(move || report(cut::start(&root(), name))),
+        [a, stem] if a == "--end" => Box::new(move || report(end::end(&root(), stem))),
+        _ => return None,
+    };
+    if let Err(e) = sessions::init(&root()) {
+        eprintln!("cardinal-ui: {e}");
+        return Some(1);
+    }
+    Some(run())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let code = match args.as_slice() {
-        [] => interactive(),
-        [a] if a == "--print" => print(),
-        [a] if a == "--end-merged" => end_merged(),
-        [a] if a == "--release" => report(release::start(&source::root(Path::new(".")))),
-        [a] if a == "--prioritize" => report(prioritize::start(&source::root(Path::new(".")))),
-        [a] if a == "--audit" => report(audit::start(&source::root(Path::new(".")))),
-        [a, stem] if a == "--start" => report(start_in_project(stem)),
-        [a, stem] if a == "--merge" => report(merge_in_project(stem)),
-        [a, stem] if a == "--review" => report(review::start(&source::root(Path::new(".")), stem)),
-        [a, stem] if a == "--open-pr" => report(open_pr::open(&source::root(Path::new(".")), stem)),
-        [a, name] if a == "--cut" => report(cut::start(&source::root(Path::new(".")), name)),
-        [a, stem] if a == "--end" => report(end::end(&source::root(Path::new(".")), stem)),
-        _ => {
-            eprintln!("{USAGE}");
-            2
-        }
-    };
+    let code = dispatch(&args).unwrap_or_else(|| {
+        eprintln!("{USAGE}");
+        2
+    });
     std::process::exit(code);
 }

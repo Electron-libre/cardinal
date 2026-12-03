@@ -82,8 +82,8 @@ fn start_in_worktree(
     }
     let tab = format!("{}-{stem}", session.action);
     let message = format!("/{skill} {stem}");
-    if sessions::current().running(root, &tab, &message) {
-        return Err(format!("a tab {tab} is already open"));
+    if sessions::current().running(root, path, &tab, &message)? {
+        return Err(sessions::current().busy(&tab, &format!("a tab {tab} is already open")));
     }
     // a git that fails is named, never taken for a session at work
     git(path, &["status", "--porcelain"])?;

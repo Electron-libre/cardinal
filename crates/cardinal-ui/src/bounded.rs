@@ -5,6 +5,7 @@
 use std::io::Read;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The output of `command`, named `name` in an error line: stdout, stderr and exit code, `None` when it has not
@@ -54,6 +55,87 @@ pub fn run(
         Ok(_) => Ok(None),
         Err(e) => Err(format!("{name}: cannot wait for {program}: {e}")),
     }
+}
+
+/// The output of `command` as [`run`] gives it, the processes it leaves behind going on: only the command itself is
+/// killed at `limit`, and an output one of them still holds is read as far as it goes (SUB-10).
+pub fn run_leaving(
+    name: &str,
+    command: &mut Command,
+    limit: Duration,
+) -> Result<Option<(String, String, i32)>, String> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // out of the group of the screen, whose signals would reach what it leaves behind
+        .process_group(0)
+        .spawn()
+        .map_err(|e| format!("{name}: cannot run {program}: {e}"))?;
+    let out = collect(child.stdout.take());
+    let err = collect(child.stderr.take());
+    let deadline = Instant::now() + limit;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let code = status.code().unwrap_or(-1);
+                return Ok(Some((out.text(), err.text(), code)));
+            }
+            Ok(None) if Instant::now() < deadline => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Ok(None);
+            }
+            Err(e) => {
+                let _ = child.kill();
+                return Err(format!("{name}: cannot wait for {program}: {e}"));
+            }
+        }
+    }
+}
+
+/// How long the end of an output is waited for once its command exited, when a process it left behind may hold it.
+const REST: Duration = Duration::from_millis(200);
+
+/// A pipe read by a thread of its own into a buffer that can be taken before the pipe ends.
+struct Collected {
+    bytes: Arc<Mutex<Vec<u8>>>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Collected {
+    /// The text read so far, its end waited for at most [`REST`].
+    fn text(&self) -> String {
+        let deadline = Instant::now() + REST;
+        while !self.thread.is_finished() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let bytes = self
+            .bytes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        String::from_utf8_lossy(&bytes).into_owned()
+    }
+}
+
+/// Reads `pipe` in a thread of its own, its bytes kept as they come.
+fn collect(pipe: Option<impl Read + Send + 'static>) -> Collected {
+    let bytes = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&bytes);
+    let thread = std::thread::spawn(move || {
+        let Some(mut pipe) = pipe else { return };
+        let mut chunk = [0; 4096];
+        while let Ok(n @ 1..) = pipe.read(&mut chunk) {
+            kept.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .extend_from_slice(&chunk[..n]);
+        }
+    });
+    Collected { bytes, thread }
 }
 
 /// The stdout, stderr and exit code of a call that exited with `status`.

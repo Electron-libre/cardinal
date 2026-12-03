@@ -1,4 +1,4 @@
-//! A skill session in a zellij tab of the main worktree (SUA-4, SUA-12, SUA-16, SUA-18, SUA-23, SUA-25): an interactive `claude`
+//! A skill session in a zellij tab, or a background session (SUB-1), of the main worktree (SUA-4, SUA-12, SUA-16, SUA-18, SUA-23, SUA-25): an interactive `claude`
 //! whose first message names the skill, in a tab of its own, never opened twice while its pane still runs, nor from
 //! a detached, dirty or locked main worktree, nor in one without the skill.
 
@@ -25,7 +25,7 @@ pub struct Skill<'a> {
 
 /// Starts the session `skill` in a tab of the main worktree of the repository of `root`, once `ready` accepts that
 /// main worktree: the path it runs in, or why nothing started (SUA-11, SUA-17, SUA-20, SUA-24). The guards run in
-/// this order: zellij, the main worktree free, `ready`, the skill, its tab not running.
+/// this order: a session can start here (zellij, or the background mode), the main worktree free, `ready`, the skill, its tab not running.
 pub fn start(
     root: &Path,
     skill: &Skill,

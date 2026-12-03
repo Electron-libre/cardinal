@@ -73,10 +73,11 @@ The change-to-documents table of `update-docs` is the project's `.claude/update-
 project-specific (a quality benchmark, a smoke test, the language-specific recipes of the `justfile`) stays in the
 project.
 
-A preference of the person rather than of the project (`user_language` today) is read first from the `[project]`
+A preference of the person rather than of the project (`user_language`) is read first from the `[project]`
 table of `.claude/cardinal.local.toml`, a file each person writes, git ignores and Cardinal never manages, then from
 `.claude/cardinal.toml`, which keeps the default
-([ADR 0018](adr/0018-personal-preferences-live-in-a-git-ignored-file.md)).
+([ADR 0018](adr/0018-personal-preferences-live-in-a-git-ignored-file.md)). `ui_sessions` is read from the personal file of the
+main worktree only, by `cardinal-ui` (SUB-6).
 
 ## Sources
 
@@ -262,13 +263,14 @@ actions in [`specs/steering-ui-actions.md`](../specs/steering-ui-actions.md), th
 [`specs/steering-ui-screen.md`](../specs/steering-ui-screen.md), its command palette in
 [`specs/steering-ui-palette.md`](../specs/steering-ui-palette.md), the documents it opens in
 [`specs/steering-ui-documents.md`](../specs/steering-ui-documents.md), its calls to zellij in
-[`specs/steering-ui-zellij.md`](../specs/steering-ui-zellij.md)): it reads a project only through the JSON
+[`specs/steering-ui-zellij.md`](../specs/steering-ui-zellij.md), its background sessions in
+[`specs/steering-ui-background.md`](../specs/steering-ui-background.md)): it reads a project only through the JSON
 documents of the tools of its pinned revision (NXT-19, RMP-8, REL-15, REP-21), checked by their `version`, and through
 git. The lock of each worktree it reads itself, through the rules it shares with `cardinal` in the std-only crate
 `crates/cardinal-state` (the names of the lock and the wait mark, the wait mark of SWT-3 and the `key value` lines, the stale rule of WSL-1 and STU-7, the main worktree of `git worktree
 list` and the worktree of a branch, the repository of EVA-7, the cache directory of the user and that of STU-18, which `cardinal tool status-line` writes the usage limits into, the failure line of a command that exited non-zero, RBI-4 and STU-6, and whether a branch is merged into the trunk, PAR-6 and SUE-3), so the two never disagree on which
 session holds a worktree ([ADR 0033](adr/0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md)). It drives zellij from outside to start a session on an issue ([ADR
-0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md)), and runs `git merge --ff-only` in the main worktree to
+0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md)), or background sessions of Claude Code as a personal setting says ([ADR 0039](adr/0039-the-steering-ui-may-run-its-sessions-in-the-background.md)), and runs `git merge --ff-only` in the main worktree to
 merge an issue closed on its branch (SUM-1), after `cardinal run rebase-issue` and `project-check` when the branch diverged (SUM-3), its waiting session ended first (SUM-4), or fast-forwards the trunk to its remote branch when the pull request was merged on the host (SUM-5), then ends the session, the tab and the worktree that issue left (SUE-3), or
 starts in the main worktree a release session, a review of the priorities, an audit of the code or the cut of a milestone into issues (SUA-4, SUA-16, SUA-23, SUA-19). It is not managed content and a consumer does not need it; the
 release workflow does not build it.
@@ -279,6 +281,7 @@ flowchart LR
   ui -->|"cardinal run roadmap --open --json,<br/>release --json (a milestone done)"| milestones["milestones, awaiting release"]
   ui -->|"git worktree list,<br/>git-path cardinal-session, cardinal-waiting"| worktrees["worktrees, locks, waits"]
   ui -->|"zellij action list-tabs --json"| tabs["tabs of the issues"]
+  ui -->|"claude agents --json --all<br/>(background mode, a session that ended)"| asleep["sessions asleep"]
   ui -->|"gh pr list --head (merge pending,<br/>at most once a minute)"| pulls["pull requests of the branches"]
   statusline["cardinal tool status-line<br/>(statusLine of Claude Code)"] -->|"rate_limits"| usage[("cache of the user<br/>cardinal-ui/usage.json")]
   ui -->|"read with the project"| usage
@@ -293,6 +296,7 @@ flowchart LR
   cache --> screen
   usage --> screen
   tabs --> screen
+  asleep --> screen
   pulls --> screen
   queue --> screen["one screen, read again every 2 s"]
   milestones --> screen
@@ -303,7 +307,7 @@ flowchart LR
 |---|---|
 | `source.rs` | runs the tools and git (every git command through `git_run`), checks the documents, reads the lock and the wait mark of each worktree, finds the main worktree and refuses a detached, dirty or locked one (`free_main_worktree`) |
 | `zellij.rs` | runs each `zellij` call with the name zellij records now for the session of its server ancestor (a renamed session), killed with the processes it started past 5 s (`bounded.rs`) |
-| `sessions.rs` | the interface the launchers and the end go through to open a session, tell whether one runs and end those of an issue; `sessions/tabs.rs` is its zellij implementation (the tabs and the panes, found by name and command), `sessions/background.rs` that of the background sessions of Claude Code (`claude --bg`, `claude agents --json --all`, `claude stop`, `claude attach`), `sessions/mode.rs` the personal setting that picks one ([ADR 0039](adr/0039-the-steering-ui-may-run-its-sessions-in-the-background.md)) |
+| `sessions.rs` | the interface the launchers and the end go through to open a session, tell whether one runs and end those of an issue (the tabs and the refusals outside zellij of the modules below are those of the zellij mode); `sessions/tabs.rs` is its zellij implementation (the tabs and the panes, found by name and command), `sessions/background.rs` that of the background sessions of Claude Code (`claude --bg`, `claude agents --json --all`, `claude stop`, `claude attach`), `sessions/mode.rs` the personal setting that picks one ([ADR 0039](adr/0039-the-steering-ui-may-run-its-sessions-in-the-background.md)) |
 | `bounded.rs` | runs a command under a time limit, killed with the processes it started once it has not answered; `run_leaving` kills the command alone, for a start whose processes go on |
 | `pulls.rs` | the newest pull request of each `merge pending` branch (`gh pr list --head`), its checks folded into one state of its pipeline, the calls run together and bounded to 10 s, read again once the branches changed or a minute passed; a `gh` that fails gives none |
 | `panels.rs` | the queue (a heading per milestone after `■ `, an empty line above it but the first, listed in the `headings` that `screen.rs` draws in `accent` and bold, a line per issue in aligned columns, the mark of a claim at work or waiting, the pull request of a `merge pending` one), one line per worktree, or the error of a source; the measures panel; the words of a state marked with the role of the theme they are drawn in |

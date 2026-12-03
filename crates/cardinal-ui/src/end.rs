@@ -79,7 +79,8 @@ fn running(target: &source::Worktree) -> Option<&source::Session> {
 }
 
 /// The steps of SUE-4 before the `worktree close`: the tab or the pane of the session of `stem` closed, or its
-/// background session stopped (SUB-14), else the `SIGHUP` of `session`, then the wait for it to end; what they did, or the step that failed after them.
+/// background session stopped (SUB-14), else the `SIGHUP` of `session`, then the wait for it to end; what they did, or the step that
+/// failed after them.
 fn end_steps(
     root: &Path,
     path: &Path,

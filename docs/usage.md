@@ -77,7 +77,8 @@ offered, the `merge_back` of the project (how the UI may merge an issue back), t
 The seeded `user_language` is the default language of the conversation. Each person may set their own in a
 `[project]` table of `.claude/cardinal.local.toml`, which the managed `.claude/.gitignore` keeps out of git: the
 `language-hint` hook, rule `user-language` of `rule-breaches` and the skills read it first, and `open-worktree`
-copies it into each worktree it opens.
+copies it into each worktree it opens. `cardinal-ui` reads its `ui_sessions` from that file of the main worktree only
+([background sessions](steering-ui.md#background-sessions-experimental)).
 
 With a local directory source (this repository), `cardinal run` builds the source's crate with `cargo`, so a hook runs
 the tools of the working tree, or of the last build that compiled.

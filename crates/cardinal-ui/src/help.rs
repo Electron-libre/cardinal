@@ -55,7 +55,8 @@ pub struct Keys {
 }
 
 impl Keys {
-    /// The keys of `state` for the rows `rows` of its queue, in a zellij session when `zellij` (SUA-15).
+    /// The keys of `state` for the rows `rows` of its queue, a session starting here when `zellij`: in a zellij session (SUA-15), or
+    /// in the background mode (SUB-15).
     pub fn of(state: &State, rows: &[Row], zellij: bool) -> Self {
         let issues = state.queue.as_ref().map_or(&[][..], |q| &q.issues[..]);
         let issue = |row: &Row| match row {

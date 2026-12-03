@@ -1,4 +1,4 @@
-//! The start of an issue session (SUA-1, SUA-5, SUA-10): in a zellij session, a ready issue nothing takes gets its
+//! The start of an issue session (SUA-1, SUA-5, SUA-10; a background session in that mode, SUB-1): in a zellij session, a ready issue nothing takes gets its
 //! worktree (`cardinal run worktree open <stem>`) and a zellij tab named after its stem, running an interactive
 //! `claude` that hands `issues/<stem>.md` to `issue-workflow`. An issue whose `working` claim names a session that
 //! ended is resumed instead: the tab opens in the worktree of the claim, and the new session takes the claim back

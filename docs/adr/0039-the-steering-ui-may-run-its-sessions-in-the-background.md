@@ -1,6 +1,6 @@
 # 0039. The steering UI may run its sessions in the background of Claude Code
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-03
 
 ## Context

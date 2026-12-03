@@ -107,7 +107,8 @@ flowchart LR
 session at work or waiting for you in each, the usage limits of the Claude plan and the trend of the measures. In a
 [zellij](https://zellij.dev) session it also starts the session of an issue in a worktree and a tab of its own, merges
 and cleans up a closed issue, opens, reviews or merges its pull request once its checks passed, and opens the release, the review of the
-priorities, the audit or the cut of a milestone.
+priorities, the audit or the cut of a milestone. A setting runs these sessions in the background of Claude Code instead
+([experimental](docs/steering-ui.md#background-sessions-experimental)).
 No release binary yet:
 
 ```sh

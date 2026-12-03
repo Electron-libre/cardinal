@@ -1,5 +1,5 @@
 //! The start of the review of the open pull request of an issue closed on its branch (SUR-1, SUR-2, SUR-3, SUR-4): in
-//! the linked worktree that has the branch of its `merge pending` claim checked out, a zellij tab `review-<stem>`
+//! the linked worktree that has the branch of its `merge pending` claim checked out, a zellij tab `review-<stem>` (a background session in that mode, SUB-1)
 //! running an interactive `claude` whose first message is `/review-pull-request <stem>`. The session of the issue that
 //! only waits for the user there is ended first, as before the rebase of a merge (SUM-4); one at work is refused. The
 //! merge of a pull request ready to merge starts the same way, in a tab `merge-<stem>` running

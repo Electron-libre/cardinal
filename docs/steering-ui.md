@@ -4,7 +4,8 @@
 worktrees and the Claude Code session that works in each, the usage limits of the Claude plan and the trend of the
 measures. Run in a [zellij](https://zellij.dev) session, it also acts: it starts the session of an issue in a tab of
 its own, merges an issue closed on its branch, cleans up what a merged issue left, and opens the release, the review
-of the priorities, the audit of the code or the cut of a milestone, each in a tab where `claude` runs the skill.
+of the priorities, the audit of the code or the cut of a milestone, each in a tab where `claude` runs the skill. An experimental [setting](#background-sessions-experimental) runs the
+sessions in the background of Claude Code instead, with no zellij.
 
 ![cardinal-ui: the queue of issues by milestone, then the worktrees](images/steering-ui/screen.svg)
 
@@ -28,7 +29,7 @@ just install-ui
 | Needs | For | Without it |
 |---|---|---|
 | `cardinal` on the `PATH`, the project pinned to a revision whose tools print `--json` | every panel | the panel shows the error of the tool |
-| [zellij](https://zellij.dev) | `s`, `v`, `p`, `a`, `c`: the tabs where `claude` runs | the screen reads, merges and cleans up, but starts nothing |
+| [zellij](https://zellij.dev) | `s`, `v`, `p`, `a`, `c`: the tabs where `claude` runs | the screen reads, merges and cleans up, but starts nothing, unless the [background sessions](#background-sessions-experimental) are on |
 | [glow](https://github.com/charmbracelet/glow), else `$PAGER`, else `less` | `o`: read an issue or a milestone | |
 | `$VISUAL` or `$EDITOR`, else `xdg-open` | `O`: edit it | |
 | `notify-send` | a desktop notification when a session starts to wait | the screen still shows the wait |
@@ -67,7 +68,7 @@ The screen at the top of this page is what it shows on the demo project.
 | `ready`, `blocked`, `on hold` | the state of the issue: free to start, waiting on an open dependency, deferred |
 | a spinner before the stem | the session of its claim works |
 | `‖` before the stem | its session waits for you (a stop, a question, a permission prompt) |
-| `claimed in <worktree>` | a session claimed the issue there; `, session ended` once that session quit |
+| `claimed in <worktree>` | a session claimed the issue there; `, session ended` once that session quit (`session asleep`: a background one that `Enter` reopens) |
 | `tab` | a tab of the current zellij session bears its name |
 | `waiting since 14:43: stop` | in the worktrees, the session waits since then, and why |
 | `5h used 38% · resets 16:47 …` | the usage limits of the plan, as the status line last recorded them |
@@ -173,6 +174,7 @@ trends with their sample, never a pass or a fail: [`skill:evaluate-harness`](eva
 | `n` | panels | select the issue `next-issue` offers |
 | `i` | an issue or a milestone | fold or unfold its summary |
 | `o`, `O` | an issue or a milestone | read its document in the viewer, edit it in the editor |
+| `Enter` | a claimed issue or a worktree, with background sessions | attach the terminal to its session |
 | `s` | a ready issue, in zellij | start its session in a worktree and a tab, or resume one that ended |
 | `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host (the screen also does it by itself), then clean up; on a pull request `ready to merge`, start `/merge-pull-request` in a tab of its worktree (zellij) |
 | `w` | an issue `merge pending` whose pull request is open, in zellij | review the pull request in a tab of its worktree |
@@ -210,6 +212,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 |---|---|
 | `CARDINAL_UI_CARDINAL` | the `cardinal` of the `PATH` |
 | `CARDINAL_UI_ZELLIJ` | the `zellij` of the `PATH` |
+| `CARDINAL_UI_CLAUDE` | the `claude` of the `PATH`, for the background sessions |
 | `CARDINAL_UI_GH` | the `gh` of the `PATH`, which reads and opens the pull requests |
 | `CARDINAL_UI_VIEWER` | the viewer of `o` (`glow -p`, else `$PAGER`, else `less`) |
 | `VISUAL`, `EDITOR` | the editor of `O` (else `xdg-open`) |
@@ -222,6 +225,9 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | You see | Do |
 |---|---|
 | `start needs zellij: run cardinal-ui in a zellij session` (or `release`, `prioritize`, `audit`, `cut`) | run the screen inside zellij |
+| `.claude/cardinal.local.toml: …` and exit 1 | fix the `ui_sessions` or the syntax of that file in the main worktree |
+| `claude --bg: exit 1: Workspace not trusted…` | run `claude` once in the main worktree and accept the prompt; the worktree just opened stays, remove it (`cardinal run worktree close <path>`) before `s` again |
+| `<stem>: session asleep: claude attach <id>` | run that command: the session goes on there |
 | a panel holds the error of a tool, or a `version` other than 1 | the project is pinned to a revision without `--json`: `cardinal update` |
 | `limits unknown` on the worktrees | set the `statusLine` of the user settings ([Install](#install)), then let a session answer once |
 | `<command>: no answer after 5 s (zellij session renamed?)` | zellij did not answer: check that the session runs, then `r` |
@@ -522,6 +528,38 @@ missing one `CARDINAL_UI_THEME` names, is named `theme: <path>: <error>`, every 
 status line of the screen (the first one, with `(+<k> more)`) and on the stderr of `--print`, which prints no color
 and whose exit code it leaves as it is.
 
+### Background sessions (experimental)
+
+By default the sessions run in zellij tabs. With this in `.claude/cardinal.local.toml` of the main worktree (personal,
+ignored by git), they run as background sessions of Claude Code, with no zellij
+([ADR 0039](adr/0039-the-steering-ui-may-run-its-sessions-in-the-background.md)):
+
+```toml
+[project]
+ui_sessions = "background"   # "zellij", or no key, to go back
+```
+
+The setting is read when the screen starts; another value stops it (exit 1). Going back is the setting alone: a
+session still running shows as before, and `e`, `E`, `f` and `w` end it with `SIGHUP`.
+
+| | zellij tabs | background sessions |
+|---|---|---|
+| `s`, `v`, `p`, `a`, `c`, `w`, `f` start | a tab running `claude <message>` | `claude --bg --name <tab name> <message>`, its edits in place (`bgIsolation` `none` in the main worktree) |
+| you reach it | the tab | `Enter` on its issue or worktree (`claude attach`); `Ctrl+Z` gives the screen back, the session goes on |
+| it is ended | the tab or pane closed, else `SIGHUP` | `claude stop`, else `SIGHUP` |
+| a second one is refused | a tab still runs it | a session of that name runs in that directory |
+| a call is bounded to | 5 s | 5 s (`claude agents`, `claude stop`), 30 s (`claude --bg`) |
+
+Claude Code stops the process of a session idle for about an hour. It then reads `asleep`: `Enter`, or `s` on its
+issue, reopens it. Meanwhile its lock names a dead process, so another session may take the worktree. `s` never starts
+a second session on an issue whose session is asleep: with zellij tabs, and from `--start`, it names `claude attach
+<id>`. A `v`, `p`, `a`,
+`c`, `w` or `f` starts a new one, the one asleep staying in the list of Claude Code.
+
+It is experimental: background sessions are a research preview of Claude Code, an attached one is always fullscreen,
+and a short request to a Haiku-class model sums up the row at each end of a turn. Claude Code asks for the repository
+to be trusted first (run `claude` in it once).
+
 ### What it writes
 
 Apart from a start (of an issue, a release, a review, an audit or a cut), a merge, an end and its cache of measures,
@@ -535,7 +573,9 @@ the charts in [steering-ui-charts.md](../specs/steering-ui-charts.md), the theme
 [steering-ui-screen.md](../specs/steering-ui-screen.md), the palette in
 [steering-ui-palette.md](../specs/steering-ui-palette.md), the documents in
 [steering-ui-documents.md](../specs/steering-ui-documents.md), the calls to zellij in
-[steering-ui-zellij.md](../specs/steering-ui-zellij.md); the decisions in ADR
+[steering-ui-zellij.md](../specs/steering-ui-zellij.md), the background
+sessions in [steering-ui-background.md](../specs/steering-ui-background.md); the decisions in ADR
 [0030](adr/0030-the-steering-ui-is-a-crate-of-its-own.md), [0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md),
-[0033](adr/0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md) and
-[0034](adr/0034-the-steering-ui-hands-its-terminal-to-the-viewer-and-the-editor.md).
+[0033](adr/0033-the-cli-and-the-ui-share-the-rules-of-the-worktree-state.md),
+[0034](adr/0034-the-steering-ui-hands-its-terminal-to-the-viewer-and-the-editor.md) and
+[0039](adr/0039-the-steering-ui-may-run-its-sessions-in-the-background.md).

@@ -185,8 +185,8 @@ fn handed(
     (sel, v): (Selection, Option<&View>),
     busy: bool,
 ) -> Option<Result<Vec<String>, String>> {
-    crate::attach::worktree(action, sel, v, busy)
-        .map(|path| path.and_then(|p| crate::attach::command(&p)))
+    crate::attach::target(action, sel, v, busy)
+        .map(|target| target.and_then(|t| crate::attach::command(&t)))
         .or_else(|| {
             let vars = crate::document::Vars::from_env();
             crate::document::command(action, sel, v, &vars)

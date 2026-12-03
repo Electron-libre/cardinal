@@ -172,3 +172,34 @@ fn in_zellij_a_list_that_cannot_be_read_resumes_the_issue_in_the_background_it_r
         "{err}"
     );
 }
+
+// spec: SUB-4, SUB-9, SUB-12
+#[test]
+fn a_session_renamed_or_with_no_name_is_found_by_the_lock() {
+    for name in ["\"name\":\"renamed\"", "\"title\":\"none\""] {
+        let p = project();
+        mode(&p, "background");
+        Project::lock(&p.ws, "session-x", ENDED_PID);
+        let x = agent("x", "a", &p.ws, "", 1).replace("\"name\":\"a\"", name);
+        let c = claude(&p, &format!("[{x}]"));
+        let (_, out, _) = ui(&p, false, &c, &["--print"]);
+        assert!(out.contains("session session-x asleep"), "{out}");
+        assert!(line(&out, "claimed in").contains("session asleep"), "{out}");
+        let (code, _, err) = ui(&p, false, &c, &["--start", "a"]);
+        assert_eq!(code, Some(1));
+        assert!(err.contains("a: session asleep: claude attach x"), "{err}");
+    }
+}
+
+// spec: SUB-13
+#[test]
+fn a_resume_is_refused_next_to_a_running_session_of_the_issue() {
+    let p = project();
+    mode(&p, "background");
+    let x = agent("x", "a", &p.ws, "\"pid\":1,", 1);
+    let c = claude(&p, &format!("[{x}]"));
+    let (code, _, err) = ui(&p, false, &c, &["--start", "a"]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("a: a session a is already running"), "{err}");
+    assert_eq!(log(&p), "agents --json --all\n");
+}

@@ -401,7 +401,7 @@ mod tests {
                 alive: false,
             }),
             tab: false,
-            asleep: false,
+            asleep: None,
             pull: pull.then_some(crate::pulls::Pull {
                 number: 3,
                 state,
@@ -617,7 +617,7 @@ mod tests {
             depends_on: Vec::new(),
             taken: None,
             tab: false,
-            asleep: false,
+            asleep: None,
             pull: None,
         };
         let rows = [

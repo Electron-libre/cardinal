@@ -3,13 +3,14 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::Value;
 
 use super::{failed, Sessions};
 use crate::bounded;
-use crate::source::{self, array, string, Session};
+use crate::source::{self, array, string, Memo, Session};
 
 /// How long `claude agents` may run (SUB-10).
 const LIMIT: Duration = Duration::from_secs(5);
@@ -21,6 +22,7 @@ const START_LIMIT: Duration = Duration::from_secs(30);
 pub struct Background;
 
 /// A background session `claude agents` lists (SUB-9).
+#[derive(Clone)]
 pub struct Agent {
     /// The id `attach` and `stop` take.
     pub id: String,
@@ -40,7 +42,7 @@ fn claude() -> PathBuf {
 }
 
 /// `path` with its symlinks resolved, as it is when it cannot be (SUB-9).
-fn real(path: &Path) -> PathBuf {
+pub fn real(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
@@ -81,7 +83,8 @@ pub fn agents(dir: &Path) -> Result<Vec<Agent>, String> {
             Some(Agent {
                 id: string(&a["id"])?,
                 session: string(&a["sessionId"])?,
-                name: string(&a["name"])?,
+                // one Claude Code has not named is still found by its session
+                name: string(&a["name"]).unwrap_or_default(),
                 cwd: real(Path::new(a["cwd"].as_str()?)),
                 started: a["startedAt"].as_u64().unwrap_or_default(),
                 running: a["pid"].is_number(),
@@ -90,12 +93,41 @@ pub fn agents(dir: &Path) -> Result<Vec<Agent>, String> {
         .collect())
 }
 
-/// The newest session of `list` named `name` asleep in the directory `cwd` (SUB-12).
-pub fn asleep<'a>(list: &'a [Agent], name: &str, cwd: &Path) -> Option<&'a Agent> {
+/// How long the reads of the screen keep a list (SUB-9).
+const KEPT: i64 = 10;
+
+/// The list of [`agents`], run again only once `ended`, the sessions that ended, changed or [`KEPT`] seconds passed;
+/// `None` when it cannot be read (SUB-9).
+pub fn recent(dir: &Path, ended: &str) -> Option<Vec<Agent>> {
+    static LAST: Mutex<Memo<Option<Vec<Agent>>>> = Mutex::new(Memo::new());
+    let slot = chrono::Utc::now().timestamp() / KEPT;
+    LAST.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(format!("{slot} {} {ended}", dir.display()), || {
+            agents(dir).ok()
+        })
+}
+
+/// The session of `list` asleep in the directory `cwd` for the issue `name`: the one `locked` names, else the newest
+/// of its name (SUB-12).
+pub fn asleep<'a>(
+    list: &'a [Agent],
+    name: &str,
+    cwd: &Path,
+    locked: Option<&str>,
+) -> Option<&'a Agent> {
+    let cwd = real(cwd);
+    let of_the_lock = |a: &Agent| Some(a.session.as_str()) == locked;
+    list.iter()
+        .filter(|a| !a.running && a.cwd == cwd && (a.name == name || of_the_lock(a)))
+        .max_by_key(|a| (of_the_lock(a), a.started))
+}
+
+/// Whether a session of `list` named `name` runs in the directory `cwd` (SUB-13).
+pub fn runs(list: &[Agent], name: &str, cwd: &Path) -> bool {
     let cwd = real(cwd);
     list.iter()
-        .filter(|a| !a.running && a.name == name && a.cwd == cwd)
-        .max_by_key(|a| a.started)
+        .any(|a| a.running && a.name == name && a.cwd == cwd)
 }
 
 /// Whether the session `id` of `list` is asleep in the directory `cwd` (SUB-4).
@@ -116,11 +148,17 @@ fn attached<'a>(list: &'a [Agent], cwd: &Path, locked: Option<&str>) -> Option<&
 
 /// The command that attaches to the session of [`attached`] in the worktree `path`; why there is none (SUB-11).
 pub fn attach(path: &Path, locked: Option<&str>) -> Result<Vec<String>, String> {
-    let list = agents(path)?;
+    // not from the worktree itself, whose directory may be gone
+    let list = agents(Path::new("."))?;
     let agent = attached(&list, path, locked)
         .ok_or_else(|| format!("no background session in {}", path.display()))?;
+    Ok(attach_to(&agent.id))
+}
+
+/// The command that attaches to the session `id`.
+pub fn attach_to(id: &str) -> Vec<String> {
     let program = claude().to_string_lossy().into_owned();
-    Ok(vec![program, "attach".to_string(), agent.id.clone()])
+    vec![program, "attach".to_string(), id.to_string()]
 }
 
 impl Sessions for Background {
@@ -129,10 +167,7 @@ impl Sessions for Background {
     }
 
     fn running(&self, dir: &Path, cwd: &Path, name: &str, _: &str) -> Result<bool, String> {
-        let cwd = real(cwd);
-        Ok(agents(dir)?
-            .iter()
-            .any(|a| a.running && a.name == name && a.cwd == cwd))
+        Ok(runs(&agents(dir)?, name, cwd))
     }
 
     fn busy(&self, name: &str, _: &str) -> String {

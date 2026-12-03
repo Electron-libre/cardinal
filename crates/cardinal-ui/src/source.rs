@@ -69,8 +69,8 @@ pub struct Issue {
     pub taken: Option<Taken>,
     /// Whether a tab of the current zellij session is named after its stem (STU-10).
     pub tab: bool,
-    /// Whether its `working` claim names a session that ended and that Claude Code can reopen (SUB-4).
-    pub asleep: bool,
+    /// The id of the background session Claude Code can reopen, when its `working` claim names one that ended (SUB-4).
+    pub asleep: Option<String>,
     /// The newest pull request of the branch of its `merge pending` claim (SUQ-8).
     pub pull: Option<crate::pulls::Pull>,
 }
@@ -426,7 +426,7 @@ pub fn queue(dir: &Path, tabs: &[String]) -> Result<Queue, String> {
                 depends_on: array(&i["depends_on"]).iter().filter_map(string).collect(),
                 taken: taken(&i["taken"]),
                 pull: None,
-                asleep: false,
+                asleep: None,
             })
             .collect(),
         problems: err

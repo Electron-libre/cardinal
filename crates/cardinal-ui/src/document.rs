@@ -286,7 +286,7 @@ pub(crate) mod tests {
             depends_on: Vec::new(),
             taken,
             tab: false,
-            asleep: false,
+            asleep: None,
             pull: None,
         }
     }

@@ -199,7 +199,7 @@ mod tests {
             depends_on: Vec::new(),
             taken: None,
             tab: false,
-            asleep: false,
+            asleep: None,
             pull: None,
         };
         let queue = Queue {
@@ -232,7 +232,7 @@ mod tests {
             depends_on: Vec::new(),
             taken: None,
             tab: false,
-            asleep: false,
+            asleep: None,
             pull,
         };
         let with = issue(Some(pull("https://h/12")));

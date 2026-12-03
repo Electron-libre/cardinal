@@ -172,8 +172,9 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<Merged, String> {
 fn not_merged(stem: &str, branch: &str, pull: Option<&pulls::Pull>) -> String {
     match pull {
         Some(p) if p.state == "open" && p.pipeline == Pipeline::Failed => format!(
-            "{stem}: pull request #{} open, checks failed: fix them first (/review-pull-request in its worktree, w in zellij)",
-            p.number
+            "{stem}: pull request #{} open, checks failed: fix them first (/review-pull-request in its worktree, w{})",
+            p.number,
+            if crate::sessions::background() { "" } else { " in zellij" }
         ),
         Some(p) if p.state == "open" => format!(
             "{stem}: pull request #{} open, pipeline pending: wait for its checks",

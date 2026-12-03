@@ -6,7 +6,7 @@ Date: 2026-12-03
 ## Context
 ADR 0031 drives zellij from outside to open, find and close the sessions of `cardinal-ui`; the user wants to do without
 it. Claude Code 2.1.335 has background sessions (`--bg`, `agents --json`, `attach`, `stop`), tried on 2026-12-03 (the
-findings of `issues/run_the_sessions_of_the_ui_without_zellij.md`): the hooks run as in an interactive session, so the
+findings of `issues/done/run_the_sessions_of_the_ui_without_zellij.md`): the hooks run as in an interactive session, so the
 lock and the wait mark hold; after about an hour idle the process is stopped with no `SessionEnd`, and `attach` resumes
 it. Agent view is a research preview. Driving Zed was ruled out: it opens no terminal from outside.
 

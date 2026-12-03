@@ -130,7 +130,7 @@ fn milestone(m: &Milestone) -> Styled {
 }
 
 /// What takes an issue, appended to `line`.
-fn taken(line: &mut Styled, t: &Taken) {
+fn taken(line: &mut Styled, t: &Taken, asleep: bool) {
     match t {
         Taken::Claim { state, branch, .. } if state == "merge pending" => {
             line.mark("merge pending", Role::Info);
@@ -142,7 +142,12 @@ fn taken(line: &mut Styled, t: &Taken) {
             line.push(&format!("claimed in {worktree}"));
             if !*alive {
                 line.push(", ");
-                line.mark("session ended", Role::Muted);
+                let ended = if asleep {
+                    "session asleep"
+                } else {
+                    "session ended"
+                };
+                line.mark(ended, Role::Muted);
             }
         }
         Taken::Branch { branch, worktree } => match worktree {
@@ -245,7 +250,7 @@ fn cells(
     let mut words = Vec::new();
     if let Some(t) = &i.taken {
         let mut line = Styled::default();
-        taken(&mut line, t);
+        taken(&mut line, t, i.asleep);
         words.push(line);
     }
     if let Some(pull) = &i.pull {
@@ -417,7 +422,7 @@ fn worktree(w: &Worktree) -> Styled {
         }
         Some(s) => {
             line.push(&format!("session {} ", s.id));
-            line.mark("ended", Role::Muted);
+            line.mark(if s.asleep { "asleep" } else { "ended" }, Role::Muted);
         }
     }
     line

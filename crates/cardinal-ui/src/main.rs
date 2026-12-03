@@ -12,6 +12,7 @@
 //! merged worktree; `--release` starts the release session in the main worktree; `--prioritize` the review of the
 //! priorities there; `--audit` the audit of the code there; `--cut` the cut of a milestone there.
 
+mod attach;
 mod audit;
 mod bounded;
 mod charts;
@@ -77,7 +78,9 @@ fn read(measuring: bool, measure_error: Option<String>) -> screen::View {
     let milestones = state.milestones.as_ref().map_or(&[][..], |m| &m.list[..]);
     let summaries = summary::of(state.queue.as_ref().ok(), milestones, &rows);
     let documents = document::of(&root, state.queue.as_ref().ok(), milestones, &rows);
+    let attach = attach::of(state.queue.as_ref().ok(), &rows);
     screen::View {
+        attach,
         documents,
         links: link::of(state.queue.as_ref().ok()),
         panels,

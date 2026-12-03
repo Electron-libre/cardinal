@@ -44,6 +44,8 @@ pub struct View {
     pub links: Vec<crate::link::Link>,
     /// The Markdown document of each row of the queue, or why it has none (SUD-4).
     pub documents: Vec<Result<std::path::PathBuf, String>>,
+    /// What `Enter` and `s` attach to (SUB-11).
+    pub attach: crate::attach::Targets,
 }
 
 /// The rows a panel takes: its lines and its two borders.

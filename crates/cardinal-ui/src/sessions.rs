@@ -10,7 +10,7 @@ mod tabs;
 use std::path::Path;
 use std::sync::OnceLock;
 
-use crate::source::Session;
+use crate::source::{Queue, Session, Taken, Worktree};
 use mode::Mode;
 
 /// The mode read when the UI started (SUB-6).
@@ -63,6 +63,74 @@ pub fn init(root: &Path) -> Result<(), String> {
 /// Whether the UI can start a session here (SUA-15).
 pub fn available() -> bool {
     current().available("").is_ok()
+}
+
+/// Whether the mode is the background one.
+pub fn background() -> bool {
+    MODE.get() == Some(&Mode::Background)
+}
+
+/// Marks, in the background mode, the claims of `queue` and the sessions of `worktrees` that ended and that Claude
+/// Code can reopen; its sessions are listed only when one ended (SUB-4, SUB-9).
+pub fn mark_asleep(dir: &Path, queue: Option<&mut Queue>, worktrees: Option<&mut [Worktree]>) {
+    if !background() {
+        return;
+    }
+    let issues = queue.map_or(&mut [][..], |q| &mut q.issues[..]);
+    let claimed = |t: &Option<Taken>| match t {
+        Some(Taken::Claim {
+            state,
+            worktree,
+            alive: false,
+            ..
+        }) if state == "working" => Some(worktree.clone()),
+        _ => None,
+    };
+    let mut claims: Vec<_> = issues
+        .iter_mut()
+        .filter_map(|i| claimed(&i.taken).map(|w| (w, i)))
+        .collect();
+    let mut locks: Vec<_> = worktrees
+        .unwrap_or_default()
+        .iter_mut()
+        .filter_map(|w| {
+            let path = Path::new(&w.path);
+            let session = w.session.as_mut().filter(|s| !s.alive)?;
+            Some((path, session))
+        })
+        .collect();
+    if claims.is_empty() && locks.is_empty() {
+        return;
+    }
+    let Ok(list) = background::agents(dir) else {
+        return;
+    };
+    for (worktree, issue) in &mut claims {
+        issue.asleep = background::asleep(&list, &issue.stem, Path::new(worktree)).is_some();
+    }
+    for (path, session) in &mut locks {
+        session.asleep = background::sleeps(&list, &session.id, path);
+    }
+}
+
+/// Refuses to resume the issue `stem` in `worktree` when its background session is asleep there, listed from `dir`:
+/// `claude attach` reopens it (SUB-12). In the zellij mode a list that cannot be read refuses nothing.
+pub fn refuse_asleep(dir: &Path, stem: &str, worktree: &Path) -> Result<(), String> {
+    let list = match background::agents(dir) {
+        Ok(list) => list,
+        Err(e) if background() => return Err(e),
+        Err(_) => return Ok(()),
+    };
+    match background::asleep(&list, stem, worktree) {
+        Some(a) => Err(format!("{stem}: session asleep: claude attach {}", a.id)),
+        None => Ok(()),
+    }
+}
+
+/// The command that attaches to the background session of the worktree `path`, `locked` the session its lock names;
+/// why there is none (SUB-11).
+pub fn attach(path: &Path, locked: Option<&str>) -> Result<Vec<String>, String> {
+    background::attach(path, locked)
 }
 
 /// `e` after what the steps of the end did, so the user knows what is left (SUE-4).

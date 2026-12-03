@@ -69,6 +69,8 @@ pub struct Issue {
     pub taken: Option<Taken>,
     /// Whether a tab of the current zellij session is named after its stem (STU-10).
     pub tab: bool,
+    /// Whether its `working` claim names a session that ended and that Claude Code can reopen (SUB-4).
+    pub asleep: bool,
     /// The newest pull request of the branch of its `merge pending` claim (SUQ-8).
     pub pull: Option<crate::pulls::Pull>,
 }
@@ -143,6 +145,8 @@ pub struct Session {
     pub pid: String,
     /// Whether the session has not ended: its lock is not stale (STU-7, WSL-1).
     pub alive: bool,
+    /// Whether it ended and Claude Code can reopen it (SUB-4).
+    pub asleep: bool,
     /// Since when (seconds since the Unix epoch) and why it waits for the user, when it runs and the mark of the
     /// worktree names it (STU-13).
     pub waiting: Option<(i64, String)>,
@@ -422,6 +426,7 @@ pub fn queue(dir: &Path, tabs: &[String]) -> Result<Queue, String> {
                 depends_on: array(&i["depends_on"]).iter().filter_map(string).collect(),
                 taken: taken(&i["taken"]),
                 pull: None,
+                asleep: false,
             })
             .collect(),
         problems: err
@@ -483,6 +488,7 @@ fn session_of(repo: &Path, path: &Path) -> Option<Session> {
         id,
         pid,
         alive,
+        asleep: false,
         waiting,
     })
 }
@@ -540,13 +546,17 @@ pub fn root(dir: &Path) -> PathBuf {
 pub fn read(dir: &Path, measuring: bool, measure_error: Option<String>) -> State {
     // resolved once: it runs git (STU-18)
     let cache = crate::measures::directory(dir);
+    let milestones = milestones(dir);
+    let mut queue = queue(dir, &crate::sessions::current().tabs(dir)).map(|mut q| {
+        crate::pulls::read(dir, &mut q, chrono::Utc::now().timestamp());
+        q
+    });
+    let mut worktrees = worktrees(dir);
+    crate::sessions::mark_asleep(dir, queue.as_mut().ok(), worktrees.as_deref_mut().ok());
     State {
-        milestones: milestones(dir),
-        queue: queue(dir, &crate::sessions::current().tabs(dir)).map(|mut q| {
-            crate::pulls::read(dir, &mut q, chrono::Utc::now().timestamp());
-            q
-        }),
-        worktrees: worktrees(dir),
+        milestones,
+        queue,
+        worktrees,
         measure: crate::measures::lines(cache.as_deref()),
         measuring,
         measure_error,

@@ -187,6 +187,7 @@ pub(crate) fn view(stems: &[&str], worktrees: &[(&str, Option<&str>)]) -> View {
         keys: crate::help::Keys::default(),
         next: None,
         documents: Vec::new(),
+        attach: crate::attach::Targets::default(),
         summaries: stems
             .iter()
             .map(|s| {

@@ -54,6 +54,7 @@ impl Sessions for Tabs {
     fn end(
         &self,
         dir: &Path,
+        _: &Path,
         stem: &str,
         _: Option<&Session>,
     ) -> Result<(Vec<String>, bool), String> {

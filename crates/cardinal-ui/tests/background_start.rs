@@ -328,3 +328,28 @@ fn the_keys_of_zellij_are_offered_everywhere_and_no_zellij_runs() {
         assert!(!ran.exists(), "zellij ran");
     }
 }
+
+// spec: SUB-14
+#[test]
+fn the_review_stops_the_waiting_background_session_of_its_issue_first() {
+    let s = setup();
+    let mut child = std::process::Command::new("sleep")
+        .arg("60")
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    std::thread::spawn(move || child.wait());
+    Project::lock(&s.p.ws, "s1", &pid.to_string());
+    Project::waiting(&s.p.ws, "s1", 1, "stop");
+    let agents = Setup::agent("foo", &s.p.ws, "background", true);
+    let claude = s.claude(
+        &agents,
+        &format!("[ \"$1\" = stop ] && kill -HUP {pid}; true"),
+    );
+    let (code, out, err) = s.ui(&claude, &["--review", "foo"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(
+        out.starts_with("stopped session foo; ended session s1; started the review of foo in"),
+        "{out}"
+    );
+}

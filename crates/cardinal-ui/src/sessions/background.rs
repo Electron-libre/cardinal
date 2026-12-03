@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use super::Sessions;
+use super::{failed, Sessions};
 use crate::bounded;
 use crate::source::{self, array, string, Session};
 
@@ -22,6 +22,10 @@ pub struct Background;
 
 /// A background session `claude agents` lists (SUB-9).
 struct Agent {
+    /// The id `attach` and `stop` take.
+    id: String,
+    /// The id of its session, the one the lock of its worktree names.
+    session: String,
     name: String,
     cwd: PathBuf,
     /// Whether its process runs: it is asleep otherwise.
@@ -43,25 +47,38 @@ fn no_answer(name: &str, limit: Duration) -> String {
     format!("{name}: no answer after {} s", limit.as_secs())
 }
 
+/// The stdout of `claude args` run in `dir`, its line when it fails or has not answered within [`LIMIT`] (SUB-10).
+fn call(dir: &Path, args: &[&str]) -> Result<String, String> {
+    let name = format!("claude {}", args.join(" "));
+    let mut command = Command::new(claude());
+    command.args(args).current_dir(dir);
+    let (out, err, code) =
+        bounded::run(&name, &mut command, LIMIT)?.ok_or_else(|| no_answer(&name, LIMIT))?;
+    if code != 0 {
+        return Err(source::failure(&name, code, &err));
+    }
+    Ok(out)
+}
+
+/// Stops the background session `id` (SUB-14).
+fn stop(dir: &Path, id: &str) -> Result<(), String> {
+    call(dir, &["stop", id]).map(drop)
+}
+
 /// The background sessions `claude agents` lists, called from `dir`; its line when they cannot be read (SUB-9).
 fn agents(dir: &Path) -> Result<Vec<Agent>, String> {
-    let name = "claude agents --json --all";
-    let mut command = Command::new(claude());
-    command.args(["agents", "--json", "--all"]).current_dir(dir);
-    let (out, err, code) =
-        bounded::run(name, &mut command, LIMIT)?.ok_or_else(|| no_answer(name, LIMIT))?;
-    if code != 0 {
-        return Err(source::failure(name, code, &err));
-    }
+    let out = call(dir, &["agents", "--json", "--all"])?;
     let list = serde_json::from_str::<Value>(out.trim())
         .ok()
         .filter(Value::is_array)
-        .ok_or_else(|| format!("{name}: not JSON"))?;
+        .ok_or_else(|| "claude agents --json --all: not JSON".to_string())?;
     Ok(array(&list)
         .iter()
         .filter(|a| a["kind"] == "background")
         .filter_map(|a| {
             Some(Agent {
+                id: string(&a["id"])?,
+                session: string(&a["sessionId"])?,
                 name: string(&a["name"])?,
                 cwd: real(Path::new(a["cwd"].as_str()?)),
                 running: a["pid"].is_number(),
@@ -104,8 +121,35 @@ impl Sessions for Background {
         Ok(())
     }
 
-    fn end(&self, _: &Path, _: &str, _: Option<&Session>) -> Result<(Vec<String>, bool), String> {
-        Ok((Vec::new(), false))
+    fn end(
+        &self,
+        dir: &Path,
+        cwd: &Path,
+        stem: &str,
+        session: Option<&Session>,
+    ) -> Result<(Vec<String>, bool), String> {
+        let Ok(list) = agents(dir) else {
+            return Ok((Vec::new(), false));
+        };
+        let cwd = real(cwd);
+        let names = [
+            stem.to_string(),
+            format!("review-{stem}"),
+            format!("merge-{stem}"),
+        ];
+        let locked = |a: &Agent| session.is_some_and(|s| s.id == a.session);
+        let mut stopped = Vec::new();
+        let mut signalled = false;
+        for a in list
+            .iter()
+            .filter(|a| a.running && a.cwd == cwd)
+            .filter(|a| names.contains(&a.name) || locked(a))
+        {
+            stop(dir, &a.id).map_err(|e| failed(&stopped, e))?;
+            stopped.push(format!("stopped session {}", a.name));
+            signalled |= locked(a);
+        }
+        Ok((stopped, signalled))
     }
 
     fn tabs(&self, _: &Path) -> Vec<String> {

@@ -31,11 +31,12 @@ pub trait Sessions {
     /// Opens in the directory `cwd` a session `name` running `claude <message>`, called from `dir`; why it did not.
     fn open(&self, dir: &Path, cwd: &str, name: &str, message: &str) -> Result<(), String>;
 
-    /// Ends the sessions the UI opened for the issue `stem`, called from `dir`: what was ended, and whether `session`,
+    /// Ends the sessions the UI opened for the issue `stem` in the worktree `cwd`, called from `dir`: what was ended, and whether `session`,
     /// the one of the worktree, needs no signal; the step that failed after those before it.
     fn end(
         &self,
         dir: &Path,
+        cwd: &Path,
         stem: &str,
         session: Option<&Session>,
     ) -> Result<(Vec<String>, bool), String>;

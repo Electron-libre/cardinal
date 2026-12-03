@@ -39,7 +39,7 @@ fn issue(stem: &str, state: &str, taken: Option<Taken>) -> crate::source::Issue 
         depends_on: Vec::new(),
         taken,
         tab: false,
-        asleep: false,
+        asleep: None,
         pull: None,
     }
 }

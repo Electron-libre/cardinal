@@ -102,26 +102,42 @@ pub fn mark_asleep(dir: &Path, queue: Option<&mut Queue>, worktrees: Option<&mut
     if claims.is_empty() && locks.is_empty() {
         return;
     }
-    let Ok(list) = background::agents(dir) else {
+    let ended: Vec<&str> = claims
+        .iter()
+        .map(|(_, i)| i.stem.as_str())
+        .chain(locks.iter().map(|(_, s)| s.id.as_str()))
+        .collect();
+    let Some(list) = background::recent(dir, &ended.join(" ")) else {
         return;
     };
     for (worktree, issue) in &mut claims {
-        issue.asleep = background::asleep(&list, &issue.stem, Path::new(worktree)).is_some();
+        let path = Path::new(worktree.as_str());
+        let locked = locks
+            .iter()
+            .find(|(p, _)| background::real(p) == background::real(path))
+            .map(|(_, s)| s.id.as_str());
+        issue.asleep = background::asleep(&list, &issue.stem, path, locked).map(|a| a.id.clone());
     }
     for (path, session) in &mut locks {
         session.asleep = background::sleeps(&list, &session.id, path);
     }
 }
 
-/// Refuses to resume the issue `stem` in `worktree` when its background session is asleep there, listed from `dir`:
-/// `claude attach` reopens it (SUB-12). In the zellij mode a list that cannot be read refuses nothing.
+/// Refuses to resume the issue `stem` in `worktree` when its background session, of its name or the one the lock
+/// names, is asleep there, listed from `dir`: `claude attach` reopens it (SUB-12), or, in the background mode, when
+/// one of its name runs there (SUB-13). In the zellij mode a list that cannot be read refuses nothing.
 pub fn refuse_asleep(dir: &Path, stem: &str, worktree: &Path) -> Result<(), String> {
     let list = match background::agents(dir) {
         Ok(list) => list,
         Err(e) if background() => return Err(e),
         Err(_) => return Ok(()),
     };
-    match background::asleep(&list, stem, worktree) {
+    if background() && background::runs(&list, stem, worktree) {
+        let busy = current().busy(stem, "");
+        return Err(format!("{stem}: {busy}"));
+    }
+    let locked = crate::source::session(worktree).map(|s| s.id);
+    match background::asleep(&list, stem, worktree, locked.as_deref()) {
         Some(a) => Err(format!("{stem}: session asleep: claude attach {}", a.id)),
         None => Ok(()),
     }
@@ -131,6 +147,11 @@ pub fn refuse_asleep(dir: &Path, stem: &str, worktree: &Path) -> Result<(), Stri
 /// why there is none (SUB-11).
 pub fn attach(path: &Path, locked: Option<&str>) -> Result<Vec<String>, String> {
     background::attach(path, locked)
+}
+
+/// The command that attaches to the background session `id` (SUB-4).
+pub fn attach_to(id: &str) -> Vec<String> {
+    background::attach_to(id)
 }
 
 /// `e` after what the steps of the end did, so the user knows what is left (SUE-4).

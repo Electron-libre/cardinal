@@ -250,7 +250,7 @@ fn cells(
     let mut words = Vec::new();
     if let Some(t) = &i.taken {
         let mut line = Styled::default();
-        taken(&mut line, t, i.asleep);
+        taken(&mut line, t, i.asleep.is_some());
         words.push(line);
     }
     if let Some(pull) = &i.pull {

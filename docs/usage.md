@@ -154,6 +154,9 @@ A source declares the format of its managed content in `cardinal-format`, a whol
 The files of a project are `.claude/cardinal.toml` (table `[cardinal]`), `.claude/cardinal.lock` and the recipes of
 `cardinal/`: `cardinal/cardinal.just`, imported by the project's `justfile`, imports the `<part>.just` files next to
 it (the format 11 moved them from the root and rewrote the `import` line).
+The format 12 has `skill:create-issue` write a blank line between the items of the `Issues:` list of a
+milestone (RMP-9), so that two issues closed on two branches merge with no conflict: an older `cardinal` would read
+the first item only and could set the milestone `done` early.
 
 A source that raises its format declares what changed in `migrations/<n>.toml`, `<n>` the new format (ADR 0017):
 

@@ -54,10 +54,10 @@ learn the loose list first (RMP-9), then the writers produce it. Out of scope: t
 1. [ ] Read a loose `Issues:` list: `Milestone::issues` of `roadmap.rs` runs past blank lines up to the first
    non-indented line, so `roadmap`, `close-issue` and `delivered-quality` read it; verified by `roadmap --json` and
    `close-issue` binary tests on a loose list; makes true RMP-9, CLS-8 (loose scenario).
-2. [ ] Write loose lists: `create-issue` step 5 adds the link after a blank line and loosens a tight list it edits,
+2. [x] Write loose lists: `create-issue` step 5 adds the link after a blank line and loosens a tight list it edits,
    the seeded `ROADMAP.md` template and this repository's `ROADMAP.md` loosened, `FORMAT` raised to 12 so that an
    older `cardinal` (which would read the first item only, and could set a milestone `done` early) refuses the
-   new files; verified by `just check` (format tests) and `cardinal run roadmap` unchanged counts before/after.
+   new files; verified by `just check` (format tests) and `cardinal run roadmap` unchanged counts before/after. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -80,3 +80,24 @@ done: `Milestone::issues` reads a loose `Issues:` list up to its first non-blank
 
 red: RMP-9, CLS-8: `roadmap --json` listed `["a"]` instead of `["a", "c", "b"]`; `close-issue` set the milestone
 `done` at the first close of a loose list.
+
+## Deliverable 2
+done: `create-issue` step 5 writes the new link after a blank line and loosens a list it edits; the seeded and this
+repository's `ROADMAP.md` loose; format raised to 12; `docs/usage.md` says why.
+
+| check | result |
+|---|---|
+| tests | `just check` |
+| lint | project-check |
+| specs | n/a: RMP-9 traced in deliverable 1 |
+| docs | `docs/usage.md`, roadmap preambles |
+| code review | low |
+
+red: none (no new behaviour test: the format tests follow `FORMAT`; `roadmap` prints the same counts before and
+after the loosening of `ROADMAP.md`).
+
+Code review: no findings
+
+Not verified: a branch open on the trunk that edits `ROADMAP.md` conflicts once with this loosening.
+No migration: the seeded template line is in a comment, and an edited roadmap is loosened by `create-issue`.
+Decision: the test of the migration of the format 11 pinned the source at exactly 11; it now asserts 11 or later.

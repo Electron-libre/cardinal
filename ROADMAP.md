@@ -54,6 +54,7 @@ The work done before this file existed is in `issues/done/`.
   - [read_merge_back_from_the_config_when_next_issue_omits_it](issues/done/read_merge_back_from_the_config_when_next_issue_omits_it.md)
   - [serialize_the_tests_that_ignore_the_signals_of_the_terminal](issues/done/serialize_the_tests_that_ignore_the_signals_of_the_terminal.md)
   - [run_the_sessions_of_the_ui_without_zellij](issues/done/run_the_sessions_of_the_ui_without_zellij.md)
+  - [rebase_a_conflicting_pull_request_from_the_ui](issues/rebase_a_conflicting_pull_request_from_the_ui.md)
 
 ## Stealth mode
 

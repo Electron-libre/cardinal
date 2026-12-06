@@ -11,8 +11,8 @@ fdb77fd8baac0adda0d3b6a13d158abafa43211569b45e82b4f1882096ae2aa4  .claude/skills
 ddf92f6064e24f3b353c5e62ac06210af97e6d0e64600116346640020a8e1080  .claude/skills/create-issue/SKILL.md
 7a3087685cd42fcfca633d36ccfaff1ba2efb91542a5c129e31624309839b110  .claude/skills/evaluate-harness/SKILL.md
 8257a3b81ecd5643891f562141dd01119564ddcae5e653d4e3d6d31b032cfd38  .claude/skills/issue-workflow/SKILL.md
-cf4368ce0f0b4ee0c64f7b98bc58120f75286f65c2ccc2cb5d43ab64f51c41a7  .claude/skills/issue-workflow/details.md
-91d90ddb528bf9152de931aebbfa85d7c7307b9b00fac91f5a8c2dd210d95bb9  .claude/skills/merge-pull-request/SKILL.md
+45cd3f213cf2ef8f9604cb991d17add11783df89343f04a237156ba80365ae64  .claude/skills/issue-workflow/details.md
+f3a817a492a105d8cf080880c9aa91681dd4c9c462822d8ce8955f3ab6a1a74a  .claude/skills/merge-pull-request/SKILL.md
 21f50caaa5a2bd2946be779c929a2fc24de852c1e99fe7a0ef47f267663664de  .claude/skills/prioritize-issues/SKILL.md
 7218277e81e57d1f5505074bac27b5beef60084c73594abcfc64cb13c2b53627  .claude/skills/release/SKILL.md
 a39e67466eb4bdbf1c588e8b20375c639d48c043be8b149221fb76de233967e0  .claude/skills/review-pull-request/SKILL.md

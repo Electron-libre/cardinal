@@ -39,6 +39,9 @@ had to read): that stop stays and the report says so. Out of scope: any code of 
    `files/.claude/skills/merge-pull-request/SKILL.md` pushes a hand rebase that met no conflict (or only conflicts
    with no reading of code) without the question, and keeps the question for a conflict settled by judgement, named
    in the report; ADR 0038 gets the same nuance; `just sync`; verified by `just check` (managed copies, citations). (autonomous)
+2. [x] Fixes of the `high` review: the question comes before the push and a refusal stops; it stays for any conflict
+   `git rebase` stopped on (whatever the file) and for a fix of a finding; details.md points at the push of step 2;
+   ADR 0038 Consequences aligned; verified by `skills_rebase_push` (new passages). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -52,4 +55,13 @@ had to read): that stop stays and the report says so. Out of scope: any code of 
 - checks: `cardinal run project-check` green, size 39 lines.
 - Code review: no findings.
 
-Done: the single deliverable is committed; left: the `high` review of the issue, then the close.
+## Summary of deliverable 2
+- done: the six findings of the `high` review fixed (push after the question, refusal stops, condition named as a
+  conflict `git rebase` stopped on, review fixes keep the question, ADR Consequences, lease ref in details.md).
+- red: the two tests of `skills_rebase_push` failed on `merge-pull-request lacks 'The request to merge, or to
+  rebase, is the go to replace the pushed branch'` and `issue-workflow lacks 'the push of step 2 of
+  skill:merge-pull-request'`.
+- checks: `cardinal run project-check` green, size 67 lines.
+- Code review: no findings.
+
+Done: every deliverable committed; left: the close.

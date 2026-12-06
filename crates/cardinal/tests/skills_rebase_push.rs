@@ -1,5 +1,6 @@
 //! The managed skills that rebase an open pull request let `rebase-issue --push` replace the pushed branch when it
-//! settled the rebase itself, and keep the question for a rebase the agent settles (ADR 0038).
+//! settled the rebase itself, take the request to merge or to rebase as the go to push a rebase git replayed with no
+//! conflict, and keep the question for a conflict the agent resolved or a review fix (ADR 0038).
 
 mod common;
 
@@ -32,6 +33,10 @@ fn merge_pull_request_lets_the_tool_push_the_rebase_it_settled() {
         "`rebased here, push refused`",
         "ask the user through the question tool to replace the pushed branch",
         "`git push --force-with-lease=<headRefName>:<old head>`",
+        "The request to merge, or to rebase, is the go to replace the pushed branch",
+        "a conflict `git rebase` stopped on and you resolved, whatever the file",
+        "when they decline, stop with the branch rebased here and not pushed",
+        "The report of step 5 names the files settled",
     ] {
         assert!(
             text.contains(passage),
@@ -43,6 +48,11 @@ fn merge_pull_request_lets_the_tool_push_the_rebase_it_settled() {
 #[test]
 fn issue_workflow_rebases_an_open_pull_request_with_the_tool() {
     let text = skill("issue-workflow");
-    let passage = "`cardinal run rebase-issue <stem> --onto <remote>/<base> --push`";
-    assert!(text.contains(passage), "issue-workflow lacks '{passage}'");
+    for passage in [
+        "`cardinal run rebase-issue <stem> --onto <remote>/<base> --push`",
+        "The request to rebase is the go to push",
+        "the push of step 2 of `skill:merge-pull-request`",
+    ] {
+        assert!(text.contains(passage), "issue-workflow lacks '{passage}'");
+    }
 }

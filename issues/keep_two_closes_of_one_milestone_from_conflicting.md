@@ -101,3 +101,28 @@ Code review: no findings
 Not verified: a branch open on the trunk that edits `ROADMAP.md` conflicts once with this loosening.
 No migration: the seeded template line is in a comment, and an edited roadmap is loosened by `create-issue`.
 Decision: the test of the migration of the format 11 pinned the source at exactly 11; it now asserts 11 or later.
+
+## Review of the issue (high) (autonomous)
+done: RMP-9 moved after RMP-8 in `specs/roadmap.md` (order only).
+
+| check | result |
+|---|---|
+| tests | `just check` |
+| specs | `check-specs` passes |
+| code review | low |
+
+red: none (spec order).
+
+Code review (high): 5 findings
+- Two branches closing the last two open issues of a milestone both merge clean, and neither sets it `done`: not
+  fixed, outside the requirements of the issue (the hand-settled conflict did not set it either); not filed: no real
+  case seen yet, a decision of the user.
+- A list that ends the file still conflicts when its last item closes on one branch and an item is appended on
+  another (measured): not fixed, rare, and a trailing blank line at the end of a file is stripped by editors.
+- An indented paragraph after a blank line under the list counts as part of it: not fixed, as RMP-9 states
+  (CommonMark reads it inside the `Issues:` item too).
+- No `migrations/12.toml`: not fixed, no seeded text is replaced (the new template lines are in a comment and a
+  sentence was added); recorded in deliverable 2.
+- RMP-9 out of order in the spec: fixed.
+
+Code review (low): no findings

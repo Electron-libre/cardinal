@@ -164,6 +164,7 @@ fn run_task(task: keys::Task, stem: &str) -> Result<String, String> {
         keys::Task::Merge => merge_then_end(stem),
         keys::Task::Review => review::start(&source::root(Path::new(".")), stem),
         keys::Task::OpenPr => open_pr::open(&source::root(Path::new(".")), stem),
+        keys::Task::Rebase => rebase_then_read(stem),
         keys::Task::End => end::end(&source::root(Path::new(".")), stem),
         keys::Task::Release => release::start(&source::root(Path::new("."))),
         keys::Task::Prioritize => prioritize::start(&source::root(Path::new("."))),
@@ -195,6 +196,16 @@ fn end_merged() -> i32 {
             1
         }
     }
+}
+
+/// Rebases the pull request in conflict of the issue `stem`, then has the next read ask `gh` again, its head pushed
+/// (SUM-10).
+fn rebase_then_read(stem: &str) -> Result<String, String> {
+    let done = rebase_pr::rebase(&source::root(Path::new(".")), stem);
+    if done.is_ok() {
+        pulls::forget();
+    }
+    done
 }
 
 /// Merges the issue `stem` of the project of the current directory into its trunk (SUM-2).

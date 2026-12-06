@@ -168,6 +168,8 @@ pub enum Task {
     Merge,
     Review,
     OpenPr,
+    /// The rebase of a pull request in conflict, started by the screen alone (SUM-10).
+    Rebase,
     End,
     EndMerged,
     Release,

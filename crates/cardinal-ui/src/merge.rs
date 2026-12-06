@@ -126,10 +126,7 @@ pub fn merge_branch(root: &Path, stem: &str) -> Result<Merged, String> {
             .map(|line| Merged::Moved { branch, line });
     }
     if merge_back == MergeBack::PullRequest {
-        let ready = pull
-            .as_ref()
-            .is_some_and(|p| p.state == "open" && p.pipeline == Pipeline::Passed);
-        if ready {
+        if pull.as_ref().is_some_and(pulls::Pull::merges_in_a_session) {
             return crate::review::start_merge(root, stem).map(Merged::Started);
         }
         return Err(not_merged(stem, &branch, pull.as_ref()));

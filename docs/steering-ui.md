@@ -176,7 +176,7 @@ trends with their sample, never a pass or a fail: [`skill:evaluate-harness`](eva
 | `o`, `O` | an issue or a milestone | read its document in the viewer, edit it in the editor |
 | `Enter` | a claimed issue or a worktree, with background sessions | attach the terminal to its session |
 | `s` | a ready issue, in zellij | start its session in a worktree and a tab, or resume one that ended |
-| `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host (the screen also does it by itself), then clean up; on a pull request `ready to merge`, start `/merge-pull-request` in a tab of its worktree (zellij) |
+| `f` | an issue `merge pending` | merge its branch into the trunk, or pull the trunk when its pull request was merged on the host (the screen also does it by itself), then clean up; on a pull request `ready to merge` or `conflicting`, start `/merge-pull-request` in a tab of its worktree (zellij) |
 | `w` | an issue `merge pending` whose pull request is open, in zellij | review the pull request in a tab of its worktree |
 | `u` | an issue `merge pending` with no pull request, or only a closed one | push its branch and open its pull request to the trunk |
 | `e` | a merged worktree | end its session and tab, remove the worktree and its branch |
@@ -245,7 +245,7 @@ panels (the measures have a screen of their own, below):
 
 | Panel | Read from | Each line |
 |---|---|---|
-| Queue | `cardinal run next-issue --json`; `cardinal run roadmap --open --json`, the released milestones left out; `cardinal run release --json` when one of them is `done`, again only once `HEAD`, a tag or the roadmap changed | a section per milestone, in the order of the roadmap, then the milestones it does not list, then `No milestone`: a heading after `■ `, an empty line above it but the first, in `accent` and bold on the screen (name, state, `(on hold)` after it, then `awaits release v<version>` when `release` would list it, the version it proposes, bare when it proposes none, open issues over the listed ones), then its open issues as a tree, each under the first open issue of its milestone it depends on (`├─ `, `└─ `); per issue, in aligned columns, `>` before the issue offered, a spinner before the stem while the session of its claim works (`⠿` in `--print`) or `‖` while its worktree waits for the user, stem, priority, state, what takes it (`claimed in <worktree>`, `, session ended`, `merge pending`, a branch), `pr #<n> open`, `merged` or `closed` after `merge pending` for the newest pull request of its branch, an open one followed by `pipeline pending`, `ready to merge` or `checks failed`, `pr #<n>` a link to the pull request in a terminal that supports OSC 8 hyperlinks (plain in `--print`), `tab` when a tab of the current zellij session bears its stem, `also after <stems>` for its other open dependencies; on a screen narrower than an issue row, the stems cut with `…` so the priority and the state stay shown, and what follows the state on rows under the stem that carry its tree on, all of them highlighted when the issue is selected (`--print` keeps one row per issue); the errors of the tools above the sections, the problems of the issue files under them, after `!` |
+| Queue | `cardinal run next-issue --json`; `cardinal run roadmap --open --json`, the released milestones left out; `cardinal run release --json` when one of them is `done`, again only once `HEAD`, a tag or the roadmap changed | a section per milestone, in the order of the roadmap, then the milestones it does not list, then `No milestone`: a heading after `■ `, an empty line above it but the first, in `accent` and bold on the screen (name, state, `(on hold)` after it, then `awaits release v<version>` when `release` would list it, the version it proposes, bare when it proposes none, open issues over the listed ones), then its open issues as a tree, each under the first open issue of its milestone it depends on (`├─ `, `└─ `); per issue, in aligned columns, `>` before the issue offered, a spinner before the stem while the session of its claim works (`⠿` in `--print`) or `‖` while its worktree waits for the user, stem, priority, state, what takes it (`claimed in <worktree>`, `, session ended`, `merge pending`, a branch), `pr #<n> open`, `merged` or `closed` after `merge pending` for the newest pull request of its branch, an open one followed by `pipeline pending`, `ready to merge`, `checks failed` or `conflicting`, `pr #<n>` a link to the pull request in a terminal that supports OSC 8 hyperlinks (plain in `--print`), `tab` when a tab of the current zellij session bears its stem, `also after <stems>` for its other open dependencies; on a screen narrower than an issue row, the stems cut with `…` so the priority and the state stay shown, and what follows the state on rows under the stem that carry its tree on, all of them highlighted when the issue is selected (`--print` keeps one row per issue); the errors of the tools above the sections, the problems of the issue files under them, after `!` |
 | Worktrees | `git worktree list` and the lock of each (`workspace-lock`) | path, branch (`merged` after it when the trunk holds the close of the issue of that name), the session holding the lock (`ended` when its process is gone) or `free`, then `waiting since <HH:MM>: <reason>` (its date before it when not today) while that session waits for the user (the mark of the `session-wait` hooks); on a screen narrower than a worktree row, the paths cut with `…` and the branch and what follows it on rows under the path, all of them highlighted when the worktree is selected (`--print` keeps one row per worktree) |
 
 The top border of the queue ends with the mark ` ✦ Cardinal ` in `accent`, on the screen and in `--print`, left out when
@@ -325,11 +325,13 @@ that has not answered within 5 seconds is killed and fails with `<command>: no a
 renamed?)`: the read shows no `tab`, a key says it on the status line.
 
 It reads the pull request of each `merge pending` branch with `gh pr list --head <branch> --state all --json
-number,state,url,statusCheckRollup --limit 1`, through the `gh` on the `PATH` or the program `CARDINAL_UI_GH` names,
+number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName --limit 1`, through the `gh` on the `PATH` or the program `CARDINAL_UI_GH` names,
 again only once the set of those branches changed or a minute passed, as the host limits its calls. A `gh` that is
 missing, not logged in, fails or has not answered within 10 seconds shows no pull request and no error. The checks of
 an open pull request fold into one state of its pipeline: `checks failed` when one failed, was cancelled or timed out,
-else `pipeline pending` while one is queued or running, else `ready to merge` (all passed, or none).
+else `pipeline pending` while one is queued or running, else `ready to merge` (all passed, or none). An open pull
+request the host reads in conflict with its base shows `conflicting` instead (`mergeable` `CONFLICTING`; `UNKNOWN`
+while the host computes it shows the pipeline).
 
 ### Merge an issue
 
@@ -359,7 +361,8 @@ by the rule of `worktree close`.
 With `merge_back = "pull-request"` (or no key), that pull is the only way `f` and
 `--merge` move the trunk: a pull request open, closed or not read (`gh` absent, failing or silent) merges nothing and
 says what to do instead (wait for its checks, `w` to fix them, or `u`), so the trunk never gets commits its protected
-remote would refuse. On a pull request open whose checks passed (`ready to merge`), `f` and `--merge` instead open, in
+remote would refuse. On a pull request open whose checks passed (`ready to merge`), or `conflicting` whatever its
+checks, `f` and `--merge` instead open, in
 zellij, a tab `merge-<stem>` in the linked worktree of its branch running `claude "/merge-pull-request <stem>"`, with
 the guards and the end of the waiting session of `w` below (`started the merge of <stem> in <path>`): the merge on the
 host stays the skill's, confirmed by the user; the UI never runs `gh pr merge`. Once a read shows the pull request
@@ -446,7 +449,7 @@ result of that task.
 
 The help line under the panels offers `: commands`, the arrows, `Tab` and `q`, then `i` on an issue or a milestone of
 the queue, `n` while the issue `next-issue` offers is not selected, and only the keys of the tasks that would act on
-what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending` (with `merge_back = "pull-request"`, once its pull request reads `merged`, or `ready to merge` in zellij), `w` on one whose pull request is open (in zellij), `u` on one with
+what is selected: `s` on an issue it would start (in zellij), `f` on an issue `merge pending` (with `merge_back = "pull-request"`, once its pull request reads `merged`, or `ready to merge` or `conflicting` in zellij), `w` on one whose pull request is open (in zellij), `u` on one with
 no pull request or only a closed one, `e` on a merged
 worktree, `c` on a milestone it would cut (in zellij), none of them while a task runs; a key it leaves out still
 refuses with its reason when pressed, and `--print` shows the line of the issue the screen opens on. The keys that act

@@ -505,6 +505,23 @@ fn f_on_a_pull_request_ready_to_merge_starts_its_merge_in_a_tab_of_its_worktree(
 
 // spec: SUM-7
 #[test]
+fn f_on_a_pull_request_in_conflict_starts_its_merge_whatever_its_checks() {
+    let p = project("foo");
+    p.pulls(
+        r#"[{"number":12,"state":"OPEN","url":"u","statusCheckRollup":[{"status":"COMPLETED","conclusion":"FAILURE"}],"mergeable":"CONFLICTING","headRefOid":"abc","baseRefName":"main"}]"#,
+        0,
+    );
+    let (code, out, err) = p.merge("foo", true);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert_eq!(
+        out.trim(),
+        format!("started the merge of foo in {}", p.ws.display())
+    );
+    assert!(p.log().ends_with(&p.merge_tab()), "{}", p.log());
+}
+
+// spec: SUM-7
+#[test]
 fn the_merge_of_a_ready_pull_request_is_refused_outside_zellij_without_the_skill_or_twice() {
     let p = project("foo");
     p.pulls(&open_with(""), 0);

@@ -221,6 +221,7 @@ mod tests {
             state: "open",
             url: url.to_string(),
             pipeline: crate::pulls::Pipeline::Passed,
+            ..Default::default()
         };
         let issue = |pull| Issue {
             stem: "a".to_string(),

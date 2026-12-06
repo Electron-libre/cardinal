@@ -256,8 +256,11 @@ fn cells(
     if let Some(pull) = &i.pull {
         let mut line = Styled::plain(format!("pr #{} ", pull.number));
         line.mark(pull.state, pull_role(pull.state));
-        // the pipeline of a pull request still open (SUQ-10)
-        if pull.state == "open" {
+        // the pipeline of a pull request still open (SUQ-10), none runs on one in conflict with its base (SUQ-12)
+        if pull.open_in_conflict() {
+            line.push("  ");
+            line.mark("conflicting", pipeline_role(crate::pulls::Pipeline::Failed));
+        } else if pull.state == "open" {
             line.push("  ");
             line.mark(pull.pipeline.words(), pipeline_role(pull.pipeline));
         }

@@ -198,6 +198,7 @@ mod tests {
             state: "open",
             url: url.to_string(),
             pipeline: Pipeline::Passed,
+            ..Default::default()
         };
         let issue = |stem: &str, pull| crate::source::Issue {
             stem: stem.into(),

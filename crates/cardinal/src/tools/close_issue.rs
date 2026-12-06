@@ -344,7 +344,7 @@ fn relink_closed() -> u8 {
     if let Some(root) = root.as_deref().filter(|_| Path::new("issues").is_dir()) {
         check_config(root, &under(root, Path::new("issues")));
     }
-    if stems.is_empty() && !Path::new("issues/done").is_dir() {
+    if stems.is_empty() && (root.is_none() || !Path::new("issues/done").is_dir()) {
         return 0;
     }
     let Some(root) = root else {

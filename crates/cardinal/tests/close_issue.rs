@@ -18,6 +18,17 @@ fn run(script: &Path, cwd: &Path, arg: &str) -> (bool, String) {
     )
 }
 
+/// Outside a git repository, `--relink` with an empty `issues/done/` has nothing to do and succeeds.
+fn relink_outside_git_with_nothing_closed(script: &Path) -> Vec<(&'static str, bool)> {
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(tmp.path().join("issues/done")).unwrap();
+    let (ok, out) = run(script, tmp.path(), "--relink");
+    vec![(
+        "--relink outside git with an empty issues/done/ succeeds",
+        ok && !out.contains("not inside a git repository"),
+    )]
+}
+
 // spec: PAR-18
 /// An issue is closed in the worktree that holds it, the main one or a linked one, never from another worktree.
 fn closes_only_in_its_own_worktree(script: &Path) -> Vec<(&'static str, bool)> {
@@ -783,6 +794,7 @@ fn close_issue() {
         .chain(sets_done_a_milestone_closed_on_two_branches(&script))
         .chain(reads_a_loose_issue_list(&script))
         .chain(stages_the_close(&script))
+        .chain(relink_outside_git_with_nothing_closed(&script))
     {
         check(name, ok);
     }

@@ -105,7 +105,7 @@ sequenceDiagram
   W->>W: issue-workflow, commits on the branch
   W->>W: user agrees to close: close-issue,<br/>claim merge pending, cardinal check
   alt merge_back = "pull-request" (default)
-    W->>W: never pushed: fetch the trunk of the host,<br/>rebase-issue --onto it, project-check, cardinal check
+    W->>W: fetch the trunk of the host; never pushed:<br/>rebase-issue --onto it, project-check, cardinal check
     W->>H: push, open or update the pull request
     opt the user asks for a review
       U->>W: /review-pull-request in the worktree
@@ -140,8 +140,9 @@ sequenceDiagram
   with no stop since the branch was never pushed; lines both sides only added (two issues in one list of the roadmap)
   are settled, any other conflict aborts the rebase and stops the session on the files it names
   ([specs/rebase-issue.md](../specs/rebase-issue.md)). With `"pull-request"`, a branch never pushed is rebased the
-  same way onto the trunk of the host (`rebase-issue <stem> --onto <remote>/<trunk>`, fetched first within 60 seconds)
-  before its first push, so its pull request opens on the trunk as the host holds it; a fetch that fails skips it.
+  same way onto the upstream of the trunk (`rebase-issue <stem> --onto <remote>/<base>`, fetched first within 60
+  seconds) before its first push, so its pull request opens on the trunk as the host holds it; a fetch that fails
+  skips it.
   `merge-pull-request` runs `rebase-issue <stem> --onto
   <remote>/<base>` on a pull request in conflict: when it rebases, the pushed branch is replaced with no local check
   nor review, the checks of the host verify it; when it refuses, the agent settles the conflicts, checks and reviews.

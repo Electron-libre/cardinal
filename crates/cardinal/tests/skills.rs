@@ -839,16 +839,28 @@ fn the_pull_request_merge_back_rebases_onto_the_host_trunk_before_the_first_push
     let pull_request = &merge_back[merge_back
         .find("`\"pull-request\"` or no key")
         .expect("a pull-request branch")..];
-    let fetch = pull_request
-        .find("timeout 60 git fetch <remote> <trunk>")
-        .expect("a fetch of the trunk bounded in time");
-    let rebase = pull_request
-        .find("cardinal run rebase-issue <stem> --onto <remote>/<trunk>")
-        .expect("a rebase onto the trunk of the host");
-    let push = pull_request
-        .find("git push -u <remote> <branch>")
-        .expect("the first push");
-    assert!(fetch < rebase && rebase < push, "{pull_request}");
+    let position = |needle: &str| {
+        pull_request
+            .find(needle)
+            .unwrap_or_else(|| panic!("no `{needle}` in: {pull_request}"))
+    };
+    let upstream = position("git rev-parse --abbrev-ref <trunk>@{upstream}");
+    let fetch = position("git fetch <remote> <base>");
+    let pushed = position("git ls-remote --exit-code <remote> refs/heads/<branch>");
+    let rebase = position("cardinal run rebase-issue <stem> --onto <remote>/<base>");
+    let push = position("git push -u <remote> <branch>");
+    assert!(
+        upstream < fetch && fetch < pushed && pushed < rebase && rebase < push,
+        "{pull_request}"
+    );
+    assert!(
+        pull_request.contains("GIT_TERMINAL_PROMPT=0") && pull_request.contains("60 seconds"),
+        "the network commands are bounded in time: {pull_request}"
+    );
+    assert!(
+        pull_request.contains("push nothing"),
+        "a conflict it cannot settle pushes nothing: {pull_request}"
+    );
     assert!(
         pull_request.contains("cardinal run project-check")
             && pull_request.contains("cardinal check"),

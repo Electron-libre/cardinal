@@ -72,7 +72,9 @@ This skill writes it; `cardinal run check-issue` enforces the mechanical rules. 
    issue: when the new issue changes the case for others (one of them should now depend on it), say so and suggest
    `skill:prioritize-issues`. Say the priority, the dependencies and the reason to the user, who can change them.
    Then attach it to a milestone of the `roadmap` documents of `.claude/cardinal.toml`: add its link
-   (relative to the roadmap file) under that milestone's issues, set a `shaped` milestone `in issues`, name it in
+   (relative to the roadmap file) under that milestone's issues, a blank line between it and the item above (a
+   loose list: two closes of neighbouring issues then rewrite lines git merges with no conflict; a list it edits
+   with adjacent items is loosened in the same commit), set a `shaped` milestone `in issues`, name it in
    the `# Milestone` section of the issue (the section `next-issue` orders it by); or tell the user it has none. An `idea`
    or `done` milestone takes an issue only on the user's agreement. Never create or reorder a milestone unasked: the
    milestones, their order and their states are the user's. Run `cardinal run check-issue` again and `cardinal run next-issue`,

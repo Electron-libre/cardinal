@@ -234,10 +234,11 @@ fn the_migration_of_the_format_11_points_the_justfile_at_the_cardinal_directory(
         .unwrap()
         .lines()
         .any(|l| l == "import 'cardinal/cardinal.just'"));
-    assert_eq!(
-        fs::read_to_string(root.join("cardinal-format"))
-            .unwrap()
-            .trim(),
-        "11"
-    );
+    // the source is of the format 11 or a later one, which keeps its migration
+    let format: u32 = fs::read_to_string(root.join("cardinal-format"))
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    assert!(format >= 11, "{format}");
 }

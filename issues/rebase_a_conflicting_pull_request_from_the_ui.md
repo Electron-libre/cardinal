@@ -56,6 +56,10 @@ proves it.
 3. [x] The screen starts it by itself: `Task::Rebase`, `Keys::rebased` (stem, head), `PullByItself` generalised to
    one task per read, pull first, once per head, `pulls::forget` after a push; help and docs (`docs/usage.md`);
    verified by unit tests of the loop's choice as SUM-8's; makes true SUM-10, SUM-H6; specs `accepted`. ~300 lines. (autonomous)
+4. [x] Docs and fixes of the `high` review: the rebase never ends a `merge-`/`review-` session, names a dirty
+   worktree, runs `rebase-issue` with no prompt and bounded, fetches the base with a full refspec; `f` no longer
+   marks a head; `--rebase` in the usage; SUM-6 says `conflicting` starts SUM-7; README and architecture; verified by
+   `tests/rebase_pr.rs`; makes true SUM-9 and SUM-6 as amended. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -95,3 +99,20 @@ proves it.
 - checks: tests, lint, specs, docs: pass. Code review: no findings.
 - not verified: the loop of the screen on a real terminal (its choice is proven by unit tests, as SUM-8's).
   decisions needed: none.
+
+### Deliverable 4
+- done: the fixes of the `high` review below; README, `docs/architecture.md`, `docs/steering-ui.md`.
+- red: SUM-9: no `GIT_TERMINAL_PROMPT` in the log of `rebase-issue`; `origin/release` not fetched; `session s1 works
+  in <ws>` for a dirty worktree; the tab `merge-foo` closed before the code.
+- checks: tests, lint, specs, docs: pass. Code review (`high`, whole issue): 8 findings:
+  1. auto-rebase ended a waiting `merge-`/`review-` session: fixed, refused while such a tab runs.
+  2. `f` marked a head tried even when it started nothing: fixed, the rule dropped (finding 1 covers its case).
+  3. `rebase-issue --push` unbounded and could prompt on the screen's terminal: fixed, 600 s and no prompt.
+  4. fetch without a refspec left `<remote>/<base>` stale on a one-branch clone: fixed.
+  5. a waiting session in a dirty worktree read `works`: fixed, the worktree is named.
+  6. a transient fetch failure marks the head tried: not fixed, by SUM-10 (once per head); `--rebase` or a new
+     head retries it.
+  7. `--rebase` missing from the usage: fixed.
+  8. SUM-6 contradicted SUM-7: fixed in the spec.
+  Code review (`low`, this deliverable): no findings.
+- not verified: a prompt of a real ssh (the test checks the variables passed). decisions needed: none.

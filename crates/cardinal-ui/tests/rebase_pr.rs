@@ -149,12 +149,13 @@ impl Project {
     }
 
     /// The fake `cardinal`: `foo` merge pending, the field `merge_back` of its document `merge_back`; its
-    /// `rebase-issue` logs its arguments, its directory and the commit of `origin/trunk` there, then runs `rebase`.
+    /// `rebase-issue` logs its arguments, its directory, the commit of its `--onto` there and the variables that keep
+    /// git from prompting, then runs `rebase`.
     fn cardinal(&self, merge_back: &str, rebase: &str) {
         executable(
             &self.path("cardinal"),
             &format!(
-                "#!/bin/sh\ncase \"$1 $2\" in\n  'run next-issue') printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"{merge_back}\",\"issues\":[{BAR},{FOO}]}}'; exit 0 ;;\n  'run rebase-issue') shift 2; echo \"rebase-issue $* in $(pwd) at $(git rev-parse origin/trunk)\" >> '{log}'; {rebase} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
+                "#!/bin/sh\ncase \"$1 $2\" in\n  'run next-issue') printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"{merge_back}\",\"issues\":[{BAR},{FOO}]}}'; exit 0 ;;\n  'run rebase-issue') shift 2; echo \"rebase-issue $* in $(pwd) at $(git rev-parse $3) prompt=$GIT_TERMINAL_PROMPT ssh=$GIT_SSH_COMMAND\" >> '{log}'; {rebase} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
                 log = self.log.display()
             ),
         );
@@ -194,20 +195,41 @@ impl Project {
 
     /// `cardinal-ui --rebase <stem>` run in the main worktree, outside zellij: exit code, stdout, stderr.
     fn rebase(&self, stem: &str) -> (Option<i32>, String, String) {
-        let out = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"))
-            .args(["--rebase", stem])
+        self.rebase_in(stem, false)
+    }
+
+    /// `cardinal-ui --rebase <stem>` run in the main worktree, in a zellij session whose fake `zellij` lists the
+    /// panes `panes` when `zellij`.
+    fn rebase_in(&self, stem: &str, zellij: bool) -> (Option<i32>, String, String) {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal-ui"));
+        cmd.args(["--rebase", stem])
             .current_dir(&self.repo)
             .env("CARDINAL_UI_GH", self.path("gh"))
             .env("CARDINAL_UI_CARDINAL", self.path("cardinal"))
-            .env("CARDINAL_UI_ZELLIJ", self.path("no-zellij"))
-            .env_remove("ZELLIJ")
-            .output()
-            .unwrap();
+            .env("CARDINAL_UI_ZELLIJ", self.path("zellij"))
+            .env_remove("GIT_SSH_COMMAND");
+        if zellij {
+            cmd.env("ZELLIJ", "0");
+        } else {
+            cmd.env_remove("ZELLIJ");
+        }
+        let out = cmd.output().unwrap();
         (
             out.status.code(),
             String::from_utf8_lossy(&out.stdout).into_owned(),
             String::from_utf8_lossy(&out.stderr).into_owned(),
         )
+    }
+
+    /// The fake `zellij`, listing the panes `panes` and logging any other call.
+    fn zellij(&self, panes: &str) {
+        executable(
+            &self.path("zellij"),
+            &format!(
+                "#!/bin/sh\ncase \"$2\" in\n  list-panes) echo '{panes}'; exit 0 ;;\nesac\necho \"zellij $*\" >> '{log}'\nexit 9\n",
+                log = self.log.display()
+            ),
+        );
     }
 
     fn log(&self) -> String {
@@ -230,11 +252,11 @@ fn a_conflicting_pull_request_is_rebased_onto_its_fetched_base_and_pushed_from_i
         out.trim(),
         "settled ROADMAP.md; rebased foo onto origin/trunk; pushed foo to origin/foo"
     );
-    // the base fetched first, then the rebase run in the worktree of the branch
+    // the base fetched first, then the rebase run in the worktree of the branch, git asking for nothing
     assert_eq!(
         p.log(),
         format!(
-            "rebase-issue foo --onto origin/trunk --push in {} at {}\n",
+            "rebase-issue foo --onto origin/trunk --push in {} at {} prompt=0 ssh=ssh -o BatchMode=yes -o ConnectTimeout=10\n",
             p.ws.display(),
             p.moved
         )
@@ -340,4 +362,75 @@ fn a_waiting_session_ends_before_the_rebase_and_one_at_work_is_left_alone() {
     );
     assert!(alive(pid), "the session at work still runs");
     assert_eq!(p.log(), "");
+}
+
+// spec: SUM-9
+#[test]
+fn the_base_of_the_pull_request_is_fetched_whatever_the_refspec_of_the_remote() {
+    let p = project("CONFLICTING", "pull-request", REBASED);
+    p.gh(r#"echo '[{"number":12,"state":"OPEN","url":"u","statusCheckRollup":[],"mergeable":"CONFLICTING","headRefOid":"abc","baseRefName":"release"}]'"#);
+    let host = p.path("host");
+    git(&host, &["push", "-q", "origin", "trunk:release"]);
+    // a clone of one branch fetches only it
+    git(
+        &p.repo,
+        &[
+            "config",
+            "remote.origin.fetch",
+            "+refs/heads/trunk:refs/remotes/origin/trunk",
+        ],
+    );
+    let (code, out, err) = p.rebase("foo");
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(
+        p.log().starts_with(&format!(
+            "rebase-issue foo --onto origin/release --push in {} at {} ",
+            p.ws.display(),
+            p.moved
+        )),
+        "{}",
+        p.log()
+    );
+}
+
+// spec: SUM-9
+#[test]
+fn a_waiting_session_in_a_dirty_worktree_is_left_and_the_worktree_named() {
+    let mut p = project("CONFLICTING", "pull-request", REBASED);
+    let pid = p.session(true);
+    std::fs::write(p.ws.join("untracked"), "u\n").unwrap();
+    let (code, _, err) = p.rebase("foo");
+    assert_eq!(code, Some(1));
+    assert_eq!(
+        err.trim(),
+        format!(
+            "cardinal-ui: worktree {} has uncommitted changes or untracked files",
+            p.ws.display()
+        )
+    );
+    assert!(alive(pid));
+    assert_eq!(p.log(), "");
+}
+
+// spec: SUM-9
+#[test]
+fn a_merge_or_review_session_open_on_the_issue_is_never_ended_by_the_rebase() {
+    for (tab, message) in [
+        ("merge-foo", "/merge-pull-request foo"),
+        ("review-foo", "/review-pull-request foo"),
+    ] {
+        let mut p = project("CONFLICTING", "pull-request", REBASED);
+        let pid = p.session(true);
+        p.zellij(&format!(
+            r#"[{{"id":8,"is_plugin":false,"tab_id":5,"tab_name":"{tab}","terminal_command":"claude {message}"}}]"#
+        ));
+        let (code, _, err) = p.rebase_in("foo", true);
+        assert_eq!(code, Some(1), "{tab}");
+        assert!(
+            err.contains(&format!("a tab {tab} is already open")),
+            "{err}"
+        );
+        assert!(alive(pid), "{tab}: the session still runs");
+        assert_eq!(p.log(), "", "{tab}: nothing closed, nothing rebased");
+    }
 }

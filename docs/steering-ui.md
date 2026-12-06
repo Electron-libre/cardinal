@@ -384,14 +384,15 @@ place and the adjacent lines each side changed, and pushes with a lease. It prin
 (`settled <file>; rebased <branch> onto origin/main; pushed <branch> to origin/<branch>`). A conflict the tool cannot
 settle, or its refusal, exits 1 with its line followed by `; /merge-pull-request <stem> settles it (f)`: `f` opens that
 skill in a tab of the worktree. It refuses, rebasing nothing, a pull request not in conflict (`UNKNOWN` while the host
-computes it included), none read, a local `merge_back`, a trunk that tracks no remote branch, or a session at work in
-the worktree.
+computes it included), none read, a local `merge_back`, a trunk that tracks no remote branch, a tab `merge-<stem>` or
+`review-<stem>` still open, a worktree with uncommitted changes, or a session at work in the worktree. Neither the
+fetch nor `rebase-issue` and its push ask for a password; `rebase-issue` is killed after 10 minutes.
 
 The screen runs that rebase by itself at a read that shows such a pull request, when no other task runs, after the
 pulls of merged pull requests and one task per read, `rebasing <stem>…` on the status line: once per head of the
 pull request, so a conflict it cannot settle is shown once and waits for `f`, and a pull request in conflict again
-after another merge, its head the one pushed, is rebased again. An issue whose `f` opened the merge skill on its
-conflict is left to that skill. `--print` rebases nothing.
+after another merge, its head the one pushed, is rebased again. A tab `merge-<stem>` or `review-<stem>` still open on
+the issue is never ended: the rebase is refused while it runs. `--print` rebases nothing.
 
 ### End a merged worktree
 

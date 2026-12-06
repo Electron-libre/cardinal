@@ -21,7 +21,7 @@ rebases its pushed branch onto the base of the host with it (merge-pull-request)
 - **RBI-2** (deterministic) A file a replayed commit leaves in conflict, whose every conflict hunk adds lines on both sides at the same place of a common base that held none there (lines added to the same list on both sides), must be settled by keeping the lines of the trunk then those of the branch, the lines both sides added alike at its edges kept once, the rebase going on, and `settled <file>` printed for it.
 - **RBI-3** (deterministic) Any other conflict (a hunk that changes or removes a line of the base, a file deleted, renamed or added on one side and changed on the other, a binary file) must abort the rebase with `git rebase --abort`, leaving the branch and its worktree as they were, print on stderr `<branch>: conflict in <file>, <file>: rebase aborted, settle it in <worktree path>` naming each file it could not settle, and exit 1.
 
-- **RBI-6** (deterministic) `cardinal run rebase-issue <stem> --onto <ref>` must do as RBI-1 to RBI-3 with the commit `<ref>` names (a remote-tracking branch such as `origin/main`) in place of the trunk, `<ref>` as written in place of `<trunk>` in its lines, a pushed branch included (that refusal of RBI-4 lifted): a pull request branch is rebased onto the base of its host (merge-pull-request) and the caller replaces the pushed branch; it pushes nothing.
+- **RBI-6** (deterministic) `cardinal run rebase-issue <stem> --onto <ref>` must do as RBI-1 to RBI-3 with the commit `<ref>` names (a remote-tracking branch such as `origin/main`) in place of the trunk, `<ref>` as written in place of `<trunk>` in its lines, a pushed branch included (that refusal of RBI-4 lifted), and exit 1 with `<branch> is not checked out here` when the branch of the claim is not the one checked out in the directory it runs in, before any rewrite: a pull request branch is rebased onto the base of its host (merge-pull-request) and the caller replaces the pushed branch; it pushes nothing.
 
 ### Contract
 
@@ -62,6 +62,9 @@ rebases its pushed branch onto the base of the host with it (merge-pull-request)
   --onto origin/trunk` runs, then it exits 1 naming `README.md` and `foo` points at its former commit.
 - (RBI-6) Given `--onto` naming no commit, when `rebase-issue foo --onto nope` runs, then it exits 1 with the line of
   the failed git command and `foo` is unchanged.
+- (RBI-6) Given `foo` pushed and `rebase-issue foo --onto origin/trunk` run from the main worktree, then it exits 1
+  with `foo is not checked out here` and `foo` is unchanged; given an untracked file in the worktree of `foo`, run
+  there, it still exits 1 naming that worktree.
 - (RBI-5) Given a `pre-commit` hook that exits 1 and a conflict that RBI-2 settles, when `rebase-issue foo` runs, then
   it rebases.
 
@@ -70,5 +73,5 @@ rebases its pushed branch onto the base of the host with it (merge-pull-request)
 - Running the project check or `cardinal check` after the rebase: the caller does (issue-workflow, SUM-3).
 - Settling a conflict that changes a line of the base, even when both sides look compatible, or ordering the lines
   it keeps otherwise than trunk then branch.
-- Rebasing a branch with no `merge pending` claim (an issue still worked), or a pushed branch onto the local trunk
-  (only `--onto` accepts a pushed branch, for a caller that replaces it on the host); pushing anything.
+- Rebasing a branch with no `merge pending` claim (an issue still worked), or a pushed branch without `--onto` (whose
+  caller replaces it on the host, whatever `<ref>` it names); pushing anything.

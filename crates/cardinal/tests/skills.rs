@@ -120,6 +120,11 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "merge-pull-request",
+        "after `cardinal run project-check` when `rebase-issue` rebased",
+        "a branch the tool rebased is checked locally when the host has no pipeline to check it",
+    ),
+    (
+        "merge-pull-request",
         "`git push --force-with-lease=<headRefName>:<old head>`",
         "the lease names the head read before the fetch, so a push made since is refused, not overwritten",
     ),

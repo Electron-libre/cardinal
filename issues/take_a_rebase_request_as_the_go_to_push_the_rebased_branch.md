@@ -23,3 +23,33 @@ judgement.
 
 # Resources
 * `files/.claude/skills/issue-workflow/details.md`, `files/.claude/skills/merge-pull-request/SKILL.md`, ADR 0038.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+A rebase the user asked of the issue branch (an open pull request in conflict) ends with its push by
+`--force-with-lease=<branch>:<old head>`, with no question, unless the agent settled a conflict by judgement (code it
+had to read): that stop stays and the report says so. Out of scope: any code of `rebase-issue`; rebases nobody asked.
+
+## Plan
+1. [x] Rebase request includes its push: "Merge back" of `files/.claude/skills/issue-workflow/details.md` says the
+   asked rebase is pushed with a lease, with no stop but a conflict settled by judgement; step 2 of
+   `files/.claude/skills/merge-pull-request/SKILL.md` pushes a hand rebase that met no conflict (or only conflicts
+   with no reading of code) without the question, and keeps the question for a conflict settled by judgement, named
+   in the report; ADR 0038 gets the same nuance; `just sync`; verified by `just check` (managed copies, citations). (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: ae9fa04f9d7db23b1b23743a8e4099b91817678e
+
+## Summary of deliverable 1
+- done: "Merge back" and step 2 of `merge-pull-request` take the request to rebase (or to merge) as the go for the
+  lease push; the question stays only for a conflict the agent settled by reading its code, named in the report;
+  ADR 0038 says the same.
+- red: none (wording of two skills and an ADR; no test applies).
+- checks: `cardinal run project-check` green, size 39 lines.
+- Code review: no findings.
+
+Done: the single deliverable is committed; left: the `high` review of the issue, then the close.

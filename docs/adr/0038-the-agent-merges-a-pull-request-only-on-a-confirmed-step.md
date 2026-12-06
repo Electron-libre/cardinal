@@ -24,10 +24,11 @@ user starts apart:
   review gate is on (each of its commits passed it) and nothing conflicts. On a conflict, the agent rebases the branch onto the
   base with `rebase-issue --onto --push`, which settles the lines of a list (added on both sides, or adjacent lines
   each changed by one side), pushes with a lease on the head it read and leaves the check to the pipeline of the
-  host, with no question: the lease keeps any push made since, and the merge stays confirmed. A conflict the tool
-  refuses the agent settles and reviews as a whole, then replaces the pushed branch with `git push
-  --force-with-lease` once the user confirms it: the issue branch lives a short time and the base is never
-  rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
+  host, with no question: the lease keeps any push made since, and the merge stays confirmed. When the tool
+  refuses, the agent rebases with git and reviews the result as a whole, then replaces the pushed branch with `git
+  push --force-with-lease`: with no question when the request to merge or rebase was the go and no conflict needed
+  reading code, once the user confirms it when the agent settled a conflict by judgement. The issue branch lives a
+  short time and the base is never rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
   user through the question tool whether to merge and with which method the repository allows, and runs `gh pr
   merge`.
 

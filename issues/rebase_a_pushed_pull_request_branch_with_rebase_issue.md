@@ -49,10 +49,10 @@ Means: a `--push` option of the tool, the skills calling it.
    against a local bare remote, in a new `tests/rebase_issue_push.rs` (the fixture `Repo` moved to
    `tests/common/` first, `rebase_issue.rs` near the 800-line limit); makes true RBI-8, RBI-9, RBI-H3.
    (autonomous)
-3. [ ] Skills and docs: `merge-pull-request` step 2 runs `rebase-issue <stem> --onto <upstream> --push` and keeps its
+3. [x] Skills and docs: `merge-pull-request` step 2 runs `rebase-issue <stem> --onto <upstream> --push` and keeps its
    question only for a rebase the agent settles; issue-workflow `details.md` ("Merge back") names the tool for a
    rebase of an open pull request the user asks; ADR 0038, `docs/usage.md`, `docs/workflow.md`; verified by tests of
-   the skills texts in a new test file (`tests/skills.rs` is over its limit); `just sync`.
+   the skills texts in a new test file (`tests/skills.rs` is over its limit); `just sync`. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -77,3 +77,12 @@ Means: a `--push` option of the tool, the skills calling it.
 - checks: tests, lint, specs, docs: pass. Code review: no findings.
 - not verified: a push to a real host (tests use a local bare remote). decisions needed: none.
 - note: the push runs no `pre-push` hook (`core.hooksPath` of RBI-5): the commits passed the gate already.
+
+### Deliverable 3
+- done: `merge-pull-request` step 2 runs `rebase-issue --onto <upstream> --push` with no question when the tool
+  settles, stops on a refused push, keeps the question for a rebase the agent settles; `details.md` names the tool for
+  a rebase of an open pull request the user asks; ADR 0038 and `docs/workflow.md` amended; `just sync`.
+- red: none (no spec requirement; the skills test failed on the old texts: `merge-pull-request lacks
+  '`cardinal run rebase-issue <stem> --onto <upstream> --push`'`).
+- checks: tests, lint, specs, docs: pass. Code review: no findings.
+- not verified: a run of the skill on a real pull request. decisions needed: none.

@@ -133,7 +133,9 @@ On a branch other than the trunk, once the user agreed to close the issue:
    the issue, its body the summary of the deliverables; with one, the push updated it. Report its URL. No remote or no
    CLI of the host: stop and print what is left to the user (the push, the pull request, or `git merge --ff-only
    <branch>` in the main worktree).
-   Never rebase a pushed branch unasked. The review and the merge are `skill:review-pull-request`'s and
+   Never rebase a pushed branch unasked. Asked to rebase an open pull request (a conflict with its base), fetch the
+   base, then run `cardinal run rebase-issue <stem> --onto <remote>/<base> --push`: it settles the lines of a list
+   and pushes with a lease; when it refuses, the rebase is step 2 of `skill:merge-pull-request` without its merge. The review and the merge are `skill:review-pull-request`'s and
    `skill:merge-pull-request`'s, which the user starts in this worktree; the report names them, or, in a project that
    turned them off (feature `pull-request`), leaves them to the host or the user.
    No link to the next issue here: the `issues/` of the worktree is the branch's.

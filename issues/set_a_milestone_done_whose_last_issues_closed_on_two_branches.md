@@ -52,6 +52,11 @@ plus a warning of `release` for such a milestone, and a `--relink` in the "Merge
 3. [x] "Merge back" of `issue-workflow`: after `rebase-issue` rebased, run `close-issue --relink` and commit the
    milestones it set `done`; verified by `just check-cardinal` and a reread; no requirement (a skill text). (autonomous)
 
+4. [x] Fixes of the `high` review: the gate takes each milestone state on its own, a staged close reads the closed
+   issues in the index, `--relink` with no stem, the release warning on the rewritten links, once per document and
+   with `--tag`, doc comments; verified by the new cases of `close_issue`, `review_gate_close`, `release_milestones`;
+   makes true CLS-8, CLS-11, REV-20, REL-17. (autonomous)
+
 ## Decisions
 - Mode: autonomous
 - Base commit: 4bdc9327
@@ -114,3 +119,25 @@ red: none
 Code review: no findings
 
 not verified: a real two-branch merge back driven by an agent. decisions needed: none.
+
+## Deliverable 4
+
+done: the 8 findings of the `high` review fixed: the gate accepts any of the milestone states put back (line by line);
+a close it stages reads the closed issues in the index, as the gate (an untracked `issues/done/` file sets no
+milestone `done`); `--relink` sets milestones `done` with no stem; the release warning reads the links as `--relink`
+rewrites them, once per document, in every form (`--tag` included), silent on a configuration a form reports itself;
+module docs updated.
+
+| check | result |
+|---|---|
+| tests | `close_issue`, `review_gate_close`, `release_milestones`, `release` pass |
+| lint | clean |
+| specs | CLS-8, REV-20, REL-17 amended and traced |
+| docs | `docs/gates.md`, doc comments |
+| code review | see below |
+
+red: CLS-8, CLS-11, REV-20, REL-17: not observed: the new cases were written with the fixes, from the failure scenarios
+of the review
+Code review: no findings
+
+not verified: none. decisions needed: none.

@@ -1,11 +1,12 @@
-//! The milestones of the `roadmap` documents a close completes: the issues their `Issues:` list links and the `done`
-//! set on their `State:` line once all are closed (CLS-8).
+//! The completed milestones of the `roadmap` documents: the issues their `Issues:` list links and the `done` set on
+//! their `State:` line once all are closed, by a close or `--relink` (CLS-8, CLS-11).
 
 use super::config_or_exit;
 use super::relink::{link_targets, resolve, RepoPath};
 use crate::project_table::ProjectTable;
 use crate::tools::roadmap;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The issues the `Issues:` list `list` of a milestone of the roadmap document `path` (components from the root)
@@ -111,17 +112,34 @@ pub(in crate::tools) fn roadmap_documents(
 }
 
 /// Set `done` the completed milestones of the `roadmap` documents of the project of `issues` (relative to `root`),
-/// and print them (CLS-8, CLS-11); returns the documents written.
-pub(super) fn set_milestones_done(root: &Path, issues: &[String]) -> Vec<PathBuf> {
+/// and print them (CLS-8, CLS-11); returns the documents written. A close `staged` in the index reads the closed
+/// issues there, as the commit gate replays it (REV-20): an untracked file of `issues/done/` closes no milestone
+/// whose close the gate would then refuse; otherwise the work tree tells.
+pub(super) fn set_milestones_done(root: &Path, issues: &[String], staged: bool) -> Vec<PathBuf> {
     let project = &issues[..issues.len().saturating_sub(1)];
     let file_of = |p: &[String]| p.iter().fold(root.to_path_buf(), |f, c| f.join(c));
+    let done = format!("{}/done", issues.join("/"));
+    let tracked: Option<HashSet<String>> = staged.then(|| {
+        crate::git::bytes(root, &["ls-files", "-z", "--full-name", "--", &done]).map_or_else(
+            |_| HashSet::new(),
+            |out| {
+                out.split(|b| *b == 0)
+                    .filter(|p| !p.is_empty())
+                    .map(|p| String::from_utf8_lossy(p).into_owned())
+                    .collect()
+            },
+        )
+    });
     let mut written = Vec::new();
     for (document, path) in config_or_exit(roadmap_documents(root, project)) {
         let file = file_of(&path);
         let Ok(text) = std::fs::read_to_string(&file) else {
             continue;
         };
-        let exists = |p: &[String]| file_of(p).is_file();
+        let exists = |p: &[String]| match &tracked {
+            Some(tracked) => tracked.contains(&p.join("/")),
+            None => file_of(p).is_file(),
+        };
         let (updated, names) = milestones_done(&path, &text, issues, exists);
         if names.is_empty() {
             continue;

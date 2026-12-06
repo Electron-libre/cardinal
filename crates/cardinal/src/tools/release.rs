@@ -6,7 +6,7 @@
 //! Never commits nor pushes: it prints the push command. With `--json` alone, print the proposal as one JSON document
 //! for a program (REL-14).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -93,6 +93,8 @@ pub fn main(args: &[String]) -> u8 {
 fn run(args: &[String]) -> Result<(), String> {
     let root = super::repo_root()?;
     let root = Path::new(&root);
+    // a warning only, in every form: a configuration it cannot read is left to the form that needs it (REL-16)
+    let _ = warn_completed_milestones(root);
     let tag = args.iter().any(|a| a == "--tag");
     let json = args.iter().any(|a| a == "--json");
     let versions: Vec<&String> = args
@@ -362,15 +364,32 @@ fn tag_release(root: &Path, version: Version) -> Result<(), String> {
     Ok(())
 }
 
-/// Warn on stderr of each milestone `in issues` whose issues are all closed, which `close-issue` would set `done`
-/// (CLS-8) and this release therefore leaves out (REL-17).
+/// Warn on stderr, once per document, of each milestone `in issues` that `close-issue --relink` would set `done`
+/// (CLS-11) and this release therefore leaves out (REL-17).
 fn warn_completed_milestones(root: &Path) -> Result<(), String> {
     let issues = ["issues".to_string()];
     let file_of = |p: &[String]| p.iter().fold(root.to_path_buf(), |f, c| f.join(c));
+    let closed: HashSet<String> = std::fs::read_dir(root.join("issues/done"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            e.file_name()
+                .to_str()?
+                .strip_suffix(".md")
+                .map(str::to_string)
+        })
+        .collect();
+    let mut seen = Vec::new();
     for (document, at) in super::close_issue::roadmap_documents(root, &[])? {
+        if seen.contains(&at) {
+            continue;
+        }
+        seen.push(at.clone());
         let Ok(text) = std::fs::read_to_string(file_of(&at)) else {
             continue;
         };
+        let text = super::close_issue::rewritten(&at, &text, &issues, &closed, false);
         let exists = |p: &[String]| file_of(p).is_file();
         for name in super::close_issue::milestones_done(&at, &text, &issues, exists).1 {
             eprintln!(
@@ -389,10 +408,6 @@ fn proposed(root: &Path) -> Result<(Version, Option<Version>, Vec<Commit>), Stri
         .filter_map(Version::parse)
         .max();
     let breaking_files = ProjectTable::read(root)?.list("release_breaking_files")?;
-    // a warning only: a `roadmap` key it cannot read is reported, the proposal goes on
-    if let Err(e) = warn_completed_milestones(root) {
-        eprintln!("release: {e}");
-    }
     let commits = match last {
         Some(last) => commits(root, last, &breaking_files)?,
         None => Vec::new(),

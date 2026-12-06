@@ -6,6 +6,7 @@ mod common;
 use common::git;
 use common::rebase::{commit, rebase_args, Repo, ROADMAP};
 
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 /// `ROADMAP.md` with the list `- a: <a>` then `- b: <b>` at its end.
@@ -115,15 +116,53 @@ fn leaves_the_branch_rebased_when_the_host_moved_since_the_fetch() {
 
 // spec: RBI-8
 #[test]
-fn pushes_nothing_when_the_branch_already_holds_the_ref() {
+fn pushes_nothing_when_the_host_already_holds_the_branch() {
     let h = Remote::new();
     h.push_foo("feature.txt", "f\n");
-    commit(&h.r.ws, "local.txt", "l\n");
     let pushed = h.host("foo");
     let (code, out, err) = h.run(&PUSH);
     assert_eq!(code, Some(0), "{out}{err}");
     assert!(out.contains("foo already holds origin/trunk"), "{out}");
     assert!(!out.contains("pushed"), "{out}");
+    assert_eq!(h.host("foo"), pushed);
+}
+
+// spec: RBI-8
+#[test]
+fn pushes_a_branch_rebased_by_a_run_whose_push_failed() {
+    let h = Remote::new();
+    h.push_foo("feature.txt", "f\n");
+    h.advance_host_trunk("other.txt", "o\n");
+    let pushed = h.host("foo");
+    let away = h.bare.with_file_name("away.git");
+    std::fs::rename(&h.bare, &away).unwrap();
+    let (code, out, err) = h.run(&PUSH);
+    std::fs::rename(&away, &h.bare).unwrap();
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("foo: rebased here, push refused: "), "{err}");
+    assert_eq!(h.host("foo"), pushed);
+    let (code, out, err) = h.run(&PUSH);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("foo already holds origin/trunk"), "{out}");
+    assert!(out.contains("pushed foo to origin/foo"), "{out}");
+    assert_eq!(h.host("foo"), h.r.rev("foo"));
+}
+
+// spec: RBI-8
+#[test]
+fn runs_the_pre_push_hook_of_the_project() {
+    let h = Remote::new();
+    h.push_foo("feature.txt", "f\n");
+    h.advance_host_trunk("other.txt", "o\n");
+    let pushed = h.host("foo");
+    let hooks = PathBuf::from(git(&h.r.main, &["rev-parse", "--absolute-git-dir"])).join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    let hook = hooks.join("pre-push");
+    std::fs::write(&hook, "#!/bin/sh\necho blocked by pre-push >&2\nexit 1\n").unwrap();
+    std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (code, out, err) = h.run(&PUSH);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("foo: rebased here, push refused: "), "{err}");
     assert_eq!(h.host("foo"), pushed);
 }
 
@@ -136,8 +175,34 @@ fn refuses_a_branch_with_no_upstream() {
     let foo = h.r.rev("foo");
     let (code, out, err) = h.run(&PUSH);
     assert_eq!(code, Some(1), "{out}{err}");
-    assert!(err.contains("foo has no upstream: push it first"), "{err}");
+    assert!(
+        err.contains("foo has no upstream of its own: push it first"),
+        "{err}"
+    );
     assert_eq!(h.r.rev("foo"), foo);
+}
+
+// spec: RBI-9
+#[test]
+fn refuses_a_branch_that_tracks_another_branch() {
+    let h = Remote::new();
+    commit(&h.r.ws, "feature.txt", "f\n");
+    git(
+        &h.r.ws,
+        &["branch", "-q", "--set-upstream-to", "origin/trunk"],
+    );
+    h.advance_host_trunk("other.txt", "o\n");
+    let foo = h.r.rev("foo");
+    let trunk = h.host("trunk");
+    let onto_old = ["foo", "--onto", "origin/trunk", "--push"];
+    let (code, out, err) = h.run(&onto_old);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(
+        err.contains("foo has no upstream of its own: push it first"),
+        "{err}"
+    );
+    assert_eq!(h.r.rev("foo"), foo);
+    assert_eq!(h.host("trunk"), trunk, "the trunk of the host never moves");
 }
 
 // spec: RBI-9

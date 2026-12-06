@@ -5,7 +5,7 @@
 //! conflict whose every hunk only adds lines on both sides is settled (the trunk's lines, then the branch's); any other
 //! aborts the rebase. The replayed commits run no hook: they passed theirs when they were made.
 //! With `--onto <ref>`, the branch is rebased onto `<ref>` instead (the base of a pull request on its host), a pushed
-//! branch included: the caller replaces it on the host (merge-pull-request).
+//! branch included, run in the worktree of that branch: the caller replaces it on the host (merge-pull-request).
 //! Spec: `specs/rebase-issue.md`.
 //! Usage: `cardinal run rebase-issue <stem> [--onto <ref>]`, from any worktree.
 
@@ -167,6 +167,12 @@ fn rebase(dir: &Path, stem: &str, onto: Option<&str>) -> Result<Vec<String>, Str
         .ok_or_else(|| format!("{stem}: not merge pending"))?;
     let (trunk, wt) = locate(dir, &branch)?;
     let pushed_ok = onto.is_some();
+    // the caller replaces the pushed branch of its own worktree: a claim on another branch is not the one (RBI-6)
+    if pushed_ok
+        && git(dir, &["symbolic-ref", "--quiet", "--short", "HEAD"]).ok() != Some(branch.clone())
+    {
+        return Err(format!("{branch} is not checked out here"));
+    }
     let (onto, name) = match onto {
         Some(r) => (r.to_string(), r.to_string()),
         None => (format!("refs/heads/{trunk}"), trunk.clone()),

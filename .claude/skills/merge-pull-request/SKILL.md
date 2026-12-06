@@ -29,10 +29,11 @@ the local `HEAD` means someone pushed meanwhile: stop.
   off, run step 2 of `skill:review-pull-request` first.
 - `CONFLICTING`: keep `headRefOid` as `<old head>`, fetch the base alone (`git fetch <remote> <baseRefName>`, which
   leaves the remote branch of the pull request as read), then run `cardinal run rebase-issue <stem> --onto
-  <upstream>`, `<stem>` the issue the branch is named after. When it rebases (no conflict, or only lines both sides
-  added to a list, which it settles), no local check and no review: the patches are those the gate reviewed, and the
-  pipeline of the host checks the pushed branch in step 3. When it refuses (a conflict it names, an issue not `merge
-  pending`), `git rebase <upstream>` and resolve each conflict yourself, keeping the intent of both sides; never
+  <upstream>`, `<stem>` the issue the branch is named after. When it prints `rebased` (no conflict, or only lines
+  both sides added at one place, which it settles), no local check and no review: the gate reviewed the patches, and
+  the pipeline of the host checks the pushed branch in step 3. When it prints `already holds`, `<upstream>` is not
+  the base the host merges into: stop with its line. When it exits 1 (a conflict it names, an issue not `merge
+  pending`, a branch not checked out here), `git rebase <upstream>` and resolve each conflict yourself, keeping the intent of both sides; never
   `--skip` a commit. That rebase commits without the review gate: the review below covers each resolution. A conflict
   whose intent you cannot tell is a stop: `git rebase --abort` and report its files. Once rebased, run `cardinal run
   project-check`, then invoke `/code-review medium <target>` with `<target>` the line `cardinal run review-target
@@ -45,7 +46,8 @@ the local `HEAD` means someone pushed meanwhile: stop.
 ## 3. Wait for the checks
 
 Run `gh pr checks <number> --watch` with `run_in_background` and wait for its exit: a watch in the foreground is cut by
-the time limit of the Bash tool. It prints `no checks reported` when the repository has none: go on. A failing check:
+the time limit of the Bash tool. It prints `no checks reported` when the repository has none: go on, after `cardinal
+run project-check` when `rebase-issue` rebased the branch in step 2 (nothing else checked it then). A failing check:
 read its log (`gh run view <run> --log-failed`), fix it in a commit through the review gate, `git push`, and wait
 again; one you cannot fix, or that fails outside the change, is a stop with its name and its line.
 

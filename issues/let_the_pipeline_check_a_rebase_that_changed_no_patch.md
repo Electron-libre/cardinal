@@ -42,6 +42,9 @@ refuses, the agent rebases by hand with the local check and review, as today.
 2. [x] Step 2 of `skill:merge-pull-request` runs it first: rebased → ask, push, step 3 checks; refused on a conflict
    → the manual rebase with `project-check` and `/code-review medium`; verified by required passages in
    `crates/cardinal/tests/skills.rs`, `just check`. (autonomous)
+3. [x] Fixes of the `high` review: `--onto` refuses a claim whose branch is not checked out where it runs (RBI-6),
+   the skill stops on `already holds`, falls back on any refusal, and runs `project-check` when the host reports no
+   checks; verified by tests of the tool and required passages. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -66,4 +69,16 @@ refuses, the agent rebases by hand with the local check and review, as today.
   <upstream>`'` before the skill named it.
 - `crates/cardinal/tests/skills.rs` stays over its 800 lines (848 before): one more row of the table of required
   passages, a split of that table is not this issue's.
+- Code review: no findings
+
+## Deliverable 3 summary
+- done: fixes of the `high` review: `--onto` refuses a claim whose branch is not checked out where it runs (RBI-6);
+  the skill stops on `already holds`, falls back to the manual rebase on any exit 1, and runs `project-check` when
+  the host reports no checks after the tool rebased; the RBI-6 tests also cover a dirty worktree under `--onto`.
+- red: RBI-6: `refuses_onto_from_a_worktree_without_the_branch` exited 0 (the claim's branch rebased from the main
+  worktree); the skill passage was missing.
+- not fixed: with `--onto`, a detached main worktree or a pull request branch that is the trunk still refuses (RBI-4):
+  the skill then rebases by hand, no case seen (not filed: read from the code only).
+- not fixed: a list conflict RBI-2 settles in a source file is not reviewed locally: the pipeline of the host
+  compiles and tests it, and the issue accepts a tool's settlement as the case to leave to it.
 - Code review: no findings

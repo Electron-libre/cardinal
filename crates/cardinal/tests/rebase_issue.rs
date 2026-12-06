@@ -504,7 +504,7 @@ fn rebases_a_pushed_branch_onto_the_named_ref() {
     commit(&r.ws, "ROADMAP.md", &with("  - issues/b.md\n"));
     let foo = push_foo_behind_origin_trunk(&r, "ROADMAP.md", &with("  - issues/a.md\n"));
     let trunk = r.rev("trunk");
-    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "origin/trunk"]);
+    let (code, out, err) = rebase_args(&r.ws, "", &["foo", "--onto", "origin/trunk"]);
     assert_eq!(code, Some(0), "{out}{err}");
     assert!(out.contains("settled ROADMAP.md"), "{out}");
     assert!(out.contains("rebased foo onto origin/trunk"), "{out}");
@@ -524,7 +524,7 @@ fn aborts_a_pushed_branch_on_a_conflict_it_cannot_settle() {
     let r = Repo::new();
     commit(&r.ws, "README.md", "one\nTWO-branch\nthree\n");
     let foo = push_foo_behind_origin_trunk(&r, "README.md", "one\nTWO-trunk\nthree\n");
-    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "origin/trunk"]);
+    let (code, out, err) = rebase_args(&r.ws, "", &["foo", "--onto", "origin/trunk"]);
     assert_eq!(code, Some(1), "{out}{err}");
     assert!(err.contains("foo: conflict in README.md"), "{err}");
     assert_eq!(r.rev("foo"), foo);
@@ -537,8 +537,33 @@ fn refuses_an_onto_that_names_no_commit() {
     let r = Repo::new();
     commit(&r.ws, "feature.txt", "f\n");
     let foo = r.rev("foo");
-    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "nope"]);
+    let (code, out, err) = rebase_args(&r.ws, "", &["foo", "--onto", "nope"]);
     assert_eq!(code, Some(1), "{out}{err}");
-    assert!(err.contains("git"), "{err}");
+    assert!(err.contains("merge-base"), "{err}");
+    assert_eq!(r.rev("foo"), foo);
+}
+
+// spec: RBI-6
+#[test]
+fn refuses_onto_from_a_worktree_without_the_branch() {
+    let r = Repo::new();
+    commit(&r.ws, "feature.txt", "f\n");
+    let foo = push_foo_behind_origin_trunk(&r, "other.txt", "o\n");
+    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "origin/trunk"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("foo is not checked out here"), "{err}");
+    assert_eq!(r.rev("foo"), foo);
+}
+
+// spec: RBI-6
+#[test]
+fn refuses_onto_in_a_dirty_worktree() {
+    let r = Repo::new();
+    commit(&r.ws, "feature.txt", "f\n");
+    let foo = push_foo_behind_origin_trunk(&r, "other.txt", "o\n");
+    std::fs::write(r.ws.join("stray.txt"), "s\n").unwrap();
+    let (code, out, err) = rebase_args(&r.ws, "", &["foo", "--onto", "origin/trunk"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("has uncommitted changes"), "{err}");
     assert_eq!(r.rev("foo"), foo);
 }

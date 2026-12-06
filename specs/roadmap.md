@@ -25,7 +25,6 @@ the user and the agent need not read every section of the roadmap. It reads the 
 - **RMP-4** (deterministic) With `--open`, `roadmap` must leave out the milestones that have a `Released:` line.
 - **RMP-5** (deterministic) When no milestone is left to print (no `roadmap` document readable, none holding a milestone, or every one left out by `--open`), `roadmap` must print `No milestone.` instead of the table; a document that cannot be read is left out, `roadmap` exits 0 and changes no file. A `.claude/cardinal.toml` that cannot be read or parsed is reported on stderr with exit 2.
 - **RMP-6** (deterministic) A milestone whose section has a field `On hold: <reason>` (read as its `State:` line) must show its state cell of RMP-1 and RMP-3 followed by ` (on hold)`.
-- **RMP-9** (deterministic) The `Issues:` list of a milestone that RMP-2, RMP-8 and CLS-8 read must be the lines under its first `Issues:` field that open with a space or a tab, up to the first non-blank line that does not: a blank line between two of its items (a loose list, which lets two closes rewrite neighbouring items with no merge conflict) ends none of it.
 - **RMP-8** (deterministic) The document of RMP-7 must be one object on one line with the fields `version` (the integer `1`, raised when a later revision removes or renames a field or changes the type of its value) and `milestones` (one object per milestone, in the order of RMP-1, `[]` when none is left, with the fields of the table below).
 
 | Field | Value |
@@ -38,6 +37,8 @@ the user and the agent need not read every section of the roadmap. It reads the 
 | `why` | its `Why:` field, read as its `goal` |
 | `document` | the document, as the configuration writes it |
 | `issues` | one object `{"path", "stem", "open": true or false}` per issue file RMP-2 counts, sorted by path, each once: its path from the project root (`/` between the components), its file name without `.md`, and whether RMP-2 counts it open |
+
+- **RMP-9** (deterministic) The `Issues:` list of a milestone that RMP-2, RMP-8 and CLS-8 read must be the lines under its first `Issues:` field that open with a space or a tab, up to the first non-blank line that does not: a blank line between two of its items (a loose list, which lets two closes rewrite neighbouring items with no merge conflict) ends none of it.
 
 ## Scenarios
 
@@ -61,7 +62,6 @@ the user and the agent need not read every section of the roadmap. It reads the 
 - (RMP-3) Given milestone `Draft` with no `State:` line and milestone `Odd` with `- State: paused`, when `roadmap` runs, then their state cells read `(none)` and `paused (unknown)`.
 - (RMP-3) Given milestone `Later` with `- State: shaped <!-- by a reviewer -->`, when `roadmap` runs, then its state cell reads `shaped`.
 - (RMP-6) Given milestone `Later` with `- State: shaped` and `- On hold: after the release`, when `roadmap` runs, then its state cell reads `shaped (on hold)`.
-- (RMP-9) Given milestone `Next` with `- Issues:`, then `  - [a](issues/a.md)`, a blank line, `  - [b](issues/done/b.md)` (existing), a blank line and `  - [c](issues/c.md)`, then a blank line and the paragraph `See [d](issues/d.md).`, when `roadmap --json` runs, then its `issues` holds `a`, `b` and `c`, and not `d`.
 - (RMP-4) Given `Old` released and `Next` not, when `roadmap --open` runs, then only `Next` is printed.
 - (RMP-5) Given a configuration naming a missing `ROADMAP-done.md` and a `ROADMAP.md` with no milestone, when `roadmap` runs, then it prints `No milestone.` and exits 0.
 
@@ -71,6 +71,7 @@ the user and the agent need not read every section of the roadmap. It reads the 
 - (RMP-8) Given milestone `Next` listing `issues/a.md` and `issues/sub/a.md`, when `roadmap --json` runs, then `issues` holds both, told apart by their `path`.
 - (RMP-7) Given `Old` released and `Next` not, when `roadmap --json --open` runs, then `milestones` holds `Next` only.
 - (RMP-7) Given no milestone, when `roadmap --json` runs, then it prints `{"version":1,"milestones":[]}` and exits 0.
+- (RMP-9) Given milestone `Next` with `- Issues:`, then `  - [a](issues/a.md)`, a blank line, `  - [b](issues/done/b.md)` (existing), a blank line and `  - [c](issues/c.md)`, then a blank line and the paragraph `See [d](issues/d.md).`, when `roadmap --json` runs, then its `issues` holds `a`, `b` and `c`, and not `d`.
 
 ## Non-goals
 

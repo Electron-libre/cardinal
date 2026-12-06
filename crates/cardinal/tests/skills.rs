@@ -825,6 +825,37 @@ fn seeded_roadmap_is_seeded() {
     }
 }
 
+/// With `merge_back = "pull-request"`, a branch never pushed is rebased onto the trunk of the host, fetched within a
+/// bound, before its first push, so its pull request opens on the trunk of the host as it is at the close.
+#[test]
+fn the_pull_request_merge_back_rebases_onto_the_host_trunk_before_the_first_push() {
+    let details =
+        fs::read_to_string(repo_root().join("files/.claude/skills/issue-workflow/details.md"))
+            .unwrap();
+    let merge_back = details
+        .split("\n## ")
+        .find(|s| s.starts_with("Merge back"))
+        .expect("a Merge back section");
+    let pull_request = &merge_back[merge_back
+        .find("`\"pull-request\"` or no key")
+        .expect("a pull-request branch")..];
+    let fetch = pull_request
+        .find("timeout 60 git fetch <remote> <trunk>")
+        .expect("a fetch of the trunk bounded in time");
+    let rebase = pull_request
+        .find("cardinal run rebase-issue <stem> --onto <remote>/<trunk>")
+        .expect("a rebase onto the trunk of the host");
+    let push = pull_request
+        .find("git push -u <remote> <branch>")
+        .expect("the first push");
+    assert!(fetch < rebase && rebase < push, "{pull_request}");
+    assert!(
+        pull_request.contains("cardinal run project-check")
+            && pull_request.contains("cardinal check"),
+        "the checks run again after a rebase: {pull_request}"
+    );
+}
+
 /// With `merge_back = "local"`, a diverged unpushed branch is rebased by `rebase-issue` with no stop, the checks run
 /// again; only its refusal stops the session, and the autonomous mode names that rebase as asked by the close.
 #[test]

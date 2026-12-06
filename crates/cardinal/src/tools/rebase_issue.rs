@@ -5,16 +5,18 @@
 //! conflict whose every hunk only adds lines on both sides (the trunk's lines, then the branch's) or changes each line
 //! on one side at most (line by line) is settled; any other aborts the rebase. The replayed commits run no hook: they passed theirs when they were made.
 //! With `--onto <ref>`, the branch is rebased onto `<ref>` instead (the base of a pull request on its host), a pushed
-//! branch included, run in the worktree of that branch: the caller replaces it on the host (merge-pull-request).
+//! branch included, run in the worktree of that branch: the caller replaces it on the host (merge-pull-request), or,
+//! with `--push`, the tool pushes it to its upstream with a lease on the commit read before the rebase, so a push
+//! made from elsewhere since is never overwritten.
 //! Spec: `specs/rebase-issue.md`.
-//! Usage: `cardinal run rebase-issue <stem> [--onto <ref>]`, from any worktree.
+//! Usage: `cardinal run rebase-issue <stem> [--onto <ref> [--push]]`, from any worktree.
 
 use std::path::{Path, PathBuf};
 
 use super::{issue_claim, worktree};
 use crate::git::{command, exec, Failure};
 
-const USAGE: &str = "usage: cardinal run rebase-issue <stem> [--onto <ref>]";
+const USAGE: &str = "usage: cardinal run rebase-issue <stem> [--onto <ref> [--push]]";
 
 /// Runs `git args` in `dir` with no hook nor editor, the conflicts in `zdiff3` style (the lines both sides added
 /// alike stay out of the hunk): its stdout, or its failure (RBI-4).
@@ -29,6 +31,8 @@ fn run(dir: &Path, args: &[&str]) -> Result<Vec<u8>, Failure> {
     .args(args)
     .env("GIT_EDITOR", "true")
     .env("GIT_SEQUENCE_EDITOR", "true")
+    // a push that needs credentials fails rather than waits for them
+    .env("GIT_TERMINAL_PROMPT", "0")
     // a conflicted file named `[d].md` is that file, never a glob
     .env("GIT_LITERAL_PATHSPECS", "1");
     exec(cmd, None)
@@ -177,9 +181,41 @@ fn settle_all(wt: &Path) -> Result<Result<Vec<String>, Vec<String>>, String> {
     Ok(Ok(settled.into_iter().map(|(f, _)| f).collect()))
 }
 
-/// Rebases the branch of the `merge pending` claim of `stem` onto the trunk, or onto `onto` when given (RBI-6): the
-/// lines to print on stdout, or why it did not.
-fn rebase(dir: &Path, stem: &str, onto: Option<&str>) -> Result<Vec<String>, String> {
+/// Where a rebased branch is pushed (RBI-8): the remote, the branch there (`refs/heads/..`), the remote-tracking name
+/// and its commit read before the rebase, the lease of the push.
+struct Upstream {
+    remote: String,
+    merge: String,
+    name: String,
+    head: String,
+}
+
+/// The upstream of `branch`, checked out in `wt`, or why it must not be pushed (RBI-9).
+fn upstream(wt: &Path, branch: &str) -> Result<Upstream, String> {
+    // the branch is the one checked out in `wt` (RBI-6): its upstream, never a tag of the same name
+    let tracking = "@{upstream}";
+    let none = || format!("{branch} has no upstream: push it first");
+    let name = git(wt, &["rev-parse", "--abbrev-ref", tracking]).map_err(|_| none())?;
+    let remote = git(wt, &["config", &format!("branch.{branch}.remote")]).map_err(|_| none())?;
+    let merge = git(wt, &["config", &format!("branch.{branch}.merge")]).map_err(|_| none())?;
+    let head = git(wt, &["rev-parse", tracking])?;
+    match run(wt, &["merge-base", "--is-ancestor", &head, "HEAD"]) {
+        Ok(_) => Ok(Upstream {
+            remote,
+            merge,
+            name,
+            head,
+        }),
+        Err(failure) if failure.code == Some(1) => Err(format!(
+            "{name} holds commits {branch} lacks: bring them in first"
+        )),
+        Err(failure) => Err(failure.into()),
+    }
+}
+
+/// Rebases the branch of the `merge pending` claim of `stem` onto the trunk, or onto `onto` when given (RBI-6), then
+/// pushes it when `push` (RBI-8): the lines to print on stdout, or why it did not.
+fn rebase(dir: &Path, stem: &str, onto: Option<&str>, push: bool) -> Result<Vec<String>, String> {
     let branch = issue_claim::read(dir, stem)
         .filter(|(_, c)| c.state == "merge pending")
         .map(|(_, c)| c.branch)
@@ -205,12 +241,17 @@ fn rebase(dir: &Path, stem: &str, onto: Option<&str>) -> Result<Vec<String>, Str
     if let Some(why) = refusal(&wt, &branch, &trunk, pushed_ok)? {
         return Err(why);
     }
+    let upstream = if push {
+        Some(upstream(&wt, &branch)?)
+    } else {
+        None
+    };
     let mut lines = Vec::new();
     let mut git_step: Vec<&str> = vec!["rebase", "--quiet", &onto];
     loop {
         let Err(failure) = run(&wt, &git_step) else {
             lines.push(format!("rebased {branch} onto {name}"));
-            return Ok(lines);
+            break;
         };
         let in_progress = ["rebase-merge", "rebase-apply"]
             .iter()
@@ -236,20 +277,36 @@ fn rebase(dir: &Path, stem: &str, onto: Option<&str>) -> Result<Vec<String>, Str
         }
         git_step = vec!["rebase", "--continue"];
     }
+    if let Some(up) = upstream {
+        let lease = format!("--force-with-lease={}:{}", up.merge, up.head);
+        let target = format!("HEAD:{}", up.merge);
+        run(&wt, &["push", "--quiet", &lease, &up.remote, &target]).map_err(|failure| {
+            format!(
+                "{branch}: rebased here, push refused: {}",
+                String::from(failure)
+            )
+        })?;
+        lines.push(format!("pushed {branch} to {}", up.name));
+    }
+    Ok(lines)
 }
 
 pub(super) fn main(args: &[String]) -> u8 {
-    let (stem, onto) = match args {
-        [stem] => (stem, None),
-        [stem, flag, onto] if flag == "--onto" && !onto.is_empty() && !onto.starts_with('-') => {
-            (stem, Some(onto.as_str()))
+    let ref_ok = |r: &str| !r.is_empty() && !r.starts_with('-');
+    let (stem, onto, push) = match args {
+        [stem] => (stem, None, false),
+        [stem, flag, onto] if flag == "--onto" && ref_ok(onto) => {
+            (stem, Some(onto.as_str()), false)
+        }
+        [stem, flag, onto, p] if flag == "--onto" && ref_ok(onto) && p == "--push" => {
+            (stem, Some(onto.as_str()), true)
         }
         _ => {
             eprintln!("{USAGE}");
             return 2;
         }
     };
-    match rebase(Path::new("."), stem, onto) {
+    match rebase(Path::new("."), stem, onto, push) {
         Ok(lines) => {
             for line in lines {
                 println!("{line}");

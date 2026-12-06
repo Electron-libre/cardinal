@@ -49,8 +49,8 @@ plus a warning of `release` for such a milestone, and a `--relink` in the "Merge
    gate test of `review_gate_close`; makes true CLS-8, CLS-11, REV-20. (autonomous)
 2. [x] Warn at release: `release` prints on stderr each `in issues` milestone whose issues are all closed, with the
    `--relink` that settles it; verified by a test of `tests/release.rs`; makes true REL-17. (autonomous)
-3. [ ] "Merge back" of `issue-workflow`: after `rebase-issue` rebased, run `close-issue --relink` and commit the
-   milestones it set `done`; verified by `just check-cardinal` and a reread; no requirement (a skill text).
+3. [x] "Merge back" of `issue-workflow`: after `rebase-issue` rebased, run `close-issue --relink` and commit the
+   milestones it set `done`; verified by `just check-cardinal` and a reread; no requirement (a skill text). (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -96,3 +96,21 @@ Code review: 1 finding: a `roadmap` key the warning cannot read failed the bare 
 proposal goes on (fixed).
 
 not verified: none. decisions needed: none.
+
+## Deliverable 3
+
+done: "Merge back" runs `close-issue --relink` after `rebase-issue` rebased (both modes) and commits the milestones it
+sets `done`; "Close" says a close also sets `done` a milestone completed by a merged branch.
+
+| check | result |
+|---|---|
+| tests | none (a skill text); `just check-cardinal` passes |
+| lint | n/a |
+| specs | none |
+| docs | `files/.claude/skills/issue-workflow/details.md` and its copy |
+| code review | see below |
+
+red: none
+Code review: no findings
+
+not verified: a real two-branch merge back driven by an agent. decisions needed: none.

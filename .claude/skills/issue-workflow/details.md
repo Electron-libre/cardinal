@@ -35,7 +35,8 @@ included) and stages the move and those edits. Commit them with a bare `git comm
 path, which git refuses. A file it names `staged before the close:` goes in too: unstage it first unless it belongs
 to the close; one named `not staged:` held changes of yours and stays out.
 
-When it was the last open issue of its milestone, `close-issue` sets that milestone `done` itself and prints
+When a milestone has no open issue left (the one closed, or one closed on another branch since merged),
+`close-issue` sets that milestone `done` itself and prints
 `milestone <name> done in <document>` (never edit the `State:` line yourself: the commit gate lets only the tool's
 edit through). On that line, propose a release to the user: on the trunk, once they agree and the close is
 committed, `skill:release` (its stops included), or, in a project that turned that skill off, the steps
@@ -112,8 +113,10 @@ On a branch other than the trunk, once the user agreed to close the issue:
    `"local"`: push nothing and open no pull request. Run `cardinal run rebase-issue <stem>` with no stop: the user's
    agreement to close is the go for it. It prints `already holds` when the trunk is an ancestor of the branch; it
    rebases an unpushed branch another merged issue left behind, settling the lines both sides only added (the lists
-   of the roadmap). When it rebased, run `cardinal run project-check` and `cardinal check` again, and fix what fails
-   in a commit of its own before going on. When it refuses (a pushed branch, a conflict it names, aborted), stop and
+   of the roadmap). When it rebased, run `cardinal run close-issue --relink`: a milestone whose last issues closed on
+   this branch and on the merged one is set `done` (`milestone <name> done in <document>`); commit it on its own,
+   after its `low` review. Then run `cardinal run project-check` and `cardinal check` again, and fix what fails in a
+   commit of its own before going on. When it refuses (a pushed branch, a conflict it names, aborted), stop and
    report its line: the conflict is settled with the user. Then stop and print the merge for the user to run in the
    main worktree, `git merge --ff-only <branch>` (or the key `f` of `cardinal-ui` on the issue); never run it yourself
    from the linked worktree.
@@ -122,6 +125,7 @@ On a branch other than the trunk, once the user agreed to close the issue:
    then run, each with `GIT_TERMINAL_PROMPT=0` and a command timeout of 60 seconds, `git fetch <remote> <base>` and
    `git ls-remote --exit-code <remote> refs/heads/<branch>`. Only when the fetch succeeded and `ls-remote` exits 2
    (the branch was never pushed), run `cardinal run rebase-issue <stem> --onto <remote>/<base>`. When it rebased, run
+   `cardinal run close-issue --relink` and commit the milestones it sets `done` as `"local"` says, then
    `cardinal run project-check` and `cardinal check` again and fix what fails in a commit of its own (a hook the
    installed `cardinal` refuses: the install of step 2). When it refuses on a conflict (it names the files, rebase
    aborted), stop and report its line, push nothing: the conflict is settled with the user. Any other failure (no

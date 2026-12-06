@@ -5,9 +5,14 @@
 //! itself and never the trunk.
 
 use std::path::Path;
+use std::time::Duration;
 
 use crate::source::{self, git, MergeBack};
-use crate::{end, merge, pulls, sessions};
+use crate::{bounded, end, merge, pulls, sessions};
+
+/// How long `rebase-issue` may run, its push and the `pre-push` gate of the project included, before it is killed
+/// (SUM-9).
+const LIMIT: Duration = Duration::from_secs(600);
 
 /// Rebases and pushes the branch of the issue `stem` of the project at `root` whose pull request is in conflict with
 /// its base: what the end of the waiting session and `rebase-issue` did, or why nothing was rebased (SUM-9).
@@ -47,8 +52,23 @@ pub fn rebase(root: &Path, stem: &str) -> Result<String, String> {
     } else {
         pull.base.clone()
     };
-    // a git that fails is named, never taken for a session at work
-    git(path, &["status", "--porcelain"])?;
+    // a session of the skills open on the issue settles its pull request: never ended under it
+    for (tab, skill) in [
+        ("merge", "merge-pull-request"),
+        ("review", "review-pull-request"),
+    ] {
+        let tab = format!("{tab}-{stem}");
+        if sessions::current().running(root, path, &tab, &format!("/{skill} {stem}"))? {
+            return Err(sessions::current().busy(&tab, &format!("a tab {tab} is already open")));
+        }
+    }
+    // a dirty worktree is named, its waiting session left, as `rebase-issue` would refuse it (RBI-4)
+    if !git(path, &["status", "--porcelain"])?.trim().is_empty() {
+        return Err(format!(
+            "worktree {} has uncommitted changes or untracked files",
+            path.display()
+        ));
+    }
     let done = end::end_waiting(root, stem, &branch)?;
     if let Some(session) = target.session.as_ref().filter(|s| s.alive) {
         if !done.contains(&format!("ended session {}", session.id)) {
@@ -56,12 +76,19 @@ pub fn rebase(root: &Path, stem: &str) -> Result<String, String> {
             return Err(sessions::failed(&done, works));
         }
     }
-    merge::remote_git(path, &["fetch", "--quiet", &upstream.remote, &base])
-        .map_err(|e| sessions::failed(&done, e))?;
     let onto = format!("{}/{base}", upstream.remote);
+    // the remote-tracking branch named in full: a fetch refspec of one branch would leave it as it was
+    let refspec = format!("+refs/heads/{base}:refs/remotes/{onto}");
+    merge::remote_git(path, &["fetch", "--quiet", &upstream.remote, &refspec])
+        .map_err(|e| sessions::failed(&done, e))?;
     let name = "cardinal run rebase-issue";
-    let args = ["run", "rebase-issue", stem, "--onto", &onto, "--push"];
-    let (out, err, code) = source::run(name, &source::cardinal(), &args, path)
+    let mut command = std::process::Command::new(source::cardinal());
+    command
+        .args(["run", "rebase-issue", stem, "--onto", &onto, "--push"])
+        .current_dir(path);
+    merge::no_prompt(&mut command);
+    let (out, err, code) = bounded::run(name, &mut command, LIMIT)
+        .and_then(|ran| ran.ok_or_else(|| format!("{name}: no answer after {} s", LIMIT.as_secs())))
         .map_err(|e| sessions::failed(&done, e))?;
     if code != 0 {
         let why = err

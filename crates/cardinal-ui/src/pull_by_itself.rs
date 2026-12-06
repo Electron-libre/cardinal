@@ -23,21 +23,15 @@ pub struct PullByItself {
 impl PullByItself {
     /// The task `job` the user started in the read `view`: an issue they pull with `f`, its pull request read merged,
     /// is not pulled again by itself, as a read that started before their pull ended still shows it merged (SUM-8);
-    /// one whose `f` only starts the merge of its pull request (SUM-7) is still pulled once merged; one whose `f`
-    /// starts the merge of a pull request in conflict leaves that head to the skill (SUM-10).
+    /// one whose `f` only starts the merge of its pull request (SUM-7) is still pulled once merged.
     pub fn pressed(
         &mut self,
         job: (Task, String, String),
         view: Option<&View>,
     ) -> (Task, String, String) {
-        if job.0 == Task::Merge {
-            if let Some(v) = view {
-                if v.keys.pulled.contains(&job.2) {
-                    self.tried.insert(job.2.clone());
-                }
-                self.rebased
-                    .extend(v.keys.rebased.iter().filter(|(s, _)| *s == job.2).cloned());
-            }
+        let pulled = view.is_some_and(|v| v.keys.pulled.contains(&job.2));
+        if job.0 == Task::Merge && pulled {
+            self.tried.insert(job.2.clone());
         }
         job
     }
@@ -159,12 +153,5 @@ mod tests {
             by_itself.next(Some((&[], &again)), false).map(|t| t.2),
             Some("b".to_string())
         );
-        // an issue whose `f` started the merge skill on its conflict is left to that skill
-        let mut by_itself = PullByItself::default();
-        let mut v = crate::keys::tests::view(&["b"], &[]);
-        v.keys.rebased = vec![head("b", "h1")];
-        let pressed = (Task::Merge, "merging b…".to_string(), "b".to_string());
-        by_itself.pressed(pressed, Some(&v));
-        assert_eq!(by_itself.at_read(Some(&v), false), None);
     }
 }

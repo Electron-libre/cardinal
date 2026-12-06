@@ -273,6 +273,18 @@ pub fn upstream(main: &Path, trunk: &str) -> Result<Upstream, String> {
     })
 }
 
+/// Keeps `command`, and the git it runs, from asking for a password or a passphrase on the terminal the UI draws
+/// on (SUM-5, SUM-9).
+pub fn no_prompt(command: &mut Command) {
+    command.env("GIT_TERMINAL_PROMPT", "0");
+    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+        command.env(
+            "GIT_SSH_COMMAND",
+            "ssh -o BatchMode=yes -o ConnectTimeout=10",
+        );
+    }
+}
+
 /// How long the fetch of SUM-5 and the push of SUO-3 may run before they are killed.
 const REMOTE_LIMIT: Duration = Duration::from_secs(60);
 
@@ -286,16 +298,8 @@ fn fetch(main: &Path, remote: &str) -> Result<(), String> {
 pub fn remote_git(main: &Path, args: &[&str]) -> Result<(), String> {
     let name = format!("git {}", args.join(" "));
     let mut command = Command::new("git");
-    command
-        .args(args)
-        .current_dir(main)
-        .env("GIT_TERMINAL_PROMPT", "0");
-    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
-        command.env(
-            "GIT_SSH_COMMAND",
-            "ssh -o BatchMode=yes -o ConnectTimeout=10",
-        );
-    }
+    command.args(args).current_dir(main);
+    no_prompt(&mut command);
     match bounded::run(&name, &mut command, REMOTE_LIMIT)? {
         Some((_, _, 0)) => Ok(()),
         // a push names the remote on a line `To <url>` before saying why it failed

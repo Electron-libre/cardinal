@@ -324,7 +324,8 @@ fn free_claim(dir: &Path, stem: &str) {
     }
 }
 
-/// `--relink`: rewrite the references to every issue of `issues/done`.
+/// `--relink`: rewrite the references to every issue of `issues/done`, then set `done` the completed milestones
+/// (CLS-11).
 fn relink_closed() -> u8 {
     let stems: HashSet<String> = std::fs::read_dir("issues/done")
         .into_iter()
@@ -349,7 +350,9 @@ fn relink_closed() -> u8 {
         eprintln!("not inside a git repository");
         std::process::exit(1);
     };
-    relink(&root, &under(&root, Path::new("issues")), &stems, None);
+    let issues = under(&root, Path::new("issues"));
+    relink(&root, &issues, &stems, None);
+    set_milestones_done(&root, &issues);
     0
 }
 
@@ -430,7 +433,7 @@ pub(super) fn main(args: &[String]) -> u8 {
                 &HashSet::from([stem.to_string()]),
                 Some(stem),
             );
-            written.extend(set_milestones_done(&root, &issues, stem));
+            written.extend(set_milestones_done(&root, &issues));
             if let Some(before) = &before {
                 let old = format!("{}/{}", issues.join("/"), name.display());
                 if !stage_close(&root, (&old, &issue_path, &target), &written, before) {

@@ -1,6 +1,6 @@
 ---
 id: REL
-status: accepted
+status: draft
 adrs: [0030]
 ---
 
@@ -46,6 +46,7 @@ reads in the changelog what changed since its last pin.
 | `milestones` | one object per milestone REL-9 would list, in the order of the `roadmap` documents then of their headings, with the fields `name` (its name) and `document` (the path of its document as `roadmap` of `.claude/cardinal.toml` names it); `[]` when none; listed even when `proposed` is `null` |
 
 - **REL-16** (deterministic) `release --json` must be refused, with a non-zero exit, nothing on stdout and no file changed, when it is given a version or `--tag`, or when `.claude/cardinal.toml` cannot be read or parsed, or names a `roadmap_archive` that REL-13 refuses.
+- **REL-17** (deterministic) `release`, with or without a version or `--json`, must print to stderr, for each milestone of the `roadmap` documents (REL-9's grammar) whose `State:` is `in issues` and that CLS-8 of `specs/close-issue.md` would set `done` (a non-empty `Issues:` list, every issue closed), the warning `release: milestone <name> in <document> has every issue closed but is in issues: run cardinal run close-issue --relink`; it changes neither its stdout nor its exit code, and the milestone is not listed (REL-9).
 
 ## Scenarios
 
@@ -86,6 +87,7 @@ reads in the changelog what changed since its last pin.
 - (REL-14) Given `disabled = ["conventional-commits"]` and a commit since the last tag, when `release --json` runs, then its stderr holds the warnings of REL-11 and its stdout one JSON line.
 - (REL-16) Given a `.claude/cardinal.toml` that is not TOML, when `release --json` runs, then it exits non-zero and prints nothing on stdout.
 - (REL-16) Given a `feat` since the last tag, when `release --json 0.3.0` or `release --json --tag` runs, then it exits non-zero, prints nothing on stdout and `CHANGELOG.md` is not created.
+- (REL-17) Given `ROADMAP.md` with milestone `Both` (`in issues`) whose two issues are in `issues/done/`, when `release` runs, then stderr names `Both` and `close-issue --relink`, stdout is the version alone, and `Both` is not listed by `release 0.3.0`.
 
 ## Non-goals
 

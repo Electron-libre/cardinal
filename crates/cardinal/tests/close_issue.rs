@@ -462,7 +462,75 @@ fn relink_sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
             "--relink names the milestone it set done",
             out.contains("milestone Ten done in ROADMAP.md") && !out.contains("milestone Eleven"),
         ),
+        (
+            "--relink sets done a milestone of closed issues whose names no stem matches",
+            relinks_with_no_stem(script),
+        ),
     ]
+}
+
+/// `--relink` in a repository whose `issues/done/` holds only names that are no stem (`Fix.API.md`): the milestone
+/// listing them is still set `done`.
+fn relinks_with_no_stem(script: &Path) -> bool {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("issues/done")).unwrap();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    std::fs::write(
+        root.join(".claude/cardinal.toml"),
+        "[project]\nroadmap = [\"ROADMAP.md\"]\n",
+    )
+    .unwrap();
+    std::fs::write(root.join("issues/done/Fix.API.md"), "# X\n").unwrap();
+    std::fs::write(
+        root.join("ROADMAP.md"),
+        "## Odd\n\n- State: in issues\n- Issues:\n  - [f](issues/done/Fix.API.md)\n",
+    )
+    .unwrap();
+    git(root, &["init", "-q", "-b", "trunk", "."]);
+    let (ok, out) = run(script, root, "--relink");
+    ok && out.contains("milestone Odd done")
+        && std::fs::read_to_string(root.join("ROADMAP.md"))
+            .unwrap()
+            .contains("- State: done")
+}
+
+// spec: CLS-8
+/// A staged close reads the closed issues in the index, as the commit gate does: an untracked file of `issues/done/`
+/// closes no milestone.
+fn reads_the_closed_issues_of_a_staged_close_in_the_index(
+    script: &Path,
+) -> Vec<(&'static str, bool)> {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("issues/done")).unwrap();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    std::fs::write(
+        root.join(".claude/cardinal.toml"),
+        "[project]\nroadmap = [\"ROADMAP.md\"]\n",
+    )
+    .unwrap();
+    for f in ["foo.md", "done/old.md"] {
+        std::fs::write(root.join("issues").join(f), "# X\n").unwrap();
+    }
+    std::fs::write(
+        root.join("ROADMAP.md"),
+        "## Legacy\n\n- State: in issues\n- Issues:\n  - [o](issues/done/old.md)\n  - [l](issues/done/legacy.md)\n\n\
+## Tracked\n\n- State: in issues\n- Issues:\n  - [o](issues/done/old.md)\n",
+    )
+    .unwrap();
+    git(root, &["init", "-q", "-b", "trunk", "."]);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "init", "--no-verify"]);
+    std::fs::write(root.join("issues/done/legacy.md"), "# X\n").unwrap();
+    let (ok, out) = run(script, root, "issues/foo.md");
+    let after = std::fs::read_to_string(root.join("ROADMAP.md")).unwrap();
+    vec![(
+        "a staged close sets done no milestone that lists an untracked closed issue",
+        ok && after.contains("## Legacy\n\n- State: in issues")
+            && after.contains("## Tracked\n\n- State: done")
+            && !out.contains("milestone Legacy"),
+    )]
 }
 
 // spec: CLS-8
@@ -709,6 +777,9 @@ fn close_issue() {
         .chain(prints_the_next_issue(&script))
         .chain(sets_the_milestone_done(&script))
         .chain(relink_sets_the_milestone_done(&script))
+        .chain(reads_the_closed_issues_of_a_staged_close_in_the_index(
+            &script,
+        ))
         .chain(sets_done_a_milestone_closed_on_two_branches(&script))
         .chain(reads_a_loose_issue_list(&script))
         .chain(stages_the_close(&script))

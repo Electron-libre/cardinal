@@ -457,8 +457,8 @@ fn records_issues_only(staged: &[Staged]) -> bool {
 
 /// Whether the index git commits differs from `HEAD`, outside `issues/`, only by the rewrites `close-issue` makes for
 /// the issues whose move to `issues/done/` it records: each such file is a regular file `close-issue` rewrites, its
-/// mode kept and its content equal to its `HEAD` content rewritten, with, in a `roadmap` document, the milestones that
-/// close completes set `done` (REV-20).
+/// mode kept and its content equal to its `HEAD` content rewritten, with, in a `roadmap` document, any of the completed
+/// milestones set `done` (REV-20).
 fn records_close_only(cwd: &Path, index: Option<&Path>, staged: &[Staged]) -> bool {
     let moved =
         |status: &str, path: String| staged.iter().any(|f| f.status == status && f.path == path);
@@ -499,7 +499,7 @@ fn records_close_only(cwd: &Path, index: Option<&Path>, staged: &[Staged]) -> bo
             if !roadmaps.contains(&f.path) {
                 return rewritten == after;
             }
-            // the milestones the close completes, recomputed with the issues the index holds (CLS-8)
+            // the completed milestones, recomputed with the issues the index holds (CLS-8)
             let in_index = |p: &[String]| {
                 on_index(
                     cwd,
@@ -508,10 +508,26 @@ fn records_close_only(cwd: &Path, index: Option<&Path>, staged: &[Staged]) -> bo
                 )
                 .is_some()
             };
-            // the close as `close-issue` leaves it, or with the milestone state put back (a failed write, a choice)
-            rewritten == after
-                || close_issue::milestones_done(&parts, &rewritten, &issues, in_index).0 == after
+            // the close as `close-issue` leaves it, or with any of the milestone states put back (a failed write, a
+            // choice): each line as rewritten or as the replay sets it
+            let done = close_issue::milestones_done(&parts, &rewritten, &issues, in_index).0;
+            each_line_of_either(&after, &rewritten, &done)
         })
+}
+
+/// Whether `text` has the lines of `a` and `b`, which differ only line by line, each line taken from one or the other.
+fn each_line_of_either(text: &str, a: &str, b: &str) -> bool {
+    let (text, a, b): (Vec<&str>, Vec<&str>, Vec<&str>) = (
+        text.split_inclusive('\n').collect(),
+        a.split_inclusive('\n').collect(),
+        b.split_inclusive('\n').collect(),
+    );
+    text.len() == a.len()
+        && a.len() == b.len()
+        && text
+            .iter()
+            .zip(a.iter().zip(&b))
+            .all(|(t, (a, b))| t == a || t == b)
 }
 
 /// The waiver of `cwd`; one gone before the read is absent, content that is not UTF-8 is content, not a read failure.

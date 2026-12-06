@@ -100,6 +100,13 @@ fn close_checks(hook: &Path) -> Vec<(&'static str, bool)> {
             }),
         ),
         (
+            "native lets through a close with one of the milestone states close-issue set put back",
+            close_passes(hook, |p| {
+                let other = "## Other\n- State: done";
+                replace_in(p, "ROADMAP.md", other, "## Other\n- State: in issues", true);
+            }),
+        ),
+        (
             "native refuses a close that also sets done a milestone with an issue still open",
             !close_passes(hook, |p| {
                 let open = "## Open\n- State: in issues";

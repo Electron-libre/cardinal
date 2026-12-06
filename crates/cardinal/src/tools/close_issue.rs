@@ -7,11 +7,12 @@
 //! those git lists (tracked and untracked, not ignored), so the issue worktrees nested under `.claude/worktrees/` keep
 //! their own files. Runs in any worktree, but refuses to close an issue of another worktree named by path. Frees the
 //! claim of the issue (`issue_claim.rs`): deleted on the trunk, `merge pending` on another branch until the merge
-//! brings the close to the trunk. Sets `done` the milestones of the roadmap whose last open issue it closed (CLS-8,
-//! `milestones.rs`). Ends on the issue `next-issue` then offers. Refuses, before writing any file, a
+//! brings the close to the trunk. Sets `done` every `in issues` milestone of the roadmap whose listed issues are all
+//! closed (CLS-8, `milestones.rs`). Ends on the issue `next-issue` then offers. Refuses, before writing any file, a
 //! `.claude/cardinal.toml` it cannot read (CLS-10).
 //! Usage: `cardinal run close-issue issues/foo.md`; `cardinal run close-issue --relink` fixes the references to
-//! every issue already in `issues/done/` (run it once to repair old dangling paths).
+//! every issue already in `issues/done/` (run it once to repair old dangling paths) and sets `done` the completed
+//! milestones (CLS-11).
 
 mod milestones;
 mod relink;
@@ -343,7 +344,7 @@ fn relink_closed() -> u8 {
     if let Some(root) = root.as_deref().filter(|_| Path::new("issues").is_dir()) {
         check_config(root, &under(root, Path::new("issues")));
     }
-    if stems.is_empty() {
+    if stems.is_empty() && !Path::new("issues/done").is_dir() {
         return 0;
     }
     let Some(root) = root else {
@@ -351,8 +352,10 @@ fn relink_closed() -> u8 {
         std::process::exit(1);
     };
     let issues = under(&root, Path::new("issues"));
-    relink(&root, &issues, &stems, None);
-    set_milestones_done(&root, &issues);
+    if !stems.is_empty() {
+        relink(&root, &issues, &stems, None);
+    }
+    set_milestones_done(&root, &issues, false);
     0
 }
 
@@ -433,7 +436,7 @@ pub(super) fn main(args: &[String]) -> u8 {
                 &HashSet::from([stem.to_string()]),
                 Some(stem),
             );
-            written.extend(set_milestones_done(&root, &issues));
+            written.extend(set_milestones_done(&root, &issues, before.is_some()));
             if let Some(before) = &before {
                 let old = format!("{}/{}", issues.join("/"), name.display());
                 if !stage_close(&root, (&old, &issue_path, &target), &written, before) {

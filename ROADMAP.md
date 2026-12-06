@@ -81,7 +81,7 @@ The work done before this file existed is in `issues/done/`.
 
   - [run_the_sessions_of_the_ui_without_zellij](issues/done/run_the_sessions_of_the_ui_without_zellij.md)
 
-  - [rebase_a_conflicting_pull_request_from_the_ui](issues/rebase_a_conflicting_pull_request_from_the_ui.md)
+  - [rebase_a_conflicting_pull_request_from_the_ui](issues/done/rebase_a_conflicting_pull_request_from_the_ui.md)
 
 ## Stealth mode
 

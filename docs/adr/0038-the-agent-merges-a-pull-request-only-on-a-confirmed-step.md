@@ -22,7 +22,8 @@ user starts apart:
   through the review gate and pushes them (never a force push).
 - `merge-pull-request` merges with no review when the head of the pull request on the host is the local `HEAD`, the
   review gate is on (each of its commits passed it) and nothing conflicts. On a conflict, the agent rebases the branch onto the
-  base and settles it, reviews the rebased pull request as a whole, then replaces the pushed branch with `git push
+  base with `rebase-issue --onto`, which settles the lines both sides added to a list and leaves the check to the
+  pipeline of the host; a conflict the tool refuses the agent settles and reviews as a whole; it then replaces the pushed branch with `git push
   --force-with-lease` once the user confirms it: the issue branch lives a short time and the base is never
   rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
   user through the question tool whether to merge and with which method the repository allows, and runs `gh pr

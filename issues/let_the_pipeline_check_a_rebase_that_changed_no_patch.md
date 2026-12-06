@@ -39,9 +39,9 @@ refuses, the agent rebases by hand with the local check and review, as today.
 ## Plan
 1. [x] `rebase-issue <stem> --onto <ref>`: rebases onto `<ref>` instead of the trunk and accepts a pushed branch
    (the force push stays the caller's); verified by tests of the tool; makes true RBI-6 (new). (autonomous)
-2. [ ] Step 2 of `skill:merge-pull-request` runs it first: rebased → ask, push, step 3 checks; refused on a conflict
+2. [x] Step 2 of `skill:merge-pull-request` runs it first: rebased → ask, push, step 3 checks; refused on a conflict
    → the manual rebase with `project-check` and `/code-review medium`; verified by required passages in
-   `crates/cardinal/tests/skills.rs`, `just check`.
+   `crates/cardinal/tests/skills.rs`, `just check`. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -57,3 +57,13 @@ refuses, the agent rebases by hand with the local check and review, as today.
 - checks: tests, clippy, check-specs (`specs/rebase-issue.md` accepted), `docs/usage.md` updated.
 - Code review: 1 finding, fixed: an `--onto` value starting with `-` now gets the usage line, never reaching git as
   an option.
+
+## Deliverable 2 summary
+- done: step 2 of `skill:merge-pull-request` runs `rebase-issue <stem> --onto <upstream>` first; rebased: no local
+  check nor review, the force push on the user's go, step 3 waits for the pipeline; refused: the manual rebase, check
+  and review as before. `docs/workflow.md` and ADR 0038 follow.
+- red: none (harness text): the required passage failed with `missing '`cardinal run rebase-issue <stem> --onto
+  <upstream>`'` before the skill named it.
+- `crates/cardinal/tests/skills.rs` stays over its 800 lines (848 before): one more row of the table of required
+  passages, a split of that table is not this issue's.
+- Code review: no findings

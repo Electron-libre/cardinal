@@ -137,8 +137,8 @@ sequenceDiagram
   the trunk it leaves the claim `merge pending`, which `next-issue` drops once the trunk holds the close. A branch
   prioritizes only its own issues, so two branches never conflict over the order.
 - With `merge_back = "local"`, `cardinal run rebase-issue <stem>` rebases a branch another merged issue left behind,
-  with no stop since the branch was never pushed; lines both sides only added (two issues in one list of the roadmap)
-  are settled, any other conflict aborts the rebase and stops the session on the files it names
+  with no stop since the branch was never pushed; lines both sides only added (two issues in one list of the roadmap),
+  or adjacent lines each changed by one side, are settled, any other conflict aborts the rebase and stops the session on the files it names
   ([specs/rebase-issue.md](../specs/rebase-issue.md)). With `"pull-request"`, a branch never pushed is rebased the
   same way onto the upstream of the trunk (`rebase-issue <stem> --onto <remote>/<base>`, fetched first within 60
   seconds) before its first push, so its pull request opens on the trunk as the host holds it; a fetch that fails

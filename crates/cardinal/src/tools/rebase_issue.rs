@@ -2,8 +2,8 @@
 //! trunk when another issue reached the trunk first, so the fast-forward of its merge can run. Git runs in the worktree
 //! that has the branch checked out, never another one; a dirty worktree, one held by another running session (ADR 0022,
 //! a `pid` another process took counting as ended) or a pushed branch is refused before anything is rewritten. A
-//! conflict whose every hunk only adds lines on both sides is settled (the trunk's lines, then the branch's); any other
-//! aborts the rebase. The replayed commits run no hook: they passed theirs when they were made.
+//! conflict whose every hunk only adds lines on both sides (the trunk's lines, then the branch's) or changes each line
+//! on one side at most (line by line) is settled; any other aborts the rebase. The replayed commits run no hook: they passed theirs when they were made.
 //! With `--onto <ref>`, the branch is rebased onto `<ref>` instead (the base of a pull request on its host), a pushed
 //! branch included, run in the worktree of that branch: the caller replaces it on the host (merge-pull-request).
 //! Spec: `specs/rebase-issue.md`.
@@ -92,8 +92,31 @@ fn refusal(
     Ok(None)
 }
 
-/// The text of a file left in conflict with zdiff3 markers, settled when every hunk adds lines on both sides over an
-/// empty base (RBI-2): the lines of the trunk (ours, in a rebase), then those of the branch.
+/// The settled lines of one conflict hunk, if it can be settled: lines added on both sides over an empty base, the
+/// trunk's (ours, in a rebase) then the branch's (RBI-2); or sides as long as the base, each line changed on one side
+/// at most or alike on both, kept line by line from the side that changed it (RBI-7).
+fn settle_hunk(ours: &[&str], base: &[&str], theirs: &[&str]) -> Option<String> {
+    if base.is_empty() {
+        return (!ours.is_empty() && !theirs.is_empty()).then(|| ours.concat() + &theirs.concat());
+    }
+    if ours.len() != base.len() || theirs.len() != base.len() {
+        return None;
+    }
+    let mut out = String::new();
+    for ((o, b), t) in ours.iter().zip(base).zip(theirs) {
+        let line = if o == t || t == b {
+            o
+        } else if o == b {
+            t
+        } else {
+            return None;
+        };
+        out.push_str(line);
+    }
+    Some(out)
+}
+
+/// The text of a file left in conflict with zdiff3 markers, settled when `settle_hunk` settles every hunk.
 fn settle(text: &str) -> Option<String> {
     enum Part {
         Outside,
@@ -104,7 +127,7 @@ fn settle(text: &str) -> Option<String> {
     let mut part = Part::Outside;
     let mut out = String::new();
     let mut hunks = 0;
-    let (mut ours, mut base_lines, mut theirs) = (String::new(), 0, String::new());
+    let (mut ours, mut base, mut theirs) = (Vec::new(), Vec::new(), Vec::new());
     for line in text.split_inclusive('\n') {
         let marker = line.trim_end_matches(['\n', '\r']);
         match part {
@@ -112,20 +135,16 @@ fn settle(text: &str) -> Option<String> {
             Part::Outside => out.push_str(line),
             Part::Ours if marker.starts_with("|||||||") => part = Part::Base,
             Part::Ours if marker.starts_with("=======") => return None,
-            Part::Ours => ours.push_str(line),
+            Part::Ours => ours.push(line),
             Part::Base if marker.starts_with("=======") => part = Part::Theirs,
-            Part::Base => base_lines += 1,
+            Part::Base => base.push(line),
             Part::Theirs if marker.starts_with(">>>>>>>") => {
-                if base_lines > 0 || ours.is_empty() || theirs.is_empty() {
-                    return None;
-                }
-                out.push_str(&ours);
-                out.push_str(&theirs);
-                (ours, base_lines, theirs) = (String::new(), 0, String::new());
+                out.push_str(&settle_hunk(&ours, &base, &theirs)?);
+                (ours, base, theirs) = (Vec::new(), Vec::new(), Vec::new());
                 hunks += 1;
                 part = Part::Outside;
             }
-            Part::Theirs => theirs.push_str(line),
+            Part::Theirs => theirs.push(line),
         }
     }
     (matches!(part, Part::Outside) && hunks > 0).then_some(out)
@@ -253,6 +272,35 @@ mod tests {
     fn keeps_both_sides_of_an_addition_over_an_empty_base() {
         let text = "a\n<<<<<<< HEAD\nx\n||||||| base\n=======\ny\n>>>>>>> c\nb\n";
         assert_eq!(settle(text).as_deref(), Some("a\nx\ny\nb\n"));
+    }
+
+    // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
+    #[test]
+    fn keeps_the_side_that_changed_each_line() {
+        let text = "<<<<<<< HEAD\nA\nb\nc\n||||||| base\na\nb\nc\n=======\na\nB\nC\n>>>>>>> c\n";
+        assert_eq!(settle(text).as_deref(), Some("A\nB\nC\n"));
+    }
+
+    // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
+    #[test]
+    fn keeps_a_line_both_sides_changed_alike() {
+        let text = "<<<<<<< HEAD\nA\nX\n||||||| base\na\nx\n=======\na\nX\n>>>>>>> c\n";
+        assert_eq!(settle(text).as_deref(), Some("A\nX\n"));
+    }
+
+    // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
+    #[test]
+    fn settles_both_kinds_of_hunk_in_one_file() {
+        let text = "<<<<<<< HEAD\nx\n||||||| base\n=======\ny\n>>>>>>> c\nm\n\
+                    <<<<<<< HEAD\nA\nb\n||||||| base\na\nb\n=======\na\nB\n>>>>>>> c\n";
+        assert_eq!(settle(text).as_deref(), Some("x\ny\nm\nA\nB\n"));
+    }
+
+    // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
+    #[test]
+    fn refuses_a_hunk_of_unequal_lengths() {
+        let text = "<<<<<<< HEAD\nA\nb\nn\n||||||| base\na\nb\n=======\na\nB\n>>>>>>> c\n";
+        assert_eq!(settle(text), None);
     }
 
     // spec: RBI-3 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)

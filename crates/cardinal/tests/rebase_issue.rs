@@ -86,8 +86,14 @@ fn commit(dir: &Path, file: &str, text: &str) {
 
 /// `cardinal tool rebase-issue <stem>` in `cwd` as the session `session`: (exit code, stdout, stderr).
 fn rebase(cwd: &Path, session: &str, stem: &str) -> (Option<i32>, String, String) {
+    rebase_args(cwd, session, &[stem])
+}
+
+/// `cardinal tool rebase-issue <args>` in `cwd` as the session `session`: (exit code, stdout, stderr).
+fn rebase_args(cwd: &Path, session: &str, args: &[&str]) -> (Option<i32>, String, String) {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_cardinal"));
-    cmd.args(["tool", "rebase-issue", stem])
+    cmd.args(["tool", "rebase-issue"])
+        .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "t")
         .env("GIT_AUTHOR_EMAIL", "t@t")
@@ -471,4 +477,68 @@ fn settles_a_file_whose_name_holds_glob_characters() {
     assert!(out.contains("settled [d].md"), "{out}");
     let text = std::fs::read_to_string(r.ws.join("[d].md")).unwrap();
     assert_eq!(text, "- one\n- trunk\n- branch\n");
+}
+
+/// Commits `text` to `file` on top of the trunk as `refs/remotes/origin/trunk`, the base of a host the local trunk
+/// lacks, and pushes `foo` as `refs/remotes/origin/foo`: the head of `foo` before.
+fn push_foo_behind_origin_trunk(r: &Repo, file: &str, text: &str) -> String {
+    git(&r.main, &["checkout", "-q", "-b", "up"]);
+    commit(&r.main, file, text);
+    git(&r.main, &["update-ref", "refs/remotes/origin/trunk", "up"]);
+    git(&r.main, &["checkout", "-q", "trunk"]);
+    let head = r.rev("foo");
+    git(&r.main, &["update-ref", "refs/remotes/origin/foo", &head]);
+    head
+}
+
+// spec: RBI-6
+#[test]
+fn rebases_a_pushed_branch_onto_the_named_ref() {
+    let r = Repo::new();
+    let with = |extra: &str| {
+        ROADMAP.replace(
+            "  - issues/old.md\n",
+            &format!("  - issues/old.md\n{extra}"),
+        )
+    };
+    commit(&r.ws, "ROADMAP.md", &with("  - issues/b.md\n"));
+    let foo = push_foo_behind_origin_trunk(&r, "ROADMAP.md", &with("  - issues/a.md\n"));
+    let trunk = r.rev("trunk");
+    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "origin/trunk"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("settled ROADMAP.md"), "{out}");
+    assert!(out.contains("rebased foo onto origin/trunk"), "{out}");
+    assert_eq!(
+        git(&r.main, &["merge-base", "origin/trunk", "foo"]),
+        r.rev("origin/trunk")
+    );
+    let text = std::fs::read_to_string(r.ws.join("ROADMAP.md")).unwrap();
+    assert_eq!(text, with("  - issues/a.md\n  - issues/b.md\n"));
+    assert_eq!(r.rev("origin/foo"), foo, "nothing is pushed");
+    assert_eq!(r.rev("trunk"), trunk, "the trunk never moves");
+}
+
+// spec: RBI-6
+#[test]
+fn aborts_a_pushed_branch_on_a_conflict_it_cannot_settle() {
+    let r = Repo::new();
+    commit(&r.ws, "README.md", "one\nTWO-branch\nthree\n");
+    let foo = push_foo_behind_origin_trunk(&r, "README.md", "one\nTWO-trunk\nthree\n");
+    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "origin/trunk"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("foo: conflict in README.md"), "{err}");
+    assert_eq!(r.rev("foo"), foo);
+    assert!(!r.rebase_in_progress());
+}
+
+// spec: RBI-6
+#[test]
+fn refuses_an_onto_that_names_no_commit() {
+    let r = Repo::new();
+    commit(&r.ws, "feature.txt", "f\n");
+    let foo = r.rev("foo");
+    let (code, out, err) = rebase_args(&r.main, "", &["foo", "--onto", "nope"]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(err.contains("git"), "{err}");
+    assert_eq!(r.rev("foo"), foo);
 }

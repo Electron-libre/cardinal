@@ -25,3 +25,35 @@ check before the push.
 
 # Resources
 * `files/.claude/skills/merge-pull-request/SKILL.md`, `files/.claude/skills/issue-workflow/details.md`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+In step 2 of `skill:merge-pull-request`, a conflicting pull request is first rebased by `rebase-issue` onto the
+upstream of the base, pushed branch allowed: when it rebases (no conflict, or only list conflicts it settles, RBI-2),
+the branch is pushed on the user's go with no local check nor review, and step 3 waits for the pipeline; when it
+refuses, the agent rebases by hand with the local check and review, as today.
+
+## Plan
+1. [x] `rebase-issue <stem> --onto <ref>`: rebases onto `<ref>` instead of the trunk and accepts a pushed branch
+   (the force push stays the caller's); verified by tests of the tool; makes true RBI-6 (new). (autonomous)
+2. [ ] Step 2 of `skill:merge-pull-request` runs it first: rebased → ask, push, step 3 checks; refused on a conflict
+   → the manual rebase with `project-check` and `/code-review medium`; verified by required passages in
+   `crates/cardinal/tests/skills.rs`, `just check`.
+
+## Decisions
+- Mode: autonomous
+- Base commit: eb7664d9a4dc6716967995bb0c78922693f445f3
+- `details.md` "Merge back" left as is: its local rebase has no pipeline, its pull-request case never rebases.
+- A tool settles the rebase: `rebase-issue` on the pushed branch (answer `1 a`, 2026-12-06); `git range-diff` dropped:
+  a list conflict kept on both sides never shows `=`.
+- The question before the force push stays when `rebase-issue` rebased.
+
+## Deliverable 1 summary
+- done: `rebase-issue <stem> --onto <ref>` rebases onto `<ref>`, a pushed branch included, nothing pushed (RBI-6).
+- red: RBI-6: `usage: cardinal run rebase-issue <stem>` (exit 2) on the three new tests.
+- checks: tests, clippy, check-specs (`specs/rebase-issue.md` accepted), `docs/usage.md` updated.
+- Code review: 1 finding, fixed: an `--onto` value starting with `-` now gets the usage line, never reaching git as
+  an option.

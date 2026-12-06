@@ -118,14 +118,17 @@ On a branch other than the trunk, once the user agreed to close the issue:
    main worktree, `git merge --ff-only <branch>` (or the key `f` of `cardinal-ui` on the issue); never run it yourself
    from the linked worktree.
    `"pull-request"` or no key: bring the branch onto the trunk of the host first, with no stop (the agreement to close
-   is the go): `GIT_TERMINAL_PROMPT=0 timeout 60 git fetch <remote> <trunk>`, `<remote>` the one the trunk tracks;
-   then, when the branch was never pushed (`git ls-remote --heads <remote> <branch>` prints nothing),
-   `cardinal run rebase-issue <stem> --onto <remote>/<trunk>`. When it
-   rebased, run `cardinal run project-check` and `cardinal check` again and fix what fails in a commit of its own; when
-   it refuses (a conflict it names, aborted), stop and report its line, push nothing: the conflict is settled with the
-   user. A fetch that fails or times out skips the rebase; the report says so. A branch already pushed is not rebased
-   here: the push updates its pull request, `skill:merge-pull-request` rebases it on a conflict.
-   Then push the branch to that remote (`git push -u <remote> <branch>`), then, with the host's CLI (`gh`
+   is the go). Read the upstream of the trunk, `<remote>/<base>` (`git rev-parse --abbrev-ref <trunk>@{upstream}`),
+   then run, each with `GIT_TERMINAL_PROMPT=0` and a command timeout of 60 seconds, `git fetch <remote> <base>` and
+   `git ls-remote --exit-code <remote> refs/heads/<branch>`. Only when the fetch succeeded and `ls-remote` exits 2
+   (the branch was never pushed), run `cardinal run rebase-issue <stem> --onto <remote>/<base>`. When it rebased, run
+   `cardinal run project-check` and `cardinal check` again and fix what fails in a commit of its own (a hook the
+   installed `cardinal` refuses: the install of step 2). When it refuses on a conflict (it names the files, rebase
+   aborted), stop and report its line, push nothing: the conflict is settled with the user. Any other failure (no
+   upstream, a fetch, `ls-remote` or git command of `rebase-issue` that fails or times out) skips the rebase; the
+   report says so. A branch already pushed is not rebased here: the push updates its pull request,
+   `skill:merge-pull-request` rebases it on a conflict.
+   Then push the branch to `<remote>` (`git push -u <remote> <branch>`), then, with the host's CLI (`gh`
    on GitHub: `gh pr list --head <branch>`), open the pull request to the trunk when the branch has none, titled after
    the issue, its body the summary of the deliverables; with one, the push updated it. Report its URL. No remote or no
    CLI of the host: stop and print what is left to the user (the push, the pull request, or `git merge --ff-only

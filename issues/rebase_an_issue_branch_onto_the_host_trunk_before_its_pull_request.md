@@ -60,3 +60,13 @@ whose `--onto` (RBI-6, 57f3fede) already does approach 1 once the caller fetches
 - Code review: 1 finding, fixed: "no upstream" stood for "never pushed" (a push without `-u` has none); the skill
   now asks the remote (`git ls-remote --heads`).
 - not verified: a real close by pull request in a consumer (the next one will show it).
+2. [x] Fixes of the `high` review: the trunk of the host read from the upstream of the trunk, "never pushed" read
+   from `git ls-remote --exit-code` on the full ref (exit 2 only), no `timeout` binary (absent on macOS) but a
+   command timeout, every failure other than a conflict skips the rebase, the hook refused by `cardinal check`
+   sent to the install of step 2, the diagram fetching on every close; the test asserts the guard and the
+   refusal pushing nothing. (autonomous)
+
+## Summary of deliverable 2
+- done: the 4 important and 4 nit findings of the `high` review fixed in `details.md`, `docs/workflow.md` and the test.
+- red: none (no spec id): `no git rev-parse --abbrev-ref <trunk>@{upstream}`.
+- not verified: a real close by pull request in a consumer.

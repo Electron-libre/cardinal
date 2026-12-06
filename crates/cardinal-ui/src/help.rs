@@ -44,6 +44,10 @@ pub struct Keys {
     /// The issues the screen pulls by itself (SUM-8): `merge pending`, their pull request read `merged`, the project
     /// merging back by pull request; in the order of the queue.
     pub pulled: Vec<String>,
+    /// The pull requests the screen rebases by itself (SUM-10): of an issue `merge pending`, read `open` and
+    /// `conflicting`, the project merging back by pull request; each as its stem and its head, in the order of the
+    /// queue.
+    pub rebased: Vec<(String, String)>,
     /// For each worktree, in the order of its panel: whether its row reads `merged`, so `e` would end it (SUE-1).
     pub merged: Vec<bool>,
     /// Whether `v` would start the release: in zellij, a milestone awaits its release (SUA-4).
@@ -116,6 +120,19 @@ impl Keys {
                             && i.pull.as_ref().is_some_and(|p| p.state == "merged")
                     })
                     .map(|i| i.stem.clone())
+                    .collect(),
+                _ => Vec::new(),
+            },
+            rebased: match merge_back {
+                Ok(MergeBack::PullRequest) => issues
+                    .iter()
+                    .filter(|i| {
+                        matches!(&i.taken, Some(Taken::Claim { state, .. }) if state == "merge pending")
+                    })
+                    .filter_map(|i| {
+                        let p = i.pull.as_ref().filter(|p| p.open_in_conflict())?;
+                        Some((i.stem.clone(), p.head.clone()))
+                    })
                     .collect(),
                 _ => Vec::new(),
             },
@@ -247,6 +264,7 @@ mod tests {
             open_pr: Vec::new(),
             cut: Vec::new(),
             pulled: Vec::new(),
+            rebased: Vec::new(),
             merged: vec![false, true, false],
             release: false,
             prioritize: false,
@@ -286,6 +304,7 @@ mod tests {
             open_pr: Vec::new(),
             cut: Vec::new(),
             pulled: Vec::new(),
+            rebased: Vec::new(),
             merged: vec![false, true],
             release: false,
             prioritize: false,
@@ -459,7 +478,7 @@ mod tests {
         assert_eq!(open_pr(ready), [false], "not merge pending");
     }
 
-    // spec: SUA-15, SUM-6, SUM-7, SUM-8 (internal: a pull request merged, ready or not, on the data of a read rather than a host)
+    // spec: SUA-15, SUM-6, SUM-7, SUM-8, SUM-10 (internal: a pull request merged, ready or not, on the data of a read rather than a host)
     #[test]
     fn f_pulls_a_merged_pull_request_and_starts_the_merge_of_a_ready_one_in_zellij() {
         let state = read_of;
@@ -527,6 +546,26 @@ mod tests {
             pulled(ready(), MergeBack::PullRequest),
             Vec::<String>::new()
         );
+        // the screen rebases by itself a pull request open in conflict, in pull-request mode (SUM-10)
+        let rebased = |merge_back| {
+            let mut issue = pending("open", true);
+            if let Some(pull) = issue.pull.as_mut() {
+                pull.conflicting = true;
+                pull.head = "h1".to_string();
+            }
+            let mut s = state(issue);
+            if let Ok(q) = s.queue.as_mut() {
+                q.merge_back = merge_back;
+            }
+            Keys::of(&s, &rows, false).rebased
+        };
+        assert_eq!(
+            rebased(MergeBack::PullRequest),
+            [("b".to_string(), "h1".to_string())]
+        );
+        let none: Vec<(String, String)> = Vec::new();
+        assert_eq!(rebased(MergeBack::Local), none);
+        assert_eq!(Keys::of(&state(ready()), &rows, false).rebased, none);
         assert_eq!(merge(pending("merged", true), MergeBack::Local), [true]);
         assert_eq!(
             merge(pending("merged", true), MergeBack::Unknown(None)),
@@ -545,6 +584,7 @@ mod tests {
             open_pr: vec![true],
             cut: Vec::new(),
             pulled: Vec::new(),
+            rebased: Vec::new(),
             merged: vec![false, true],
             release: true,
             prioritize: true,

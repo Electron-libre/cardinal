@@ -53,9 +53,9 @@ proves it.
 2. [x] The rebase task `cardinal-ui --rebase <stem>`: a module `rebase_pr.rs` (refusals, end of SUM-4, fetch of the
    base, `rebase-issue --onto --push` in the worktree, its lines); verified by a new `tests/rebase_pr.rs` (fake `gh`,
    local bare remote, real `cardinal` binary as `tests/merge_pulled.rs` does); makes true SUM-9. ~550 lines. (autonomous)
-3. [ ] The screen starts it by itself: `Task::Rebase`, `Keys::rebased` (stem, head), `PullByItself` generalised to
+3. [x] The screen starts it by itself: `Task::Rebase`, `Keys::rebased` (stem, head), `PullByItself` generalised to
    one task per read, pull first, once per head, `pulls::forget` after a push; help and docs (`docs/usage.md`);
-   verified by unit tests of the loop's choice as SUM-8's; makes true SUM-10, SUM-H6; specs `accepted`. ~300 lines.
+   verified by unit tests of the loop's choice as SUM-8's; makes true SUM-10, SUM-H6; specs `accepted`. ~300 lines. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -84,4 +84,14 @@ proves it.
 - red: SUM-9: `usage: cardinal-ui [...]` (exit 2) before the code.
 - checks: tests, lint, specs, docs: pass. Code review: no findings.
 - not verified: a push to a real host (a local bare remote and a fake `rebase-issue`; RBI proves the tool).
+  decisions needed: none.
+
+### Deliverable 3
+- done: `Task::Rebase`, `Keys::rebased` (stem, head); `PullByItself` starts the pulls first, then one rebase per
+  head, never during a task; `f` on a conflict leaves that head to the skill; the pull requests read again after a
+  push; specs accepted; `docs/steering-ui.md`, `docs/architecture.md`.
+- red: SUM-10, SUM-H6: `no variant named Rebase found for enum keys::Task`, `no field rebased on type help::Keys`
+  (the test did not compile) before the code.
+- checks: tests, lint, specs, docs: pass. Code review: no findings.
+- not verified: the loop of the screen on a real terminal (its choice is proven by unit tests, as SUM-8's).
   decisions needed: none.

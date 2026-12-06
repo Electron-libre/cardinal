@@ -113,7 +113,7 @@ What happens once the agent closes an issue on its branch depends on `merge_back
 
 | `merge_back` | The issue shows | Then |
 |---|---|---|
-| `"pull-request"` (default) | `merge pending` and `pr #<n> open  pipeline pending`, then `ready to merge` once its checks passed (`checks failed` otherwise), until the host merged the pull request | `f` on a `ready to merge` issue: a tab of its worktree runs `/merge-pull-request`, which merges on the host once you confirm (`w` reviews the pull request first if you want); once it reads `pr #<n> merged`, the screen pulls the trunk from its remote and cleans up by itself at its next read (`f` on the issue, or `e` on its worktree once the trunk holds it, does it again after a refusal) |
+| `"pull-request"` (default) | `merge pending` and `pr #<n> open  pipeline pending`, then `ready to merge` once its checks passed (`checks failed` otherwise), until the host merged the pull request; `conflicting` once another merge left it in conflict with its base | the screen rebases a `conflicting` one onto its base and pushes it by itself (`f` opens `/merge-pull-request` on a conflict it cannot settle); `f` on a `ready to merge` issue: a tab of its worktree runs `/merge-pull-request`, which merges on the host once you confirm (`w` reviews the pull request first if you want); once it reads `pr #<n> merged`, the screen pulls the trunk from its remote and cleans up by itself at its next read (`f` on the issue, or `e` on its worktree once the trunk holds it, does it again after a refusal) |
 | `"local"` | `merge pending` | `f` on the issue: the screen fast-forwards the trunk of the main worktree to the branch, rebased first when another issue was merged since, then cleans up |
 
 An issue `merge pending` with no pull request (its session found no `gh` or no remote, or the project merges back
@@ -386,6 +386,12 @@ settle, or its refusal, exits 1 with its line followed by `; /merge-pull-request
 skill in a tab of the worktree. It refuses, rebasing nothing, a pull request not in conflict (`UNKNOWN` while the host
 computes it included), none read, a local `merge_back`, a trunk that tracks no remote branch, or a session at work in
 the worktree.
+
+The screen runs that rebase by itself at a read that shows such a pull request, when no other task runs, after the
+pulls of merged pull requests and one task per read, `rebasing <stem>…` on the status line: once per head of the
+pull request, so a conflict it cannot settle is shown once and waits for `f`, and a pull request in conflict again
+after another merge, its head the one pushed, is rebased again. An issue whose `f` opened the merge skill on its
+conflict is left to that skill. `--print` rebases nothing.
 
 ### End a merged worktree
 

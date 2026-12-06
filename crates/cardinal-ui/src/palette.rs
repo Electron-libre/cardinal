@@ -213,6 +213,7 @@ mod tests {
             open_pr: vec![true],
             cut: Vec::new(),
             pulled: Vec::new(),
+            rebased: Vec::new(),
             merged: vec![false, true],
             release: true,
             prioritize: true,

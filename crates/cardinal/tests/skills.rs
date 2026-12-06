@@ -115,7 +115,7 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "merge-pull-request",
-        "`cardinal run rebase-issue <stem> --onto <upstream>`",
+        "`cardinal run rebase-issue <stem> --onto <upstream> --push`",
         "a rebase the tool settles leaves its check to the pipeline of the host, not to minutes of local checks",
     ),
     (

@@ -22,8 +22,10 @@ user starts apart:
   through the review gate and pushes them (never a force push).
 - `merge-pull-request` merges with no review when the head of the pull request on the host is the local `HEAD`, the
   review gate is on (each of its commits passed it) and nothing conflicts. On a conflict, the agent rebases the branch onto the
-  base with `rebase-issue --onto`, which settles the lines both sides added to a list and leaves the check to the
-  pipeline of the host; a conflict the tool refuses the agent settles and reviews as a whole; it then replaces the pushed branch with `git push
+  base with `rebase-issue --onto --push`, which settles the lines of a list (added on both sides, or adjacent lines
+  each changed by one side), pushes with a lease on the head it read and leaves the check to the pipeline of the
+  host, with no question: the lease keeps any push made since, and the merge stays confirmed. A conflict the tool
+  refuses the agent settles and reviews as a whole, then replaces the pushed branch with `git push
   --force-with-lease` once the user confirms it: the issue branch lives a short time and the base is never
   rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
   user through the question tool whether to merge and with which method the repository allows, and runs `gh pr
@@ -38,7 +40,8 @@ The skills do not lean on `/ship` or `/steward`: both are told never to merge, a
 
 ## Consequences
 
-A merge needs no review when Cardinal already reviewed every commit and nothing conflicts. The merge of a pull
+A merge needs no review when Cardinal already reviewed every commit and nothing conflicts. The update of a pull request branch the tool rebased is not confirmed: only a
+rebase the agent settled is. The merge of a pull
 request goes through two confirmations, the question (which picks the method) and the permission
 prompt (which enforces it). The skills run only where the branch is checked out: they never open nor enter the
 worktree. Bringing the merged trunk into the main worktree stays a separate step

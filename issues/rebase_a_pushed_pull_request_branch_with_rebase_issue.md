@@ -30,3 +30,40 @@ request with a push that refuses when someone pushed meanwhile, and names the fi
 
 # Resources
 * `crates/cardinal/src/tools/rebase_issue.rs`, `files/.claude/skills/merge-pull-request/SKILL.md` step 2.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+`rebase-issue --onto` already rebases a pushed branch (RBI-6); it lacks the settling of adjacent lines each changed by
+one side, and the push. Out of scope: fetching (the caller fetches), aligning hunks of unequal lengths, code conflicts.
+Means: a `--push` option of the tool, the skills calling it.
+
+## Plan
+1. [x] Settle one-side line changes: `settle` of `rebase_issue.rs` keeps, line by line, the side that changed each line
+   of an equal-length hunk; verified by unit tests on hunk texts and a rebase through the binary; makes true RBI-7.
+   (autonomous)
+2. [ ] Push the rebased branch: `--push` (with `--onto`) reads the upstream and its commit before the rebase, refuses
+   a missing upstream or one the branch lacks, pushes with `--force-with-lease=<b>:<old head>`; verified by tests
+   against a local bare remote, in a new `tests/rebase_issue_push.rs` (the fixture `Repo` moved to
+   `tests/common/` first, `rebase_issue.rs` near the 800-line limit); makes true RBI-8, RBI-9, RBI-H3.
+3. [ ] Skills and docs: `merge-pull-request` step 2 runs `rebase-issue <stem> --onto <upstream> --push` and keeps its
+   question only for a rebase the agent settles; issue-workflow `details.md` ("Merge back") names the tool for a
+   rebase of an open pull request the user asks; ADR 0038, `docs/usage.md`, `docs/workflow.md`; verified by tests of
+   the skills texts in a new test file (`tests/skills.rs` is over its limit); `just sync`.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 4bdc9327dc2b14909ab330625cb74b417101adec
+- Push confirmation: none when `rebase-issue --push` settled the rebase itself (the lease guards the host, the merge stays confirmed); the question stays for a rebase the agent settles. ADR 0038 amended.
+
+## Summaries
+
+### Deliverable 1
+- done: `settle_hunk` settles an equal-length hunk line by line (RBI-7) next to the additions of RBI-2; usage and
+  workflow docs say so.
+- red: RBI-7: `foo: conflict in ROADMAP.md: rebase aborted` (exit 1) before the code.
+- checks: tests, lint, specs, docs: pass. Code review: no findings.
+- not verified: none. decisions needed: none.
+- follow-up: the merge-pull-request skill and ADR 0038 still name only the added lines: deliverable 3.

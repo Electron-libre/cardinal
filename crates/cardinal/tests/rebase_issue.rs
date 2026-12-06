@@ -479,6 +479,22 @@ fn settles_a_file_whose_name_holds_glob_characters() {
     assert_eq!(text, "- one\n- trunk\n- branch\n");
 }
 
+// spec: RBI-7
+#[test]
+fn settles_adjacent_lines_each_changed_on_one_side() {
+    let r = Repo::new();
+    let roadmap = |a: &str, b: &str| format!("{ROADMAP}- a: {a}\n- b: {b}\n");
+    commit(&r.main, "ROADMAP.md", &roadmap("idea", "idea"));
+    git(&r.ws, &["merge", "-q", "--ff-only", "trunk"]);
+    commit(&r.ws, "ROADMAP.md", &roadmap("idea", "done"));
+    commit(&r.main, "ROADMAP.md", &roadmap("done", "idea"));
+    let (code, out, err) = rebase(&r.main, "", "foo");
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains("settled ROADMAP.md"), "{out}");
+    let text = std::fs::read_to_string(r.ws.join("ROADMAP.md")).unwrap();
+    assert_eq!(text, roadmap("done", "done"));
+}
+
 /// Commits `text` to `file` on top of the trunk as `refs/remotes/origin/trunk`, the base of a host the local trunk
 /// lacks, and pushes `foo` as `refs/remotes/origin/foo`: the head of `foo` before.
 fn push_foo_behind_origin_trunk(r: &Repo, file: &str, text: &str) -> String {

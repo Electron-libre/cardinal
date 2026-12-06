@@ -4,6 +4,60 @@ The notable changes of each version, newest first ([Keep a Changelog](https://ke
 [Semantic Versioning](https://semver.org/)). Each section is written by `cardinal run release <version>` from the commits,
 then reread before the release is committed.
 
+## [7.0.0] - 2026-12-07
+
+### Breaking
+
+- separate the issues of a milestone by a blank line
+
+### Added
+
+- print the merge_back of the project in next-issue --json
+- show the pipeline of an open pull request in the queue
+- start the merge of a pull request ready to merge with f
+- pull and end an issue once its pull request is merged
+- link the pull request of an issue from the queue
+- report a cited Rust test that is skipped
+- report a cited test skipped by a decorator or a call
+- tell the agent never to skip a test to reach green
+- fit the worktree rows to the width of the screen
+- start the sessions in the background of Claude Code
+- end the background sessions of an issue with claude stop
+- attach to the background sessions and show those asleep
+- read a roadmap issue list with blank lines in it
+- rebase a pushed issue branch onto a named ref
+- leave a rebase the tool settles to the pipeline
+- rebase an issue branch onto the host trunk before its push
+- settle adjacent lines each changed on one side
+- push a rebased pull request branch with a lease
+- push a pull request rebase the tool settled, unasked
+- warn at release of a milestone with every issue closed
+- relink after a merge back rebase to set milestones done
+- push a rebase the user asked with no other stop
+- show a pull request in conflict with its base
+- rebase a conflicting pull request with --rebase
+- rebase a conflicting pull request with no key
+
+### Fixed
+
+- ignore the Ctrl+C of the screen before the viewer starts
+- refuse the local merge of an issue in pull-request mode
+- offer f merge only when it would act in pull-request mode
+- name w only in zellij in the refusals of a pull-request merge
+- close the merge tab and keep pulling after a merge by f
+- read a skip marker among the other markers of its line
+- keep the short worktree rows whole beside a wide path
+- read merge_back from the config when next-issue omits it
+- find a background session by its lock, attach to the right one
+- rebase onto a ref only the branch of the calling worktree
+- read the host trunk and a pushed branch from the remote
+- push only the own upstream of a rebased branch
+- set done a milestone closed on two merged branches
+- keep a close and its gate on the same done milestones
+- succeed at relink outside git with nothing closed
+- ask before pushing a rebase the agent settled or fixed
+- never end a skill session or prompt in a rebase
+
 ## [6.6.0] - 2026-12-01
 
 ### Milestones

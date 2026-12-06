@@ -10,8 +10,9 @@ adrs: [0022]
 
 `rebase-issue` brings an issue closed on its branch back onto the trunk when another issue reached the trunk first,
 so the fast-forward of its merge can run: the issue session runs it before printing the merge (issue-workflow,
-"Merge back"), the key `f` of `cardinal-ui` runs it on a diverged branch (SUM-3), and the merge of a pull request
-rebases its pushed branch onto the base of the host with it (merge-pull-request).
+"Merge back"; with a merge by pull request, onto the trunk of the host before the first push), the key `f` of
+`cardinal-ui` runs it on a diverged branch (SUM-3), and the merge of a pull request rebases its pushed branch onto the
+base of the host with it (merge-pull-request).
 
 ## Requirements
 

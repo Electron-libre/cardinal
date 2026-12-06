@@ -30,3 +30,33 @@ host as it is at the close, the trivial conflicts settled, with no request of th
 # Resources
 * `crates/cardinal/src/tools/rebase_issue.rs`, `files/.claude/skills/issue-workflow/details.md` ("Merge back").
 * `issues/done/rebase_a_diverged_issue_branch_before_its_merge.md`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+With `merge_back = "pull-request"`, "Merge back" fetches the trunk of the host and runs `rebase-issue <stem> --onto
+<remote>/<trunk>` before the first push, so the pull request opens on the host's trunk. Out of scope: the tool itself,
+whose `--onto` (RBI-6, 57f3fede) already does approach 1 once the caller fetches; a branch already pushed is not rebased.
+
+## Plan
+1. [x] Merge back by pull request rebases first: `details.md` "Merge back" fetches `<remote> <trunk>` bounded in time
+   (`GIT_TERMINAL_PROMPT=0 timeout 60 git fetch`), runs `rebase-issue <stem> --onto <remote>/<trunk>` when the branch
+   has no upstream yet, reruns `project-check` and `cardinal check` on a rebase, stops on a refusal as `"local"` does;
+   docs (`docs/workflow.md` diagram and notes, RBI intent); verified by a test of `crates/cardinal/tests/skills.rs`. (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: e65ccbc0a2df7e17b713577f9d39c642cbd37712
+- A conflict `rebase-issue` cannot settle: stop and report, as `"local"` does.
+- The fetch fails or times out: push as before, the failure reported.
+- A branch already pushed: no rebase, the push updates its pull request (`merge-pull-request` rebases it if needed).
+
+## Summary of deliverable 1
+- done: "Merge back" by pull request fetches the trunk of the host within 60 s and rebases a never-pushed branch onto
+  it with `rebase-issue --onto` before the first push; `docs/workflow.md` and the RBI intent say so.
+- red: none (no spec id): `a fetch of the trunk bounded in time`.
+- Code review: 1 finding, fixed: "no upstream" stood for "never pushed" (a push without `-u` has none); the skill
+  now asks the remote (`git ls-remote --heads`).
+- not verified: a real close by pull request in a consumer (the next one will show it).

@@ -6,8 +6,8 @@
 //! on one side at most (line by line) is settled; any other aborts the rebase. The replayed commits run no hook: they passed theirs when they were made.
 //! With `--onto <ref>`, the branch is rebased onto `<ref>` instead (the base of a pull request on its host), a pushed
 //! branch included, run in the worktree of that branch: the caller replaces it on the host (merge-pull-request), or,
-//! with `--push`, the tool pushes it to its upstream with a lease on the commit read before the rebase, so a push
-//! made from elsewhere since is never overwritten.
+//! with `--push`, the tool pushes it to its own upstream with a lease on the commit read before the rebase, so a push
+//! made from elsewhere since is never overwritten; that push runs the hooks of the project.
 //! Spec: `specs/rebase-issue.md`.
 //! Usage: `cardinal run rebase-issue <stem> [--onto <ref> [--push]]`, from any worktree.
 
@@ -98,12 +98,23 @@ fn refusal(
 
 /// The settled lines of one conflict hunk, if it can be settled: lines added on both sides over an empty base, the
 /// trunk's (ours, in a rebase) then the branch's (RBI-2); or sides as long as the base, each line changed on one side
-/// at most or alike on both, kept line by line from the side that changed it (RBI-7).
+/// at most or alike on both, kept line by line from the side that changed it, when positions pair the lines (RBI-7).
 fn settle_hunk(ours: &[&str], base: &[&str], theirs: &[&str]) -> Option<String> {
     if base.is_empty() {
         return (!ours.is_empty() && !theirs.is_empty()).then(|| ours.concat() + &theirs.concat());
     }
     if ours.len() != base.len() || theirs.len() != base.len() {
+        return None;
+    }
+    // a line of the base held twice, or a changed line equal to another line of the base, may be a line moved rather
+    // than changed in place: positions no longer pair the lines
+    let repeats = base.iter().enumerate().any(|(i, b)| base[..i].contains(b));
+    let shifted = |side: &[&str]| {
+        side.iter()
+            .zip(base)
+            .any(|(s, b)| s != b && base.contains(s))
+    };
+    if repeats || shifted(ours) || shifted(theirs) {
         return None;
     }
     let mut out = String::new();
@@ -194,23 +205,37 @@ struct Upstream {
 fn upstream(wt: &Path, branch: &str) -> Result<Upstream, String> {
     // the branch is the one checked out in `wt` (RBI-6): its upstream, never a tag of the same name
     let tracking = "@{upstream}";
-    let none = || format!("{branch} has no upstream: push it first");
+    let none = || format!("{branch} has no upstream of its own: push it first");
     let name = git(wt, &["rev-parse", "--abbrev-ref", tracking]).map_err(|_| none())?;
     let remote = git(wt, &["config", &format!("branch.{branch}.remote")]).map_err(|_| none())?;
     let merge = git(wt, &["config", &format!("branch.{branch}.merge")]).map_err(|_| none())?;
-    let head = git(wt, &["rev-parse", tracking])?;
-    match run(wt, &["merge-base", "--is-ancestor", &head, "HEAD"]) {
-        Ok(_) => Ok(Upstream {
-            remote,
-            merge,
-            name,
-            head,
-        }),
-        Err(failure) if failure.code == Some(1) => Err(format!(
-            "{name} holds commits {branch} lacks: bring them in first"
-        )),
-        Err(failure) => Err(failure.into()),
+    // a branch that tracks another one (the trunk it was cut from) or a local branch is not its pull request branch
+    if remote == "." || merge != format!("refs/heads/{branch}") {
+        return Err(none());
     }
+    let head = git(wt, &["rev-parse", tracking])?;
+    // the branch holds its upstream, or held it before a former run rebased it (its reflog), as `--force-if-includes`
+    let reflog = git(
+        wt,
+        &["log", "-g", "--format=%H", &format!("refs/heads/{branch}")],
+    )?;
+    for commit in std::iter::once("HEAD").chain(reflog.lines()) {
+        match run(wt, &["merge-base", "--is-ancestor", &head, commit]) {
+            Ok(_) => {
+                return Ok(Upstream {
+                    remote,
+                    merge,
+                    name,
+                    head,
+                })
+            }
+            Err(failure) if failure.code == Some(1) => {}
+            Err(failure) => return Err(failure.into()),
+        }
+    }
+    Err(format!(
+        "{name} holds commits {branch} lacks: bring them in first"
+    ))
 }
 
 /// Rebases the branch of the `merge pending` claim of `stem` onto the trunk, or onto `onto` when given (RBI-6), then
@@ -233,10 +258,14 @@ fn rebase(dir: &Path, stem: &str, onto: Option<&str>, push: bool) -> Result<Vec<
         None => (format!("refs/heads/{trunk}"), trunk.clone()),
     };
     let ancestor = ["merge-base", "--is-ancestor", &onto, "HEAD"];
-    match run(&wt, &ancestor) {
-        Ok(_) => return Ok(vec![format!("{branch} already holds {name}")]),
-        Err(failure) if failure.code == Some(1) => {}
+    let holds = match run(&wt, &ancestor) {
+        Ok(_) => true,
+        Err(failure) if failure.code == Some(1) => false,
         Err(failure) => return Err(failure.into()),
+    };
+    let already = format!("{branch} already holds {name}");
+    if holds && !push {
+        return Ok(vec![already]);
     }
     if let Some(why) = refusal(&wt, &branch, &trunk, pushed_ok)? {
         return Err(why);
@@ -247,22 +276,56 @@ fn rebase(dir: &Path, stem: &str, onto: Option<&str>, push: bool) -> Result<Vec<
         None
     };
     let mut lines = Vec::new();
-    let mut git_step: Vec<&str> = vec!["rebase", "--quiet", &onto];
+    if holds {
+        lines.push(already);
+    } else {
+        replay(&wt, &branch, &onto, &name, &mut lines)?;
+    }
+    // a branch the host already holds is not pushed; one a former run rebased but could not push is
+    let head = git(&wt, &["rev-parse", "HEAD"])?;
+    if let Some(up) = upstream.filter(|up| up.head != head) {
+        let lease = format!("--force-with-lease={}:{}", up.merge, up.head);
+        let target = format!("HEAD:{}", up.merge);
+        // the hooks of the project run on the push (a `pre-push` gate), as on any push of the agent
+        let mut cmd = command(&wt);
+        cmd.args(["push", "--quiet", &lease, &up.remote, &target])
+            .env("GIT_TERMINAL_PROMPT", "0");
+        exec(cmd, None).map_err(|failure| {
+            format!(
+                "{branch}: rebased here, push refused: {}",
+                String::from(failure)
+            )
+        })?;
+        lines.push(format!("pushed {branch} to {}", up.name));
+    }
+    Ok(lines)
+}
+
+/// Replays `branch`, checked out in `wt`, onto `onto` (written `name`), settling what RBI-2 and RBI-7 settle: its
+/// lines added to `lines`, or why it aborted (RBI-3).
+fn replay(
+    wt: &Path,
+    branch: &str,
+    onto: &str,
+    name: &str,
+    lines: &mut Vec<String>,
+) -> Result<(), String> {
+    let mut git_step: Vec<&str> = vec!["rebase", "--quiet", onto];
     loop {
-        let Err(failure) = run(&wt, &git_step) else {
+        let Err(failure) = run(wt, &git_step) else {
             lines.push(format!("rebased {branch} onto {name}"));
-            break;
+            return Ok(());
         };
         let in_progress = ["rebase-merge", "rebase-apply"]
             .iter()
-            .any(|d| git(&wt, &["rev-parse", "--git-path", d]).is_ok_and(|p| wt.join(p).exists()));
+            .any(|d| git(wt, &["rev-parse", "--git-path", d]).is_ok_and(|p| wt.join(p).exists()));
         if !in_progress {
             return Err(failure.into());
         }
-        match settle_all(&wt) {
+        match settle_all(wt) {
             Ok(Ok(files)) => lines.extend(files.into_iter().map(|f| format!("settled {f}"))),
             other => {
-                git(&wt, &["rebase", "--abort"])?;
+                git(wt, &["rebase", "--abort"])?;
                 let files = match other {
                     Ok(Err(files)) if !files.is_empty() => files,
                     Ok(_) => return Err(failure.into()),
@@ -277,18 +340,6 @@ fn rebase(dir: &Path, stem: &str, onto: Option<&str>, push: bool) -> Result<Vec<
         }
         git_step = vec!["rebase", "--continue"];
     }
-    if let Some(up) = upstream {
-        let lease = format!("--force-with-lease={}:{}", up.merge, up.head);
-        let target = format!("HEAD:{}", up.merge);
-        run(&wt, &["push", "--quiet", &lease, &up.remote, &target]).map_err(|failure| {
-            format!(
-                "{branch}: rebased here, push refused: {}",
-                String::from(failure)
-            )
-        })?;
-        lines.push(format!("pushed {branch} to {}", up.name));
-    }
-    Ok(lines)
 }
 
 pub(super) fn main(args: &[String]) -> u8 {
@@ -341,8 +392,8 @@ mod tests {
     // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
     #[test]
     fn keeps_a_line_both_sides_changed_alike() {
-        let text = "<<<<<<< HEAD\nA\nX\n||||||| base\na\nx\n=======\na\nX\n>>>>>>> c\n";
-        assert_eq!(settle(text).as_deref(), Some("A\nX\n"));
+        let text = "<<<<<<< HEAD\nA\nX\nc\n||||||| base\na\nx\nc\n=======\na\nX\nC\n>>>>>>> c\n";
+        assert_eq!(settle(text).as_deref(), Some("A\nX\nC\n"));
     }
 
     // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
@@ -351,6 +402,22 @@ mod tests {
         let text = "<<<<<<< HEAD\nx\n||||||| base\n=======\ny\n>>>>>>> c\nm\n\
                     <<<<<<< HEAD\nA\nb\n||||||| base\na\nb\n=======\na\nB\n>>>>>>> c\n";
         assert_eq!(settle(text).as_deref(), Some("x\ny\nm\nA\nB\n"));
+    }
+
+    // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
+    #[test]
+    fn refuses_a_hunk_whose_base_repeats_a_line() {
+        // the trunk may have inserted `n` and removed the `k` the branch changed
+        let text = "<<<<<<< HEAD\nn\nk\n||||||| base\nk\nk\n=======\nk\nK\n>>>>>>> c\n";
+        assert_eq!(settle(text), None);
+    }
+
+    // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)
+    #[test]
+    fn refuses_a_changed_line_that_is_another_line_of_the_base() {
+        // the trunk may have removed `a` and added a `b`: lines shifted, not changed in place
+        let text = "<<<<<<< HEAD\nb\nb\n||||||| base\na\nb\n=======\na\nB\n>>>>>>> c\n";
+        assert_eq!(settle(text), None);
     }
 
     // spec: RBI-7 (internal: the shape of a conflict hunk is cheaper to state on the text than through a rebase)

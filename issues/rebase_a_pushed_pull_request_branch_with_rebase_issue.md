@@ -53,6 +53,10 @@ Means: a `--push` option of the tool, the skills calling it.
    question only for a rebase the agent settles; issue-workflow `details.md` ("Merge back") names the tool for a
    rebase of an open pull request the user asks; ADR 0038, `docs/usage.md`, `docs/workflow.md`; verified by tests of
    the skills texts in a new test file (`tests/skills.rs` is over its limit); `just sync`. (autonomous)
+4. [x] Fixes of the `high` review of the issue: the push targets only the branch's own upstream, runs the project's
+   hooks, a rerun pushes a branch whose push failed, RBI-7 refuses lines that positions cannot pair, the skill says
+   what a refused push leaves; verified by tests of `rebase_issue_push.rs` and of `settle`; makes true RBI-7 to
+   RBI-9 as amended. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -76,7 +80,7 @@ Means: a `--push` option of the tool, the skills calling it.
 - red: RBI-8, RBI-9, RBI-H3: `usage: cardinal run rebase-issue <stem> [--onto <ref>]` (exit 2) before the code.
 - checks: tests, lint, specs, docs: pass. Code review: no findings.
 - not verified: a push to a real host (tests use a local bare remote). decisions needed: none.
-- note: the push runs no `pre-push` hook (`core.hooksPath` of RBI-5): the commits passed the gate already.
+- note: the push ran no `pre-push` hook; deliverable 4 makes it run them.
 
 ### Deliverable 3
 - done: `merge-pull-request` step 2 runs `rebase-issue --onto <upstream> --push` with no question when the tool
@@ -86,3 +90,19 @@ Means: a `--push` option of the tool, the skills calling it.
   '`cardinal run rebase-issue <stem> --onto <upstream> --push`'`).
 - checks: tests, lint, specs, docs: pass. Code review: no findings.
 - not verified: a run of the skill on a real pull request. decisions needed: none.
+
+### Deliverable 4
+- done: the 7 findings of `/code-review high` on `4bdc9327..HEAD`, all fixed:
+  - push to another branch than the branch's own upstream (a branch cut from `origin/main`): refused (RBI-9);
+  - the push skipped the `pre-push` hook: it runs the project's hooks now (RBI-8);
+  - a rerun after a refused push said `already holds` and pushed nothing: it pushes, the old head accepted from the
+    reflog (RBI-8, RBI-9);
+  - the `both sides alike` unit test used a hunk git never writes: realistic shape (checked with `git merge-file`);
+  - a hunk with a repeated base line or a shifted line was settled by position: refused (RBI-7);
+  - the skill blamed every refused push on another push: it names the causes and the state left;
+  - RBI-6 said `--onto` never pushes: `unless --push`.
+- red: RBI-7, RBI-8, RBI-9: `foo has no upstream: push it first`, `origin/trunk holds commits foo lacks`, `rebased foo
+  onto origin/trunk` (exit 0 with a failing hook), `foo already holds origin/trunk` (no push), a repeated-line hunk
+  settled.
+- checks: tests, lint, specs, docs: pass. Code review: no findings.
+- not verified: a push to a real host. decisions needed: none.

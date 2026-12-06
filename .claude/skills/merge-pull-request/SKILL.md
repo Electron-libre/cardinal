@@ -33,8 +33,9 @@ the local `HEAD` means someone pushed meanwhile: stop.
   lines it settles: lines both sides added at one place, adjacent lines each changed by one side), no local check, no
   review and no question: the gate reviewed the patches, its lease kept any push made since, and the pipeline of the
   host checks the pushed branch in step 3. When it prints `already holds`, `<upstream>` is not the base the host
-  merges into: stop with its line. When it exits 1 with `rebased here, push refused`, someone pushed meanwhile: stop
-  with its line. When it exits 1 otherwise (a conflict it names, an issue not `merge pending`, a branch not checked
+  merges into: stop with its line. When it exits 1 with `rebased here, push refused`, the push failed (someone pushed
+  meanwhile, credentials, a hook, a protection): stop with its line, the branch rebased here and not pushed (`<old
+  head>` its former commit); once the cause is settled, the same run pushes it. When it exits 1 otherwise (a conflict it names, an issue not `merge pending`, a branch not checked
   out here), `git rebase <upstream>` and resolve each conflict yourself, keeping the intent of both sides; never
   `--skip` a commit. That rebase commits without the review gate: the review below covers each resolution. A conflict
   whose intent you cannot tell is a stop: `git rebase --abort` and report its files. Once rebased, run `cardinal run

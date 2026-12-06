@@ -44,10 +44,11 @@ Means: a `--push` option of the tool, the skills calling it.
 1. [x] Settle one-side line changes: `settle` of `rebase_issue.rs` keeps, line by line, the side that changed each line
    of an equal-length hunk; verified by unit tests on hunk texts and a rebase through the binary; makes true RBI-7.
    (autonomous)
-2. [ ] Push the rebased branch: `--push` (with `--onto`) reads the upstream and its commit before the rebase, refuses
+2. [x] Push the rebased branch: `--push` (with `--onto`) reads the upstream and its commit before the rebase, refuses
    a missing upstream or one the branch lacks, pushes with `--force-with-lease=<b>:<old head>`; verified by tests
    against a local bare remote, in a new `tests/rebase_issue_push.rs` (the fixture `Repo` moved to
    `tests/common/` first, `rebase_issue.rs` near the 800-line limit); makes true RBI-8, RBI-9, RBI-H3.
+   (autonomous)
 3. [ ] Skills and docs: `merge-pull-request` step 2 runs `rebase-issue <stem> --onto <upstream> --push` and keeps its
    question only for a rebase the agent settles; issue-workflow `details.md` ("Merge back") names the tool for a
    rebase of an open pull request the user asks; ADR 0038, `docs/usage.md`, `docs/workflow.md`; verified by tests of
@@ -67,3 +68,12 @@ Means: a `--push` option of the tool, the skills calling it.
 - checks: tests, lint, specs, docs: pass. Code review: no findings.
 - not verified: none. decisions needed: none.
 - follow-up: the merge-pull-request skill and ADR 0038 still name only the added lines: deliverable 3.
+
+### Deliverable 2
+- done: `rebase-issue --onto <ref> --push` reads `@{upstream}` before the rebase, refuses none or one ahead, pushes
+  with `--force-with-lease=<merge>:<old head>`; the `Repo` fixture moved to `tests/common/rebase.rs`; spec accepted;
+  `docs/usage.md`.
+- red: RBI-8, RBI-9, RBI-H3: `usage: cardinal run rebase-issue <stem> [--onto <ref>]` (exit 2) before the code.
+- checks: tests, lint, specs, docs: pass. Code review: no findings.
+- not verified: a push to a real host (tests use a local bare remote). decisions needed: none.
+- note: the push runs no `pre-push` hook (`core.hooksPath` of RBI-5): the commits passed the gate already.

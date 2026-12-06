@@ -17,6 +17,8 @@
 //! The fakes are shell scripts: these tests run on Unix.
 #![allow(dead_code)]
 
+pub mod rebase;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::Write;

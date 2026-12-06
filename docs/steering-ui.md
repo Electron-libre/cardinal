@@ -205,6 +205,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 | `--merge <stem>` | `f` |
 | `--review <stem>` | `w` |
 | `--open-pr <stem>` | `u` |
+| `--rebase <stem>` | the rebase the screen runs by itself on a pull request `conflicting` |
 | `--end <stem>`, `--end-merged` | `e`, `E` |
 | `--release`, `--prioritize`, `--audit`, `--cut <milestone>` | `v`, `p`, `a`, `c` |
 
@@ -371,6 +372,20 @@ other task runs, one issue per read and once per issue while it runs: a pull ref
 once, then waits for `f`. `--print` pulls nothing. The UI reads the key from the `merge_back` of `next-issue --json`, or from `.claude/cardinal.toml` itself
 when tools pinned to an older revision print none; a value other than `"local"` and
 `"pull-request"` merges nothing.
+
+### Rebase a conflicting pull request
+
+`cardinal-ui --rebase <stem>`, on an issue `merge pending` whose pull request reads `open` and `conflicting` in a
+project that merges back by pull request, rebases its branch onto the base of the host and replaces the pushed branch:
+in the linked worktree of the branch, it ends the session that only waits there (as `f` does before a rebase), fetches
+the base alone (`git fetch --quiet <remote> <baseRefName>`, `<remote>` the one the trunk tracks), then runs
+`cardinal run rebase-issue <stem> --onto <remote>/<base> --push`, which settles the lines both sides added at one
+place and the adjacent lines each side changed, and pushes with a lease. It prints what the tool printed
+(`settled <file>; rebased <branch> onto origin/main; pushed <branch> to origin/<branch>`). A conflict the tool cannot
+settle, or its refusal, exits 1 with its line followed by `; /merge-pull-request <stem> settles it (f)`: `f` opens that
+skill in a tab of the worktree. It refuses, rebasing nothing, a pull request not in conflict (`UNKNOWN` while the host
+computes it included), none read, a local `merge_back`, a trunk that tracks no remote branch, or a session at work in
+the worktree.
 
 ### End a merged worktree
 

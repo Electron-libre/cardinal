@@ -50,9 +50,9 @@ proves it.
    `pr #n open  conflicting` in `fail`; `f` (Keys::merge) starts the merge session of a conflicting one in zellij;
    verified by `tests/pulls.rs` (fake `gh`, `--print`), unit tests of `parse` and `Keys`, `tests/review.rs`;
    makes true SUQ-12, SUM-7 as amended. ~250 lines.
-2. [ ] The rebase task `cardinal-ui --rebase <stem>`: a module `rebase_pr.rs` (refusals, end of SUM-4, fetch of the
+2. [x] The rebase task `cardinal-ui --rebase <stem>`: a module `rebase_pr.rs` (refusals, end of SUM-4, fetch of the
    base, `rebase-issue --onto --push` in the worktree, its lines); verified by a new `tests/rebase_pr.rs` (fake `gh`,
-   local bare remote, real `cardinal` binary as `tests/merge_pulled.rs` does); makes true SUM-9. ~550 lines.
+   local bare remote, real `cardinal` binary as `tests/merge_pulled.rs` does); makes true SUM-9. ~550 lines. (autonomous)
 3. [ ] The screen starts it by itself: `Task::Rebase`, `Keys::rebased` (stem, head), `PullByItself` generalised to
    one task per read, pull first, once per head, `pulls::forget` after a push; help and docs (`docs/usage.md`);
    verified by unit tests of the loop's choice as SUM-8's; makes true SUM-10, SUM-H6; specs `accepted`. ~300 lines.
@@ -76,3 +76,12 @@ proves it.
   fix them first` (exit 1) before the code.
 - checks: tests, lint, specs, docs: pass. Code review: see below.
 - not verified: a real host's `CONFLICTING` (the fake `gh` answers it). decisions needed: none.
+
+### Deliverable 2
+- done: `cardinal-ui --rebase <stem>` (`rebase_pr.rs`): refusals, end of the waiting session, fetch of the base,
+  `rebase-issue --onto <remote>/<base> --push` in the worktree, a refusal handed to `/merge-pull-request` (f);
+  `docs/steering-ui.md`, `docs/architecture.md`.
+- red: SUM-9: `usage: cardinal-ui [...]` (exit 2) before the code.
+- checks: tests, lint, specs, docs: pass. Code review: no findings.
+- not verified: a push to a real host (a local bare remote and a fake `rebase-issue`; RBI proves the tool).
+  decisions needed: none.

@@ -26,7 +26,7 @@ pub fn pending_branch(root: &Path, stem: &str) -> Result<String, String> {
 
 /// The branch of the claim `merge pending` of the issue `stem` of the queue of `root`, and how the project merges it
 /// back (SUM-6).
-fn pending(root: &Path, stem: &str) -> Result<(String, MergeBack), String> {
+pub(crate) fn pending(root: &Path, stem: &str) -> Result<(String, MergeBack), String> {
     let queue = source::queue(root, &[])?;
     let branch = queue
         .issues

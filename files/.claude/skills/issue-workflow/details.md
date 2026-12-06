@@ -139,7 +139,10 @@ On a branch other than the trunk, once the user agreed to close the issue:
    <branch>` in the main worktree).
    Never rebase a pushed branch unasked. Asked to rebase an open pull request (a conflict with its base), fetch the
    base, then run `cardinal run rebase-issue <stem> --onto <remote>/<base> --push`: it settles the lines of a list
-   and pushes with a lease; when it refuses, the rebase is step 2 of `skill:merge-pull-request` without its merge. The review and the merge are `skill:review-pull-request`'s and
+   and pushes with a lease; when it refuses, the rebase is step 2 of `skill:merge-pull-request` without its merge.
+   The request to rebase is the go to push: the rebased branch is pushed with
+   `--force-with-lease=<branch>:<old head>` with no other stop, unless a conflict was settled by reading its code;
+   then the question of that step 2 stays, and the report names the files settled. The review and the merge are `skill:review-pull-request`'s and
    `skill:merge-pull-request`'s, which the user starts in this worktree; the report names them, or, in a project that
    turned them off (feature `pull-request`), leaves them to the host or the user.
    No link to the next issue here: the `issues/` of the worktree is the branch's.

@@ -105,14 +105,15 @@ impl Milestone {
         self.field(lines, "On hold:")
     }
 
-    /// The indented lines of its `Issues:` list, joined.
+    /// The indented lines of its `Issues:` list, joined, up to its first non-blank line not indented: a blank line
+    /// between two items (a loose list) ends none of it (RMP-9).
     pub(super) fn issues(&self, lines: &[&str]) -> String {
         self.body
             .iter()
             .map(|&i| lines[i])
             .skip_while(|l| !is_field(l, "Issues:"))
             .skip(1)
-            .take_while(|l| l.starts_with([' ', '\t']))
+            .take_while(|l| l.trim().is_empty() || l.starts_with([' ', '\t']))
             .collect()
     }
 }

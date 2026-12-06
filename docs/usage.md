@@ -58,7 +58,8 @@ described the key as the context of the project, and rewords it by hand.
 `cardinal run roadmap` (alias `just roadmap`, [specs/roadmap.md](../specs/roadmap.md)) prints the milestones of the `roadmap`
 documents as a table, in order: state (`(none)` or `(unknown)` when the line is missing or not a seeded state, `(on
 hold)` after it for a milestone with a `- On hold: <reason>` line), the
-`Released:` version, the open issues over the listed ones (a link to an existing file of `issues/done/` counts closed)
+`Released:` version, the open issues over the ones its `Issues:` list links (a link to an existing file of `issues/done/` counts closed; a
+blank line between two items ends no list, RMP-9)
 and the document; `--open` hides the released ones, and `--json` prints them as one JSON object for a program (each
 milestone with its state, hold, release, goal and why (a `Goal:` or `Why:` line with the lines indented under it, up to the next list item), document and listed issues with their path, open or not, RMP-8). It writes nothing.
 

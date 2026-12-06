@@ -433,6 +433,46 @@ fn sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
     ]
 }
 
+// spec: CLS-8
+/// A loose `Issues:` list (a blank line between its items, RMP-9) is read whole: the milestone stays open while an
+/// item after the blank line is open, and is set `done` when it closes.
+fn reads_a_loose_issue_list(script: &Path) -> Vec<(&'static str, bool)> {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("issues/done")).unwrap();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    std::fs::write(
+        root.join(".claude/cardinal.toml"),
+        "[project]\nroadmap = [\"ROADMAP.md\"]\n",
+    )
+    .unwrap();
+    for f in ["foo.md", "bar.md"] {
+        std::fs::write(root.join("issues").join(f), "# X\n").unwrap();
+    }
+    std::fs::write(
+        root.join("ROADMAP.md"),
+        "## Eight\n\n- State: in issues\n- Issues:\n  - [foo](issues/foo.md)\n\n  - [bar](issues/bar.md)\n",
+    )
+    .unwrap();
+    git(root, &["init", "-q", "-b", "trunk", "."]);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-qm", "init", "--no-verify"]);
+    let read = || std::fs::read_to_string(root.join("ROADMAP.md")).unwrap();
+    let (first, first_out) = run(script, root, "issues/foo.md");
+    let open = read().contains("- State: in issues") && !first_out.contains("milestone Eight");
+    let (last, last_out) = run(script, root, "issues/bar.md");
+    vec![
+        (
+            "an open item after a blank line of the list keeps the milestone open",
+            first && open,
+        ),
+        (
+            "closing the item after the blank line sets the milestone done",
+            last && read().contains("- State: done") && last_out.contains("milestone Eight done"),
+        ),
+    ]
+}
+
 // spec: CLS-9
 /// A close of a tracked issue is staged whole, so a bare `git commit` holds it; a file the user had changed stays theirs.
 fn stages_the_close(script: &Path) -> Vec<(&'static str, bool)> {
@@ -589,6 +629,7 @@ fn close_issue() {
         .chain(relinks_the_markdown_links(&script))
         .chain(prints_the_next_issue(&script))
         .chain(sets_the_milestone_done(&script))
+        .chain(reads_a_loose_issue_list(&script))
         .chain(stages_the_close(&script))
     {
         check(name, ok);

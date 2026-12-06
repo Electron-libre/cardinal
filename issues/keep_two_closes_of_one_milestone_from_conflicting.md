@@ -39,3 +39,44 @@ the host as locally.
 
 # Hints
 * The host computes the mergeability with its own merge: no `.gitattributes` merge driver runs there.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+Approach 1: a blank line between the items of an `Issues:` list (measured: two neighbouring closes then merge clean,
+the `State:` line too, the `- Issues:` line separating it). The readers today stop at the first blank line, so they
+learn the loose list first (RMP-9), then the writers produce it. Out of scope: two branches appending to the same list
+(same insertion point, conflicts whatever the format).
+
+## Plan
+1. [ ] Read a loose `Issues:` list: `Milestone::issues` of `roadmap.rs` runs past blank lines up to the first
+   non-indented line, so `roadmap`, `close-issue` and `delivered-quality` read it; verified by `roadmap --json` and
+   `close-issue` binary tests on a loose list; makes true RMP-9, CLS-8 (loose scenario).
+2. [ ] Write loose lists: `create-issue` step 5 adds the link after a blank line and loosens a tight list it edits,
+   the seeded `ROADMAP.md` template and this repository's `ROADMAP.md` loosened, `FORMAT` raised to 12 so that an
+   older `cardinal` (which would read the first item only, and could set a milestone `done` early) refuses the
+   new files; verified by `just check` (format tests) and `cardinal run roadmap` unchanged counts before/after.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 50b2dc8186f17490973b54dd29d9b167e3559446
+- Means: a blank line between the items (approach 1), not stable targets.
+- Existing roadmaps: `create-issue` loosens the list it edits; no check or rewrite command.
+- Format: raised to 12.
+
+## Deliverable 1
+done: `Milestone::issues` reads a loose `Issues:` list up to its first non-blank line not indented (RMP-9), for
+`roadmap`, `close-issue` and `delivered-quality`; `docs/usage.md` says so.
+
+| check | result |
+|---|---|
+| tests | `roadmap`, `close_issue` pass |
+| lint | project-check |
+| specs | RMP-9 added, CLS-8 amended, both `accepted` |
+| docs | `docs/usage.md` |
+| code review | low |
+
+red: RMP-9, CLS-8: `roadmap --json` listed `["a"]` instead of `["a", "c", "b"]`; `close-issue` set the milestone
+`done` at the first close of a loose list.

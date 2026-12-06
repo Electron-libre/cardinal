@@ -338,6 +338,26 @@ fn json_stops_the_goal_at_the_next_item_and_trims_an_empty_first_line() {
     assert_eq!(doc["milestones"][1]["goal"], "make it work");
 }
 
+// spec: RMP-9
+#[test]
+fn json_reads_a_loose_issue_list_up_to_the_next_paragraph() {
+    let root = project(&[
+        (
+            "ROADMAP.md",
+            "## Next\n\n- Issues:\n  - [a](issues/a.md)\n\n  - [b](issues/done/b.md)\n\n  - [c](issues/c.md)\n\nSee [d](issues/d.md).\n",
+        ),
+        ("issues/done/b.md", "# B\n"),
+    ]);
+    let doc = document(root.path(), &["--json"]);
+    let stems: Vec<&str> = doc["milestones"][0]["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["stem"].as_str().unwrap())
+        .collect();
+    assert_eq!(stems, ["a", "c", "b"], "{doc}");
+}
+
 // spec: RMP-7
 #[test]
 fn json_with_open_leaves_out_the_released_milestones() {

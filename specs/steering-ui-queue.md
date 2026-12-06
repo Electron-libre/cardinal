@@ -1,6 +1,6 @@
 ---
 id: SUQ
-status: accepted
+status: draft
 adrs: [0030]
 ---
 
@@ -28,7 +28,8 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
 
 - **SUQ-3** (deterministic) An issue row of the queue must read `> ` for the issue `next-issue` offers, else two spaces, then the tree of SUQ-1 (per level above its own, `│  ` when that level has an issue after it, else three spaces; then `├─ ` when its own level has an issue after it, else `└─ `; nothing at the root), the mark of SUQ-4 and a space when it has one, its stem, its priority (`no priority` when it has none), its state, then what takes it, the pull request of SUQ-8, `tab` (STU-10) and the words of SUQ-2, separated by two spaces; the priority, the state and what follows it each start at one display column on every issue row of the panel, that of the longest cell before it plus two.
 - **SUQ-7** (deterministic) The summary of SUQ-6 must show its text (the goal of an issue, the paragraphs of a milestone) wrapped at the words to the inner width of its panel, a word wider than that cut across the rows, each paragraph from a row of its own, on the rows it needs plus its two borders, at most a third of the height of the screen and no more than the other panels, the status line and the help leave it (one row of text at least), its last row ending with `…` when the text needs more, the queue keeping the other rows.
-- **SUQ-10** (deterministic) The pull request of SUQ-8 must be read with `gh pr list --head <branch> --state all --json number,state,url,statusCheckRollup --limit 1`, and the checks of its `statusCheckRollup` folded into one state: `checks failed` when a check run has the `conclusion` `FAILURE`, `CANCELLED`, `TIMED_OUT`, `ACTION_REQUIRED` or `STARTUP_FAILURE`, or a status context the `state` `FAILURE` or `ERROR`; else `pipeline pending` when a check run has a `status` other than `COMPLETED`, or a status context the `state` `PENDING` or `EXPECTED`; else `ready to merge`, every check passed (`SUCCESS`, `NEUTRAL`, `SKIPPED`) or none. On the screen `ready to merge` is drawn in the role `pass`, `checks failed` in `fail` and `pipeline pending` in `info` (SUS-1).
+- **SUQ-10** (deterministic) The pull request of SUQ-8 must be read with `gh pr list --head <branch> --state all --json number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName --limit 1`, and the checks of its `statusCheckRollup` folded into one state: `checks failed` when a check run has the `conclusion` `FAILURE`, `CANCELLED`, `TIMED_OUT`, `ACTION_REQUIRED` or `STARTUP_FAILURE`, or a status context the `state` `FAILURE` or `ERROR`; else `pipeline pending` when a check run has a `status` other than `COMPLETED`, or a status context the `state` `PENDING` or `EXPECTED`; else `ready to merge`, every check passed (`SUCCESS`, `NEUTRAL`, `SKIPPED`) or none. On the screen `ready to merge` is drawn in the role `pass`, `checks failed` in `fail` and `pipeline pending` in `info` (SUS-1).
+- **SUQ-12** (deterministic) An open pull request of SUQ-8 whose `mergeable` (SUQ-10) reads `CONFLICTING` must show `conflicting` in place of the state of its pipeline (`pr #<number> open  conflicting`), drawn in the role `fail`, as no check of the host runs on a branch in conflict with its base; `MERGEABLE`, `UNKNOWN` (the host still computes it, read again at the next read of STU-3) or no `mergeable` show the state of its pipeline as SUQ-10 says, and a pull request `merged` or `closed` neither.
 
 ## Scenarios
 
@@ -104,6 +105,9 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
   open  checks failed`; with one `IN_PROGRESS` and one `SUCCESS`, `pr #12 open  pipeline pending`; with an empty
   `statusCheckRollup`, `pr #12 open  ready to merge`.
 - (SUQ-10) Given a merged pull request whose checks failed, then its row reads `pr #13 merged`, no state of pipeline.
+- (SUQ-12) Given an open pull request `#12` whose `mergeable` reads `CONFLICTING` and whose checks passed, then its
+  row reads `pr #12 open  conflicting`; with `UNKNOWN`, `pr #12 open  ready to merge`; a merged one whose `mergeable`
+  reads `CONFLICTING`, `pr #12 merged`.
 - (SUQ-9) Given `a` selected with its pull request `#12` at `https://host/o/r/pull/12`, when the user presses `i`,
   then the summary shows `pr: https://host/o/r/pull/12`; `--print` shows `pr #12` with no escape sequence.
 - (SUQ-11) Given the same claim on an issue with no issue under it, then the row under it opens with three spaces.
@@ -121,7 +125,8 @@ it depends on, in aligned columns, so the order of the work reads at a glance.
 - Telling a wait without the mark of SWT-3: in a project that turns off the `session-wait` hooks, a live claim reads
   at work.
 - Acting on a pull request (review, open, merge on the host) or showing each of its checks and its reviews: the queue
-  only reads its state and the one state of its pipeline.
+  only reads its state, the one state of its pipeline and whether it is in conflict with its base (the rebase of
+  such a pull request is SUM-9).
 - Folding a section or a subtree, drawing an issue under several parents, or showing the closed issues an open one
   depends on.
 - The goal of an issue as the branch of a linked worktree words it: the summary reads the issue file of the work tree

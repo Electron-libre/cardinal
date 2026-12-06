@@ -2,7 +2,7 @@
 //! `gh pr list --head <branch>` (STU-3), each call bounded to 10 seconds, the calls run together; read again only
 //! once the set of branches changed or a minute passed, as the host limits its calls. A `gh` that cannot answer
 //! gives no pull request and no error line. The checks of a pull request are folded into the one state of its
-//! pipeline (SUQ-10).
+//! pipeline (SUQ-10); an open one in conflict with its base reads `conflicting` (SUQ-12).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -17,22 +17,40 @@ const LIMIT: Duration = Duration::from_secs(10);
 /// How long, in seconds, the pull requests read stay shown before they are read again (STU-3).
 const PERIOD: i64 = 60;
 
-/// The newest pull request of a branch: its number, its state, `open`, `merged` or `closed` (SUQ-8), its address and
-/// the state of its pipeline (SUQ-10).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// The newest pull request of a branch: its number, its state, `open`, `merged` or `closed` (SUQ-8), its address,
+/// the state of its pipeline (SUQ-10), whether the host reads it in conflict with its base, its head commit and the
+/// name of its base branch (SUQ-12).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pull {
     pub number: u64,
     pub state: &'static str,
     pub url: String,
     pub pipeline: Pipeline,
+    pub conflicting: bool,
+    pub head: String,
+    pub base: String,
+}
+
+impl Pull {
+    /// Whether it reads `open` and in conflict with its base (SUQ-12).
+    pub fn open_in_conflict(&self) -> bool {
+        self.state == "open" && self.conflicting
+    }
+
+    /// Whether `f` starts its merge by `skill:merge-pull-request` (SUM-7): open, and ready to merge or in conflict with
+    /// its base, whatever its pipeline, as the skill settles the conflict.
+    pub fn merges_in_a_session(&self) -> bool {
+        self.open_in_conflict() || (self.state == "open" && self.pipeline == Pipeline::Passed)
+    }
 }
 
 /// The one state the checks of a pull request fold into (SUQ-10).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pipeline {
     /// A check queued or running.
     Pending,
     /// Every check passed, or none.
+    #[default]
     Passed,
     /// A check failed, was cancelled or timed out.
     Failed,
@@ -183,7 +201,7 @@ pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, String> {
         "--state",
         "all",
         "--json",
-        "number,state,url,statusCheckRollup",
+        "number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName",
         "--limit",
         "1",
     ];
@@ -203,7 +221,8 @@ pub fn list(dir: &Path, branch: &str) -> Result<Option<Pull>, String> {
     parse(&out).map(Some).ok_or_else(unread)
 }
 
-/// The first pull request of the list `gh pr list --json number,state,url,statusCheckRollup` printed as `out`.
+/// The first pull request of the list `gh pr list --json number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName`
+/// printed as `out`.
 fn parse(out: &str) -> Option<Pull> {
     let list: serde_json::Value = serde_json::from_str(out.trim()).ok()?;
     let first = list.as_array()?.first()?;
@@ -221,6 +240,13 @@ fn parse(out: &str) -> Option<Pull> {
         state,
         url: first["url"].as_str().unwrap_or_default().to_string(),
         pipeline: Pipeline::of(rollup),
+        // `UNKNOWN` while the host computes it, read again at the next read (SUQ-12)
+        conflicting: first["mergeable"].as_str() == Some("CONFLICTING"),
+        head: first["headRefOid"].as_str().unwrap_or_default().to_string(),
+        base: first["baseRefName"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string(),
     })
 }
 
@@ -257,7 +283,7 @@ mod tests {
         assert!(LAST.lock().unwrap().is_none());
     }
 
-    // spec: SUQ-8 (internal: every form of the list, without a fake `gh` per form)
+    // spec: SUQ-8, SUQ-12 (internal: every form of the list, without a fake `gh` per form)
     #[test]
     fn a_list_is_read_into_its_first_pull_request() {
         assert_eq!(
@@ -266,9 +292,17 @@ mod tests {
                 number: 3,
                 state: "merged",
                 url: "u".to_string(),
-                pipeline: Pipeline::Passed,
+                ..Pull::default()
             })
         );
+        let open = parse(
+            r#"[{"number":4,"state":"OPEN","mergeable":"CONFLICTING","headRefOid":"abc","baseRefName":"main"}]"#,
+        )
+        .unwrap();
+        assert!(open.open_in_conflict());
+        assert_eq!((open.head.as_str(), open.base.as_str()), ("abc", "main"));
+        let unknown = parse(r#"[{"number":4,"state":"OPEN","mergeable":"UNKNOWN"}]"#).unwrap();
+        assert!(!unknown.open_in_conflict());
         assert_eq!(parse("[]"), None);
         assert_eq!(parse(r#"[{"number":3,"state":"DRAFT"}]"#), None);
         assert_eq!(parse(r#"{"number":3}"#), None);

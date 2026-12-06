@@ -30,8 +30,8 @@ pub struct Keys {
     /// For each row of the queue: whether `s` would start its issue (SUA-1), never on a milestone.
     pub start: Vec<bool>,
     /// For each row of the queue: whether `f` would merge its issue (SUM-1): `merge pending`, and, unless the project
-    /// merges back locally, its pull request `merged` (SUM-6) or, in zellij, open and ready to merge (SUM-7); never on
-    /// a milestone.
+    /// merges back locally, its pull request `merged` (SUM-6) or, in zellij, open and ready to merge or in conflict
+    /// (SUM-7); never on a milestone.
     pub merge: Vec<bool>,
     /// For each row of the queue: whether `w` would start the review of its pull request, in zellij one `merge
     /// pending` whose pull request reads `open` (SUR-1).
@@ -80,17 +80,14 @@ impl Keys {
         };
         let merge_back = state.queue.as_ref().map(|q| &q.merge_back);
         // in pull-request mode `f` pulls a trunk whose pull request was merged on the host (SUM-6), or starts in zellij
-        // the merge of one ready to merge (SUM-7)
+        // the merge of one ready to merge or in conflict with its base (SUM-7)
         let merge = |row| {
             pending(row)
                 && match merge_back {
                     Ok(MergeBack::Local) => true,
                     Ok(MergeBack::PullRequest) => issue(row).is_some_and(|i| {
                         i.pull.as_ref().is_some_and(|p| {
-                            p.state == "merged"
-                                || (zellij
-                                    && p.state == "open"
-                                    && p.pipeline == crate::pulls::Pipeline::Passed)
+                            p.state == "merged" || (zellij && p.merges_in_a_session())
                         })
                     }),
                     _ => false,
@@ -407,6 +404,7 @@ mod tests {
                 state,
                 url: String::new(),
                 pipeline: crate::pulls::Pipeline::Pending,
+                ..Default::default()
             }),
         }
     }
@@ -503,6 +501,12 @@ mod tests {
         assert_eq!(merge_in(ready(), true), [true]);
         assert_eq!(merge_in(ready(), false), [false], "outside zellij");
         assert_eq!(merge_in(pending("open", true), true), [false], "pending");
+        // one in conflict with its base, whatever its pipeline: the skill settles it (SUM-7)
+        let mut conflicting = pending("open", true);
+        if let Some(pull) = conflicting.pull.as_mut() {
+            pull.conflicting = true;
+        }
+        assert_eq!(merge_in(conflicting, true), [true], "conflicting");
         // the screen pulls by itself only a merged pull request, in pull-request mode (SUM-8)
         let pulled = |issue, merge_back| {
             let mut s = state(issue);

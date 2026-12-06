@@ -33,3 +33,46 @@ A steering UI to command
 # Resources
 * `crates/cardinal-ui/`, `issues/done/show_the_pull_request_of_an_issue_in_the_ui.md`,
   `issues/done/bring_a_pull_request_merged_on_the_host_into_the_trunk.md`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+The queue shows an open pull request in conflict with its base (`conflicting`); the screen rebases and pushes it by
+itself with `rebase-issue --onto --push`, once per head, and hands what the tool cannot settle to
+`/merge-pull-request <stem>` (`f`). Out of scope: settling a conflict in the UI, merging on the host, a local merge-back.
+Means: a contract `cardinal-ui --rebase <stem>` (SUM-9) the screen starts as it starts `f` for SUM-8, so the binary
+proves it.
+
+## Plan
+1. [ ] Read and show the conflict: `gh pr list` adds `mergeable,headRefOid,baseRefName` to `Pull`; the row reads
+   `pr #n open  conflicting` in `fail`; `f` (Keys::merge) starts the merge session of a conflicting one in zellij;
+   verified by `tests/pulls.rs` (fake `gh`, `--print`), unit tests of `parse` and `Keys`, `tests/review.rs`;
+   makes true SUQ-12, SUM-7 as amended. ~250 lines.
+2. [ ] The rebase task `cardinal-ui --rebase <stem>`: a module `rebase_pr.rs` (refusals, end of SUM-4, fetch of the
+   base, `rebase-issue --onto --push` in the worktree, its lines); verified by a new `tests/rebase_pr.rs` (fake `gh`,
+   local bare remote, real `cardinal` binary as `tests/merge_pulled.rs` does); makes true SUM-9. ~550 lines.
+3. [ ] The screen starts it by itself: `Task::Rebase`, `Keys::rebased` (stem, head), `PullByItself` generalised to
+   one task per read, pull first, once per head, `pulls::forget` after a push; help and docs (`docs/usage.md`);
+   verified by unit tests of the loop's choice as SUM-8's; makes true SUM-10, SUM-H6; specs `accepted`. ~300 lines.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 3ba31a3639e8f5f12ffb06ad42e9c851a82bf747
+- Waiting session: ended first as SUM-4 says, then rebased (1 a).
+- Rebase refused or conflict left: the status line hands it to `/merge-pull-request <stem>` (f); the screen opens no tab by itself (2 a).
+- Measure (Approach 3): `gh pr list --limit 1` with `mergeable,baseRefName` added, 4 runs on this repository: 526–626
+  ms against 559–582 ms without, one run at 2.9 s; a merged pull request reads `UNKNOWN`. No extra call: the fields
+  ride on the call of SUQ-10, read at most once a minute (STU-3).
+
+## Summaries
+
+### Deliverable 1
+- done: `Pull` reads `mergeable`, `headRefOid`, `baseRefName`; an open one in conflict reads `conflicting` (role
+  `fail`) in place of its pipeline; `f` and `--merge` start `/merge-pull-request` on it whatever its checks;
+  `docs/steering-ui.md`.
+- red: SUQ-12: the row of `a` read `pr #12 open  ready to merge`; SUM-7: `foo: pull request #12 open, checks failed:
+  fix them first` (exit 1) before the code.
+- checks: tests, lint, specs, docs: pass. Code review: see below.
+- not verified: a real host's `CONFLICTING` (the fake `gh` answers it). decisions needed: none.

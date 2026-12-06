@@ -64,9 +64,9 @@ fn print(p: &Project, gh: Option<&Path>) -> (Option<i32>, String, String) {
 }
 
 const ANSWERS: &str = "case \"$*\" in
-  'pr list --head a --state all --json number,state,url,statusCheckRollup --limit 1') echo '[{\"number\":12,\"state\":\"OPEN\",\"url\":\"https://host/o/r/pull/12\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"status\":\"IN_PROGRESS\",\"conclusion\":\"\"}]}]' ;;
-  'pr list --head b --state all --json number,state,url,statusCheckRollup --limit 1') echo '[{\"number\":13,\"state\":\"MERGED\",\"url\":\"https://host/o/r/pull/13\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"}]}]' ;;
-  'pr list --head c --state all --json number,state,url,statusCheckRollup --limit 1') echo '[]' ;;
+  'pr list --head a --state all --json number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName --limit 1') echo '[{\"number\":12,\"state\":\"OPEN\",\"url\":\"https://host/o/r/pull/12\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"status\":\"IN_PROGRESS\",\"conclusion\":\"\"}]}]' ;;
+  'pr list --head b --state all --json number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName --limit 1') echo '[{\"number\":13,\"state\":\"MERGED\",\"url\":\"https://host/o/r/pull/13\",\"statusCheckRollup\":[{\"__typename\":\"CheckRun\",\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"}]}]' ;;
+  'pr list --head c --state all --json number,state,url,statusCheckRollup,mergeable,headRefOid,baseRefName --limit 1') echo '[]' ;;
   *) echo \"bad call: $*\" >&2; exit 9 ;;
 esac";
 
@@ -141,6 +141,36 @@ fn an_open_pull_request_shows_the_one_state_of_its_pipeline() {
         row(&out, "a").ends_with("pr #15 open  ready to merge"),
         "{out}"
     );
+}
+
+// spec: SUQ-12
+#[test]
+fn an_open_pull_request_in_conflict_with_its_base_reads_conflicting() {
+    let p = project();
+    let passed = r#"{"__typename":"CheckRun","status":"COMPLETED","conclusion":"SUCCESS"}"#;
+    let with = |number: u32, state: &str, mergeable: &str| {
+        format!(
+            r#"[{{"number":{number},"state":"{state}","url":"u","statusCheckRollup":[{passed}],"mergeable":"{mergeable}","headRefOid":"abc","baseRefName":"main"}}]"#
+        )
+    };
+    let answers = format!(
+        "case \"$*\" in\n*'--head a '*) echo '{}' ;;\n*'--head b '*) echo '{}' ;;\n*'--head c '*) echo '{}' ;;\nesac",
+        with(12, "OPEN", "CONFLICTING"),
+        with(13, "OPEN", "UNKNOWN"),
+        with(14, "MERGED", "CONFLICTING"),
+    );
+    let gh = gh(&p, &answers);
+    let (code, out, err) = print(&p, Some(&gh));
+    assert_eq!(code, Some(0), "{err}");
+    assert!(
+        row(&out, "a").ends_with("pr #12 open  conflicting"),
+        "{out}"
+    );
+    assert!(
+        row(&out, "b").ends_with("pr #13 open  ready to merge"),
+        "{out}"
+    );
+    assert!(row(&out, "c").ends_with("pr #14 merged"), "{out}");
 }
 
 /// A fake `gh` that prints `answer` whatever it is asked.

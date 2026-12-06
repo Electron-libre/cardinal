@@ -6,7 +6,6 @@ use super::relink::{link_targets, resolve, RepoPath};
 use crate::project_table::ProjectTable;
 use crate::tools::roadmap;
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 /// The issues the `Issues:` list `list` of a milestone of the roadmap document `path` (components from the root)
@@ -58,27 +57,23 @@ pub(super) fn done_stem(issues: &[String], path: &[String]) -> Option<String> {
 }
 
 /// The roadmap `text` of the document `path` (components from the root) with `done` on the `State:` line of each
-/// milestone (`roadmap`) that is `in issues`, whose `Issues:` list links one of the `closed` issues of
-/// `issues/done/` and whose every link to the `issues` directory designates a file of `issues/done/` that `exists`
-/// (CLS-8); and the names of
-/// those milestones. The commit gate replays it (`review_gate`, REV-20).
+/// milestone (`roadmap`) that is `in issues` and whose `Issues:` list links at least one issue, every link to the
+/// `issues` directory designating a file of `issues/done/` that `exists`, whether it lists the issue just closed or
+/// not: two closes merged from two branches leave such a milestone (CLS-8, CLS-11); and the names of those milestones.
+/// The commit gate replays it (`review_gate`, REV-20).
 pub(in crate::tools) fn milestones_done(
     path: &[String],
     text: &str,
     issues: &[String],
-    closed: &HashSet<String>,
     exists: impl Fn(&[String]) -> bool,
 ) -> (String, Vec<String>) {
     let lines: Vec<&str> = text.split_inclusive('\n').collect();
     let mut set = Vec::new();
     for milestone in roadmap::milestones(&lines) {
         let listed = listed_issues(path, &milestone.issues(&lines), issues);
-        let state = milestone.state_line(&lines, "in issues").filter(|_| {
-            listed
-                .iter()
-                .any(|p| done_stem(issues, p).is_some_and(|s| closed.contains(&s)))
-                && listed.iter().all(|p| is_closed(issues, p, &exists))
-        });
+        let state = milestone
+            .state_line(&lines, "in issues")
+            .filter(|_| !listed.is_empty() && listed.iter().all(|p| is_closed(issues, p, &exists)));
         if let Some(at) = state {
             set.push((at, milestone.name));
         }
@@ -115,11 +110,10 @@ pub(in crate::tools) fn roadmap_documents(
         .collect())
 }
 
-/// Set `done` the milestones of the `roadmap` documents of the project of `issues` (relative to `root`) that the close
-/// of `stem` completes, and print them (CLS-8); returns the documents written.
-pub(super) fn set_milestones_done(root: &Path, issues: &[String], stem: &str) -> Vec<PathBuf> {
+/// Set `done` the completed milestones of the `roadmap` documents of the project of `issues` (relative to `root`),
+/// and print them (CLS-8, CLS-11); returns the documents written.
+pub(super) fn set_milestones_done(root: &Path, issues: &[String]) -> Vec<PathBuf> {
     let project = &issues[..issues.len().saturating_sub(1)];
-    let closed = HashSet::from([stem.to_string()]);
     let file_of = |p: &[String]| p.iter().fold(root.to_path_buf(), |f, c| f.join(c));
     let mut written = Vec::new();
     for (document, path) in config_or_exit(roadmap_documents(root, project)) {
@@ -128,7 +122,7 @@ pub(super) fn set_milestones_done(root: &Path, issues: &[String], stem: &str) ->
             continue;
         };
         let exists = |p: &[String]| file_of(p).is_file();
-        let (updated, names) = milestones_done(&path, &text, issues, &closed, exists);
+        let (updated, names) = milestones_done(&path, &text, issues, exists);
         if names.is_empty() {
             continue;
         }

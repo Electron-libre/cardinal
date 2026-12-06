@@ -510,8 +510,7 @@ fn records_close_only(cwd: &Path, index: Option<&Path>, staged: &[Staged]) -> bo
             };
             // the close as `close-issue` leaves it, or with the milestone state put back (a failed write, a choice)
             rewritten == after
-                || close_issue::milestones_done(&parts, &rewritten, &issues, &closed, in_index).0
-                    == after
+                || close_issue::milestones_done(&parts, &rewritten, &issues, in_index).0 == after
         })
 }
 

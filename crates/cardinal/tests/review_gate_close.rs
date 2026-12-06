@@ -8,7 +8,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-/// A repository with `issues/foo.md` cited from the roadmap (the last open issue of its milestone `Last`), a doc and
+/// A repository with `issues/foo.md` cited from the roadmap (the last open issue of its milestone `Last`, a milestone
+/// `Other` whose issues are all closed), a doc and
 /// another issue, closed by `close-issue` and
 /// staged, then changed by `edit` (which stages what the commit records); whether `native` lets the commit through without any review.
 fn close_passes(hook: &Path, edit: impl Fn(&Path)) -> bool {
@@ -34,12 +35,14 @@ fn close_passes(hook: &Path, edit: impl Fn(&Path)) -> bool {
         "[project]\nroadmap = [\"ROADMAP.md\"]\n",
     )
     .unwrap();
-    // close-issue sets `Last` done (CLS-8); `Open` still lists `bar`, `Other` does not list `foo`
+    // close-issue sets `Last` and `Other` done (CLS-8), the latter listing no `foo`; `Open` still lists `bar`,
+    // `Empty` lists no issue
     fs::write(
         project.join("ROADMAP.md"),
         "# Roadmap\n\n## Open\n- State: in issues\n- Issues:\n  - [Foo](issues/foo.md)\n  - [Bar](issues/bar.md)\n\n\
 ## Last\n- State: in issues\n- Issues:\n  - [Foo](issues/foo.md)\n  - [Old](issues/done/old.md)\n\n\
-## Other\n- State: in issues\n- Issues:\n  - [Old](issues/done/old.md)\n",
+## Other\n- State: in issues\n- Issues:\n  - [Old](issues/done/old.md)\n\n\
+## Empty\n- State: in issues\n- Issues:\n",
     )
     .unwrap();
     fs::write(
@@ -87,10 +90,13 @@ fn close_checks(hook: &Path) -> Vec<(&'static str, bool)> {
             close_passes(hook, |_| {}),
         ),
         (
-            "native lets through a close whose milestone state close-issue set was put back",
+            "native lets through a close whose milestone states close-issue set were put back",
             close_passes(hook, |p| {
-                let last = "## Last\n- State: done";
-                replace_in(p, "ROADMAP.md", last, "## Last\n- State: in issues", true);
+                for name in ["Last", "Other"] {
+                    let done = format!("## {name}\n- State: done");
+                    let open = format!("## {name}\n- State: in issues");
+                    replace_in(p, "ROADMAP.md", &done, &open, true);
+                }
             }),
         ),
         (
@@ -101,10 +107,10 @@ fn close_checks(hook: &Path) -> Vec<(&'static str, bool)> {
             }),
         ),
         (
-            "native refuses a close that also sets done a milestone that does not list the closed issue",
+            "native refuses a close that also sets done a milestone that lists no issue",
             !close_passes(hook, |p| {
-                let other = "## Other\n- State: in issues";
-                replace_in(p, "ROADMAP.md", other, "## Other\n- State: done", true);
+                let empty = "## Empty\n- State: in issues";
+                replace_in(p, "ROADMAP.md", empty, "## Empty\n- State: done", true);
             }),
         ),
         (

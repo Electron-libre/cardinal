@@ -32,3 +32,47 @@ both closes are merged, the milestone reads `done`, or a tool reports it.
 # Resources
 * `crates/cardinal/src/tools/close_issue/milestones.rs`, `crates/cardinal/src/tools/roadmap_state.rs`.
 * `issues/done/set_the_milestone_done_when_its_last_issue_closes.md`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-06
+
+## Understanding
+Two branches that each close one of the last two open issues of a milestone leave it `in issues` after the merge. Means:
+approach 1 (every close and `--relink` set `done` each `in issues` milestone whose list is all closed, listed or not)
+plus a warning of `release` for such a milestone, and a `--relink` in the "Merge back" after a rebase. Out: `cardinal-ui`.
+
+## Plan
+1. [x] Close a completed milestone whatever issue closes: `close-issue` and `--relink` set `done` every `in issues`
+   milestone whose non-empty `Issues:` list is all closed; the commit gate replays the same set; verified by an end-to-end
+   test of two branches each closing one issue, merged, then a close of an unrelated issue and `--relink`, and by the
+   gate test of `review_gate_close`; makes true CLS-8, CLS-11, REV-20. (autonomous)
+2. [ ] Warn at release: `release` prints on stderr each `in issues` milestone whose issues are all closed, with the
+   `--relink` that settles it; verified by a test of `tests/release.rs`; makes true REL-17.
+3. [ ] "Merge back" of `issue-workflow`: after `rebase-issue` rebased, run `close-issue --relink` and commit the
+   milestones it set `done`; verified by `just check-cardinal` and a reread; no requirement (a skill text).
+
+## Decisions
+- Mode: autonomous
+- Base commit: 4bdc9327
+- Milestones set `done`: every `in issues` one whose listed issues are all closed, listed by the closed issue or not (1 a).
+- "Merge back" runs `close-issue --relink` after a rebase (2 a).
+
+## Deliverable 1
+
+done: `milestones_done` drops the closed stems: every `in issues` milestone with a non-empty list all closed is set
+`done`, by a close and by `--relink`; the gate replays the same set; the measure confirmed the bug (two closes merged
+keep `in issues`).
+
+| check | result |
+|---|---|
+| tests | `close_issue`, `review_gate_close` pass |
+| lint | clean |
+| specs | CLS-8, CLS-11, REV-20 traced; `release.md` draft (REL-17, deliverable 2) |
+| docs | `docs/workflow.md`, `files/cardinal/issues.just` |
+| code review | see below |
+
+red: CLS-8, CLS-11: `FAIL - only the milestones whose issues are all closed are set done, listing the closed one or not`, `FAIL - --relink sets done …`, `FAIL - the next close on the merge sets the milestone done`
+Code review: no findings
+
+not verified: none. decisions needed: none.

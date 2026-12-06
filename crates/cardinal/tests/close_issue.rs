@@ -367,8 +367,8 @@ fn prints_the_next_issue(script: &Path) -> Vec<(&'static str, bool)> {
 }
 
 // spec: CLS-8
-/// After the move, the milestones that list the closed issue and have no issue left open are set `done` and named;
-/// the others stay as they are, and `--relink` sets none.
+/// After the move, the milestones with no issue left open are set `done` and named, whether they list the closed
+/// issue or not; the others stay as they are.
 fn sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path();
@@ -402,15 +402,14 @@ fn sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
         .replace("issues/foo.md", "issues/done/foo.md")
         .replacen("- State: in issues", "- State: done", 1)
         .replace("## Six\n\n- State: in issues", "## Six\n\n- State: done")
+        .replace("## Four\n\n- State: in issues", "## Four\n\n- State: done")
         .replace(
             "## Seven\n\n- State: in issues",
             "## Seven\n\n- State: done",
         );
-    let (relink, relink_out) = run(script, root, "--relink");
-    let unchanged = std::fs::read_to_string(root.join("ROADMAP.md")).unwrap() == expected;
     vec![
         (
-            "only the milestones whose issues are all closed and that list the closed one are set done, other links aside",
+            "only the milestones whose issues are all closed are set done, listing the closed one or not, other links aside",
             closed && after == expected,
         ),
         (
@@ -424,11 +423,91 @@ fn sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
             "the milestone set done is printed",
             out.contains("milestone One done in ./ROADMAP.md")
                 && out.contains("milestone Six done")
-                && !out.contains("milestone Four"),
+                && out.contains("milestone Four done")
+                && !out.contains("milestone Two"),
+        ),
+    ]
+}
+
+// spec: CLS-11
+/// `--relink` sets `done` the milestones whose issues are all closed, and names them; one with an open issue stays.
+fn relink_sets_the_milestone_done(script: &Path) -> Vec<(&'static str, bool)> {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("issues/done")).unwrap();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    std::fs::write(
+        root.join(".claude/cardinal.toml"),
+        "[project]\nroadmap = [\"ROADMAP.md\"]\n",
+    )
+    .unwrap();
+    for f in ["open.md", "done/a.md", "done/b.md"] {
+        std::fs::write(root.join("issues").join(f), "# X\n").unwrap();
+    }
+    let roadmap = "## Ten\n\n- State: in issues\n- Issues:\n  - [a](issues/a.md)\n  - [b](issues/done/b.md)\n\n\
+## Eleven\n\n- State: in issues\n- Issues:\n  - [a](issues/done/a.md)\n  - [open](issues/open.md)\n";
+    std::fs::write(root.join("ROADMAP.md"), roadmap).unwrap();
+    git(root, &["init", "-q", "-b", "trunk", "."]);
+    let (ok, out) = run(script, root, "--relink");
+    let after = std::fs::read_to_string(root.join("ROADMAP.md")).unwrap();
+    let expected = roadmap
+        .replace("(issues/a.md)", "(issues/done/a.md)")
+        .replacen("- State: in issues", "- State: done", 1);
+    vec![
+        (
+            "--relink sets done, once its references are rewritten, only the milestone whose issues are all closed",
+            ok && after == expected,
         ),
         (
-            "--relink sets no milestone done",
-            relink && unchanged && !relink_out.contains("milestone"),
+            "--relink names the milestone it set done",
+            out.contains("milestone Ten done in ROADMAP.md") && !out.contains("milestone Eleven"),
+        ),
+    ]
+}
+
+// spec: CLS-8
+/// Two branches each close one of the last two open issues of a milestone: neither sets it `done`, the merge keeps
+/// `in issues`, and the next close on the merge sets it `done`.
+fn sets_done_a_milestone_closed_on_two_branches(script: &Path) -> Vec<(&'static str, bool)> {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    std::fs::create_dir_all(root.join("issues/done")).unwrap();
+    std::fs::create_dir_all(root.join(".claude")).unwrap();
+    std::fs::write(
+        root.join(".claude/cardinal.toml"),
+        "[project]\nroadmap = [\"ROADMAP.md\"]\n",
+    )
+    .unwrap();
+    for f in ["a.md", "b.md", "c.md"] {
+        std::fs::write(root.join("issues").join(f), "# X\n").unwrap();
+    }
+    std::fs::write(
+        root.join("ROADMAP.md"),
+        "## Nine\n\n- State: in issues\n- Issues:\n  - [a](issues/a.md)\n\n  - [b](issues/b.md)\n",
+    )
+    .unwrap();
+    let git = |args: &[&str]| git(root, args);
+    git(&["init", "-q", "-b", "trunk", "."]);
+    git(&["add", "-A"]);
+    git(&["commit", "-qm", "init", "--no-verify"]);
+    git(&["checkout", "-q", "-b", "other"]);
+    let (on_other, _) = run(script, root, "issues/a.md");
+    git(&["commit", "-qm", "close a", "--no-verify"]);
+    git(&["checkout", "-q", "trunk"]);
+    let (on_trunk, _) = run(script, root, "issues/b.md");
+    git(&["commit", "-qm", "close b", "--no-verify"]);
+    git(&["merge", "-q", "--no-edit", "--no-verify", "other"]);
+    let read = || std::fs::read_to_string(root.join("ROADMAP.md")).unwrap();
+    let merged = read();
+    let (next, out) = run(script, root, "issues/c.md");
+    vec![
+        (
+            "two closes on two branches merge with the milestone still in issues",
+            on_other && on_trunk && merged.contains("- State: in issues"),
+        ),
+        (
+            "the next close on the merge sets the milestone done",
+            next && read().contains("- State: done") && out.contains("milestone Nine done"),
         ),
     ]
 }
@@ -629,6 +708,8 @@ fn close_issue() {
         .chain(relinks_the_markdown_links(&script))
         .chain(prints_the_next_issue(&script))
         .chain(sets_the_milestone_done(&script))
+        .chain(relink_sets_the_milestone_done(&script))
+        .chain(sets_done_a_milestone_closed_on_two_branches(&script))
         .chain(reads_a_loose_issue_list(&script))
         .chain(stages_the_close(&script))
     {

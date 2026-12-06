@@ -47,8 +47,8 @@ plus a warning of `release` for such a milestone, and a `--relink` in the "Merge
    milestone whose non-empty `Issues:` list is all closed; the commit gate replays the same set; verified by an end-to-end
    test of two branches each closing one issue, merged, then a close of an unrelated issue and `--relink`, and by the
    gate test of `review_gate_close`; makes true CLS-8, CLS-11, REV-20. (autonomous)
-2. [ ] Warn at release: `release` prints on stderr each `in issues` milestone whose issues are all closed, with the
-   `--relink` that settles it; verified by a test of `tests/release.rs`; makes true REL-17.
+2. [x] Warn at release: `release` prints on stderr each `in issues` milestone whose issues are all closed, with the
+   `--relink` that settles it; verified by a test of `tests/release.rs`; makes true REL-17. (autonomous)
 3. [ ] "Merge back" of `issue-workflow`: after `rebase-issue` rebased, run `close-issue --relink` and commit the
    milestones it set `done`; verified by `just check-cardinal` and a reread; no requirement (a skill text).
 
@@ -74,5 +74,25 @@ keep `in issues`).
 
 red: CLS-8, CLS-11: `FAIL - only the milestones whose issues are all closed are set done, listing the closed one or not`, `FAIL - --relink sets done …`, `FAIL - the next close on the merge sets the milestone done`
 Code review: no findings
+
+not verified: none. decisions needed: none.
+
+## Deliverable 2
+
+done: `release` (every mode) warns on stderr of an `in issues` milestone whose issues are all closed, naming
+`close-issue --relink`, with the rule of CLS-8 (`milestones_done`); the test sits in `tests/release_milestones.rs`,
+`tests/release.rs` being near its 800-line limit.
+
+| check | result |
+|---|---|
+| tests | `release_milestones`, `release` pass |
+| lint | clean |
+| specs | REL-17 traced, `release.md` accepted |
+| docs | `docs/usage.md`; the release skill already shows the stderr warnings |
+| code review | see below |
+
+red: REL-17: `assertion failed: stderr(&proposed).contains(warning)`
+Code review: 1 finding: a `roadmap` key the warning cannot read failed the bare proposal: now printed on stderr, the
+proposal goes on (fixed).
 
 not verified: none. decisions needed: none.

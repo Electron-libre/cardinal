@@ -115,6 +115,11 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "merge-pull-request",
+        "`cardinal run rebase-issue <stem> --onto <upstream>`",
+        "a rebase the tool settles leaves its check to the pipeline of the host, not to minutes of local checks",
+    ),
+    (
+        "merge-pull-request",
         "`git push --force-with-lease=<headRefName>:<old head>`",
         "the lease names the head read before the fetch, so a push made since is refused, not overwritten",
     ),

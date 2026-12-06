@@ -28,13 +28,17 @@ the local `HEAD` means someone pushed meanwhile: stop.
   `.claude/cardinal.toml`), every commit passed the review gate of the project: **no review**, go to step 3. With it
   off, run step 2 of `skill:review-pull-request` first.
 - `CONFLICTING`: keep `headRefOid` as `<old head>`, fetch the base alone (`git fetch <remote> <baseRefName>`, which
-  leaves the remote branch of the pull request as read), then `git rebase <upstream>` and resolve each conflict
-  yourself, keeping the intent of both sides; never `--skip` a commit. The rebase commits without the review gate: the
-  review below covers each resolution. A conflict whose intent you cannot tell is a stop: `git rebase --abort` and
-  report its files. Once rebased, run `cardinal run project-check`, then invoke `/code-review medium <target>` with
-  `<target>` the line `cardinal run review-target <upstream>` prints; commit its fixes through the review gate as
-  step 2 of `skill:review-pull-request` says, but push nothing yet. Ask the user through the question tool to replace
-  the pushed branch (the commits rebased, the conflicts settled, the findings fixed); on their go, `git push
+  leaves the remote branch of the pull request as read), then run `cardinal run rebase-issue <stem> --onto
+  <upstream>`, `<stem>` the issue the branch is named after. When it rebases (no conflict, or only lines both sides
+  added to a list, which it settles), no local check and no review: the patches are those the gate reviewed, and the
+  pipeline of the host checks the pushed branch in step 3. When it refuses (a conflict it names, an issue not `merge
+  pending`), `git rebase <upstream>` and resolve each conflict yourself, keeping the intent of both sides; never
+  `--skip` a commit. That rebase commits without the review gate: the review below covers each resolution. A conflict
+  whose intent you cannot tell is a stop: `git rebase --abort` and report its files. Once rebased, run `cardinal run
+  project-check`, then invoke `/code-review medium <target>` with `<target>` the line `cardinal run review-target
+  <upstream>` prints; commit its fixes through the review gate as step 2 of `skill:review-pull-request` says, but push
+  nothing yet. In both cases, ask the user through the question tool to replace the pushed branch (the commits
+  rebased, what the tool settled or the conflicts and the findings fixed); on their go, `git push
   --force-with-lease=<headRefName>:<old head>`, which refuses when someone pushed since: then stop. Only the issue
   branch is rewritten, never the base.
 

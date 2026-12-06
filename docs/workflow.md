@@ -111,7 +111,7 @@ sequenceDiagram
       W->>H: review, fixes pushed
     end
     U->>W: /merge-pull-request in the worktree
-    W->>H: on a conflict: rebase, review, force-push-with-lease once the user confirms
+    W->>H: on a conflict: rebase-issue --onto the base (settled: no local check),<br/>else rebase by hand, review;<br/>force-push-with-lease once the user confirms
     W->>H: checks waited for, gh pr merge once the user confirms
   else merge_back = "local"
     W->>W: rebase-issue onto the trunk if it moved,<br/>project-check, cardinal check
@@ -138,7 +138,9 @@ sequenceDiagram
 - With `merge_back = "local"`, `cardinal run rebase-issue <stem>` rebases a branch another merged issue left behind,
   with no stop since the branch was never pushed; lines both sides only added (two issues in one list of the roadmap)
   are settled, any other conflict aborts the rebase and stops the session on the files it names
-  ([specs/rebase-issue.md](../specs/rebase-issue.md)).
+  ([specs/rebase-issue.md](../specs/rebase-issue.md)). `merge-pull-request` runs `rebase-issue <stem> --onto
+  <remote>/<base>` on a pull request in conflict: when it rebases, the pushed branch is replaced with no local check
+  nor review, the checks of the host verify it; when it refuses, the agent settles the conflicts, checks and reviews.
 - `cardinal check` before the merge catches a hook the installed `cardinal` would refuse once merged; run the
   install it prints first.
 - A worktree the former `start-issue` nested under `.claude/worktrees/` is still read by the project's own tools run

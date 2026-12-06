@@ -362,6 +362,25 @@ fn tag_release(root: &Path, version: Version) -> Result<(), String> {
     Ok(())
 }
 
+/// Warn on stderr of each milestone `in issues` whose issues are all closed, which `close-issue` would set `done`
+/// (CLS-8) and this release therefore leaves out (REL-17).
+fn warn_completed_milestones(root: &Path) -> Result<(), String> {
+    let issues = ["issues".to_string()];
+    let file_of = |p: &[String]| p.iter().fold(root.to_path_buf(), |f, c| f.join(c));
+    for (document, at) in super::close_issue::roadmap_documents(root, &[])? {
+        let Ok(text) = std::fs::read_to_string(file_of(&at)) else {
+            continue;
+        };
+        let exists = |p: &[String]| file_of(p).is_file();
+        for name in super::close_issue::milestones_done(&at, &text, &issues, exists).1 {
+            eprintln!(
+                "release: milestone {name} in {document} has every issue closed but is in issues: run cardinal run close-issue --relink"
+            );
+        }
+    }
+    Ok(())
+}
+
 /// The proposed version, the last version tag reachable from `HEAD`, and the commits since it, none with no tag
 /// (REL-1, REL-11).
 fn proposed(root: &Path) -> Result<(Version, Option<Version>, Vec<Commit>), String> {
@@ -370,6 +389,10 @@ fn proposed(root: &Path) -> Result<(Version, Option<Version>, Vec<Commit>), Stri
         .filter_map(Version::parse)
         .max();
     let breaking_files = ProjectTable::read(root)?.list("release_breaking_files")?;
+    // a warning only: a `roadmap` key it cannot read is reported, the proposal goes on
+    if let Err(e) = warn_completed_milestones(root) {
+        eprintln!("release: {e}");
+    }
     let commits = match last {
         Some(last) => commits(root, last, &breaking_files)?,
         None => Vec::new(),

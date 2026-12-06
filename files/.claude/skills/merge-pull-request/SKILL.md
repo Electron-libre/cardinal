@@ -40,12 +40,14 @@ the local `HEAD` means someone pushed meanwhile: stop.
   `--skip` a commit. That rebase commits without the review gate: the review below covers each resolution. A conflict
   whose intent you cannot tell is a stop: `git rebase --abort` and report its files. Once rebased, run `cardinal run
   project-check`, then invoke `/code-review medium <target>` with `<target>` the line `cardinal run review-target
-  <upstream>` prints; commit its fixes through the review gate as step 2 of `skill:review-pull-request` says. Then
-  push with `git push --force-with-lease=<headRefName>:<old head>`, which refuses when someone pushed since: then
-  stop. The request to merge, or to rebase, is the go for that push: no question, unless you settled a conflict by
-  reading its code; then, before the push, ask the user through the question tool to replace the pushed branch (the
-  commits rebased, the files settled, the findings fixed), and the report of step 5 names those files. Only the issue
-  branch is rewritten, never the base.
+  <upstream>` prints; commit its fixes through the review gate as step 2 of `skill:review-pull-request` says. The
+  request to merge, or to rebase, is the go to replace the pushed branch, with no question, when `git rebase` stopped
+  on no conflict and the review left nothing to fix. Otherwise (a conflict `git rebase` stopped on and you resolved,
+  whatever the file, or a fix of a finding), first ask the user through the question tool to replace the pushed
+  branch (the commits rebased, the files settled, the findings fixed); when they decline, stop with the branch rebased
+  here and not pushed, `<old head>` its former commit. On the go, `git push --force-with-lease=<headRefName>:<old
+  head>`, which refuses when someone pushed since: then stop. The report of step 5 names the files settled. Only the
+  issue branch is rewritten, never the base.
 
 ## 3. Wait for the checks
 

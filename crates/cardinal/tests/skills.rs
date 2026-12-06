@@ -136,7 +136,7 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     (
         "merge-pull-request",
         "question tool",
-        "the user confirms the rewrite and the merge, and picks its method (ADR 0038)",
+        "the user confirms the rewrite of a rebase the agent settled and the merge, and picks its method (ADR 0038)",
     ),
     (
         "merge-pull-request",

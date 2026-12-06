@@ -26,8 +26,9 @@ user starts apart:
   each changed by one side), pushes with a lease on the head it read and leaves the check to the pipeline of the
   host, with no question: the lease keeps any push made since, and the merge stays confirmed. When the tool
   refuses, the agent rebases with git and reviews the result as a whole, then replaces the pushed branch with `git
-  push --force-with-lease`: with no question when the request to merge or rebase was the go and no conflict needed
-  reading code, once the user confirms it when the agent settled a conflict by judgement. The issue branch lives a
+  push --force-with-lease`: with no question when the request to merge or rebase was the go, git stopped on no
+  conflict and the review left nothing to fix; once the user confirms it when the agent resolved a conflict or
+  fixed a finding. The issue branch lives a
   short time and the base is never rewritten. Commits pushed from elsewhere are reviewed first. It then waits for the checks of the host, asks the
   user through the question tool whether to merge and with which method the repository allows, and runs `gh pr
   merge`.
@@ -41,8 +42,8 @@ The skills do not lean on `/ship` or `/steward`: both are told never to merge, a
 
 ## Consequences
 
-A merge needs no review when Cardinal already reviewed every commit and nothing conflicts. The update of a pull request branch the tool rebased is not confirmed: only a
-rebase the agent settled is. The merge of a pull
+A merge needs no review when Cardinal already reviewed every commit and nothing conflicts. The update of a pull request branch rebased with no conflict resolved and no
+finding fixed by the agent is not confirmed: only a rebase the agent settled or fixed is. The merge of a pull
 request goes through two confirmations, the question (which picks the method) and the permission
 prompt (which enforces it). The skills run only where the branch is checked out: they never open nor enter the
 worktree. Bringing the merged trunk into the main worktree stays a separate step

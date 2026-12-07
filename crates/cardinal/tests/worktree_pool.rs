@@ -216,6 +216,25 @@ fn lend_passes_over_a_worktree_whose_session_runs() {
 
 // spec: PAR-22
 #[test]
+fn lend_passes_over_a_detached_worktree_whose_commits_the_trunk_lacks() {
+    let p = Pool::new(Some("[project]\nworktree_pool = 1\n"));
+    assert!(p.lend("a").0);
+    git(&p.wt("1"), &["switch", "-q", "--detach"]);
+    git(&p.repo, &["branch", "-D", "a"]);
+    Pool::commit(&p.wt("1"), "fix.txt");
+    let head = git(&p.wt("1"), &["rev-parse", "HEAD"]);
+    let (ok, _, err) = p.lend("foo");
+    assert!(!ok, "a worktree holding work off the trunk is not free");
+    assert!(
+        err.contains("no free worktree among the 1 of the pool"),
+        "{err}"
+    );
+    assert_eq!(git(&p.wt("1"), &["rev-parse", "HEAD"]), head, "unchanged");
+    assert!(!p.branch_exists("foo"));
+}
+
+// spec: PAR-22
+#[test]
 fn lend_with_a_pool_of_zero_opens_a_worktree_per_branch() {
     let p = Pool::new(Some("[project]\nworktree_pool = 0\n"));
     let (ok, out, err) = p.lend("foo");

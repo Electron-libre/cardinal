@@ -227,7 +227,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 |---|---|
 | `start needs zellij: run cardinal-ui in a zellij session` (or `release`, `prioritize`, `audit`, `cut`) | run the screen inside zellij |
 | `.claude/cardinal.local.toml: …` and exit 1 | fix the `ui_sessions` or the syntax of that file in the main worktree |
-| `claude --bg: exit 1: Workspace not trusted…` | run `claude` once in the main worktree and accept the prompt; the worktree just lent stays on its branch: hand it back (`cardinal run worktree release <path> --force`) before `s` again |
+| `claude --bg: exit 1: Workspace not trusted…` | run `claude` once in the main worktree and accept the prompt; the worktree just lent stays on its branch: hand it back (`cardinal run worktree release <path>`) before `s` again |
 | `<stem>: session asleep: claude attach <id>` | run that command: the session goes on there |
 | a panel holds the error of a tool, or a `version` other than 1 | the project is pinned to a revision without `--json`: `cardinal update` |
 | `limits unknown` on the worktrees | set the `statusLine` of the user settings ([Install](#install)), then let a session answer once |

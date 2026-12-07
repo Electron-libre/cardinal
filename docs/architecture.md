@@ -218,7 +218,7 @@ object store ([ADR 0003](adr/0003-one-worktree-per-issue.md),
 - **Tool**: `cardinal run worktree` (`cardinal run worktree open`, `cardinal run worktree close`), `issue-claim`, `workspace-lock`,
   `next-issue`, `close-issue` and `rebase-issue`.
 - **Pool**: `cardinal-ui` lends its issues the worktrees `<repo>-1` to `<repo>-<n>` (`worktree_pool`, 3 by default, the
-  personal configuration first) with `cardinal run worktree lend <stem>`: the first free one (detached, clean, its
+  personal configuration first) with `cardinal run worktree lend <stem>`: the first free one (detached at a revision the trunk holds, clean, its
   session stale) is switched to a branch cut from the trunk, else the next one opened; its end hands it back with
   `cardinal run worktree release <path>`, which detaches it at the trunk and deletes the merged branch under the
   refusals of `close` (`tools/worktree/pool.rs`, PAR-22 to PAR-24,

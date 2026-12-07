@@ -13,7 +13,7 @@ worktrees under the repository would not group them: the key stays the full work
 ## Decision
 `cardinal run worktree` gets `lend <branch>` and `release <path>` (`specs/parallel-issues.md`, PAR-22 to PAR-24). The pool
 is `<repo>-1` to `<repo>-<n>`, `n` the `worktree_pool` of the `[project]` table (3 by default, 0 for a worktree per
-branch as before). `lend` switches the first free worktree of the pool (detached, clean, no live session) to a new
+branch as before). `lend` switches the first free worktree of the pool (detached at a revision the trunk holds, clean, no live session) to a new
 branch cut from the trunk, or opens the next one; `release` detaches a worktree of the pool at the trunk and deletes its
 merged branch, under the refusals of `close`, and closes any other worktree. The UI starts with `lend` and ends with
 `release`; `open` and `close` stay the user's commands.

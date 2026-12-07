@@ -1,8 +1,9 @@
 //! The pool of worktrees the steering UI lends its issues (ADR 0040): `<main worktree>-1` to `<main worktree>-<n>`, `n`
 //! the `worktree_pool` of the `[project]` table, the personal configuration of the main worktree first (3 by default).
-//! `lend <branch>` switches the first free one (detached, clean, its session stale) to that branch, else opens the
-//! next one (PAR-22, PAR-24); a pool of 0 opens a worktree per branch, as `open` does. `release <path>` detaches a
-//! worktree of the pool at the trunk and deletes its branch under the refusals of `close`, and closes any other (PAR-23).
+//! `lend <branch>` switches the first free one (detached at a revision merged into the trunk, clean, its session
+//! stale) to that branch, else opens the next one (PAR-22, PAR-24); a pool of 0 opens a worktree per branch, as `open`
+//! does. `release <path>` detaches a worktree of the pool at the trunk and deletes its branch under the refusals of
+//! `close`, and closes any other (PAR-23).
 
 use std::path::{Path, PathBuf};
 
@@ -36,9 +37,17 @@ fn member(main: &Path, k: u64) -> Option<PathBuf> {
     super::sibling(main, &k.to_string())
 }
 
-/// Whether the listed worktree `w` is free: detached, clean, and no running session holds its lock (WSL-1).
-fn free(w: &super::Worktree) -> bool {
+/// Whether the listed worktree `w` is free: detached at a revision merged into the `trunk` of the main worktree `main`,
+/// clean, and no running session holds its lock (WSL-1).
+fn free(main: &Path, trunk: &str, w: &super::Worktree) -> bool {
     if w.branch.is_some() || !w.path.is_dir() {
+        return false;
+    }
+    // a commit made detached would be left reachable from no branch by the switch
+    let merged = w.head.as_deref().is_some_and(|head| {
+        super::merge_state(main, head, &format!("refs/heads/{trunk}")) == super::Merge::Merged
+    });
+    if !merged {
         return false;
     }
     if !git(&w.path, &["status", "--porcelain"]).is_ok_and(|s| s.is_empty()) {
@@ -77,7 +86,7 @@ pub(super) fn lend(cwd: &Path, branch: &str) -> Result<String, String> {
             continue;
         };
         match all.iter().find(|w| real(&w.path) == real(&path)) {
-            Some(w) if free(w) => {
+            Some(w) if free(&main, &trunk, w) => {
                 let exists = git_ok(
                     &main,
                     &[

@@ -67,6 +67,7 @@ starts with `lend` and ends with `release`. Out of scope: the sessions already i
 1. [x] `worktree lend` and the setting `worktree_pool`: the pool, the free worktree, the next one opened, the refusals, its line in the seeded `cardinal.toml`; verified by `crates/cardinal/tests/worktree_pool.rs` (new file, `worktree.rs` is near the file-size limit); makes true PAR-22, PAR-24, PAR-H3 (lend part). (autonomous)
 2. [x] `worktree release`: a worktree of the pool detached at the trunk with its merged branch deleted under the refusals of `close`, any other worktree closed; verified by `worktree_pool.rs`; makes true PAR-23, PAR-H3. (autonomous)
 3. [x] The UI starts with `lend` and ends with `release`, its test fakes and docs (`docs/architecture.md`, `README.md`, `issue-workflow/details.md`) updated; verified by the tests of `crates/cardinal-ui/tests/` (start, end, merge, rebase, background) on the new commands; makes true SUA-1, SUA-5, SUE-1, SUE-4 as amended, and accepts the three specs and ADR 0040. (autonomous)
+4. [x] Final review fixes: a detached worktree of the pool holding commits the trunk lacks is not free; the troubleshooting of `docs/steering-ui.md` releases without `--force`; verified by `worktree_pool.rs`; makes true PAR-22 as amended. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -95,5 +96,13 @@ starts with `lend` and ends with `release`. Out of scope: the sessions already i
   fakes log the subcommand; docs (`architecture.md`, `steering-ui.md`, `README.md`, `issue-workflow/details.md`, ADR
   index) describe the pool; PAR, SUA and SUE `accepted`, ADR 0040 `Accepted`.
 - red: SUA-1, SUA-5, SUE-1, SUE-4: `claude stop s1\nworktree close` logged where `worktree release` was expected.
+- checks: tests ok, lint ok, specs ok, docs ok, code review ok.
+- Code review: no findings
+
+## Deliverable 4: final review fixes
+- done: `lend` passes over a detached worktree of the pool whose HEAD the trunk does not hold (PAR-22 amended, its
+  scenario added); `docs/steering-ui.md` hands a just-lent worktree back with a plain `release`; ADR 0040 and
+  `architecture.md` say what a free worktree is.
+- red: PAR-22: `a worktree holding work off the trunk is not free` (lend switched it, orphaning the commit).
 - checks: tests ok, lint ok, specs ok, docs ok, code review ok.
 - Code review: no findings

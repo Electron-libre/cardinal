@@ -227,7 +227,7 @@ pub const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "worktree",
-        about: "open <name> [--path <dir>] [--branch <branch>] | close <name|path> [--force] | lend <branch>: the user's worktrees and the pool of the UI",
+        about: "open <name> [--path <dir>] [--branch <branch>] | close <name|path> [--force] | lend <branch> | release <path> [--force]: the user's worktrees and the pool of the UI",
         main: worktree::main,
     },
 ];

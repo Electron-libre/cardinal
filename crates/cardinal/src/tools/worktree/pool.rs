@@ -1,7 +1,8 @@
 //! The pool of worktrees the steering UI lends its issues (ADR 0040): `<main worktree>-1` to `<main worktree>-<n>`, `n`
 //! the `worktree_pool` of the `[project]` table, the personal configuration of the main worktree first (3 by default).
 //! `lend <branch>` switches the first free one (detached, clean, its session stale) to that branch, else opens the
-//! next one (PAR-22, PAR-24); a pool of 0 opens a worktree per branch, as `open` does.
+//! next one (PAR-22, PAR-24); a pool of 0 opens a worktree per branch, as `open` does. `release <path>` detaches a
+//! worktree of the pool at the trunk and deletes its branch under the refusals of `close`, and closes any other (PAR-23).
 
 use std::path::{Path, PathBuf};
 
@@ -107,4 +108,34 @@ pub(super) fn lend(cwd: &Path, branch: &str) -> Result<String, String> {
             main.display()
         )),
     }
+}
+
+/// Hands the worktree at `arg` back: a worktree of the pool whose directory exists is detached at the trunk and its
+/// branch deleted, under the refusals of `close`; any other worktree is closed (PAR-23).
+pub(super) fn release(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
+    let (_, trunk) = super::main_worktree(cwd)?;
+    let vetted = super::vet(cwd, arg, force)?;
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let n = size(&vetted.main)?;
+    let pooled = vetted
+        .target
+        .dir
+        .as_ref()
+        .filter(|d| !super::gone(d))
+        .is_some_and(|d| {
+            (1..=n).any(|k| member(&vetted.main, k).is_some_and(|m| real(&m) == real(d)))
+        });
+    if !pooled {
+        return super::remove(vetted);
+    }
+    let super::Vetted { main, target } = vetted;
+    let trunk =
+        trunk.ok_or("the main worktree has no branch checked out to compare the work with")?;
+    let dir = target.dir.as_ref().ok_or("the worktree has no directory")?;
+    git(dir, &["switch", "-q", "--detach", &trunk])?;
+    if let Some(branch) = &target.branch {
+        // `-D`: the merge was checked by `vet`, or forced
+        git(&main, &["branch", "-D", branch])?;
+    }
+    Ok(format!("released {}", dir.display()))
 }

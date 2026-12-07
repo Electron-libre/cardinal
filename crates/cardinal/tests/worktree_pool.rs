@@ -281,3 +281,86 @@ fn lend_refuses_a_bad_setting_a_bad_name_and_a_branch_checked_out_elsewhere() {
     assert!(!detached && !p.branch_exists("z"));
     assert!(p.listed(&p.wt("1")));
 }
+
+/// `cardinal tool worktree release <dir>` run in the main worktree.
+fn release(p: &Pool, dir: &Path, force: bool) -> (bool, String, String) {
+    let dir = dir.to_str().unwrap();
+    let mut args = vec!["release", dir];
+    if force {
+        args.push("--force");
+    }
+    Pool::run(&p.repo, &args)
+}
+
+// spec: PAR-23, PAR-H3
+#[test]
+fn release_detaches_a_worktree_of_the_pool_and_deletes_its_merged_branch() {
+    let p = Pool::new(Some("[project]\nworktree_pool = 2\n"));
+    assert!(p.lend("foo").0);
+    Pool::commit(&p.wt("1"), "foo.txt");
+    p.merge("foo");
+    let (ok, out, err) = release(&p, &p.wt("1"), false);
+    assert!(ok, "{err}");
+    assert_eq!(out.trim(), format!("released {}", p.wt("1").display()));
+    assert!(p.wt("1").is_dir() && p.listed(&p.wt("1")));
+    assert_eq!(Pool::branch(&p.wt("1")), None, "detached");
+    assert_eq!(
+        git(&p.wt("1"), &["rev-parse", "HEAD"]),
+        git(&p.repo, &["rev-parse", "trunk"])
+    );
+    assert!(!p.branch_exists("foo"));
+    // the released worktree is the next one lent
+    let (again, again_out, _) = p.lend("baz");
+    assert!(again);
+    assert_eq!(printed(&again_out), p.wt("1").to_str().unwrap());
+}
+
+// spec: PAR-23
+#[test]
+fn release_keeps_an_unmerged_or_dirty_worktree_of_the_pool() {
+    let p = Pool::new(Some("[project]\nworktree_pool = 2\n"));
+    assert!(p.lend("foo").0);
+    Pool::commit(&p.wt("1"), "foo.txt");
+    let (ok, _, err) = release(&p, &p.wt("1"), false);
+    assert!(!ok && err.contains("is not merged into trunk"), "{err}");
+    assert_eq!(Pool::branch(&p.wt("1")).as_deref(), Some("foo"));
+    p.merge("foo");
+    std::fs::write(p.wt("1").join("scratch.txt"), "x").unwrap();
+    let (dirty, _, err) = release(&p, &p.wt("1"), false);
+    assert!(!dirty && err.contains("uncommitted changes"), "{err}");
+    assert_eq!(Pool::branch(&p.wt("1")).as_deref(), Some("foo"));
+    std::fs::remove_file(p.wt("1").join("scratch.txt")).unwrap();
+    // `--force` drops work that is not on the trunk
+    assert!(p.lend("bar").0);
+    Pool::commit(&p.wt("2"), "bar.txt");
+    let (forced, _, err) = release(&p, &p.wt("2"), true);
+    assert!(forced, "{err}");
+    assert!(p.wt("2").is_dir() && !p.branch_exists("bar"));
+}
+
+// spec: PAR-23
+#[test]
+fn release_closes_a_worktree_outside_the_pool_and_a_gone_one() {
+    let p = Pool::new(Some("[project]\nworktree_pool = 1\n"));
+    git(
+        &p.repo,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "foo",
+            p.wt("foo").to_str().unwrap(),
+        ],
+    );
+    let (ok, out, err) = release(&p, &p.wt("foo"), false);
+    assert!(ok, "{err}");
+    assert!(out.contains("removed"), "{out}");
+    assert!(!p.wt("foo").exists() && !p.branch_exists("foo"));
+
+    assert!(p.lend("bar").0);
+    std::fs::remove_dir_all(p.wt("1")).unwrap();
+    let (gone, _, err) = release(&p, &p.wt("1"), false);
+    assert!(gone, "{err}");
+    assert!(!p.listed(&p.wt("1")) && !p.branch_exists("bar"));
+}

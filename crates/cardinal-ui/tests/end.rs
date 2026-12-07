@@ -104,7 +104,7 @@ impl Project {
     }
 
     /// The fake `zellij`, listing the panes of the file `panes`, a close sending `SIGHUP` to the session; and the
-    /// fake `cardinal`, whose `worktree close` exits `code` printing `err`.
+    /// fake `cardinal`, whose `worktree release` exits `code` printing `err`.
     fn fakes(&self, code: i32, err: &str) {
         let log = self.log.display();
         executable(
@@ -119,7 +119,7 @@ impl Project {
         executable(
             &self.path("cardinal"),
             &format!(
-                "#!/bin/sh\ncase \"$1 $2 $3\" in\n  'run worktree close') echo \"worktree close $4 in $(pwd)\" >> '{log}'; echo '{err}' >&2; exit {code} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n"
+                "#!/bin/sh\ncase \"$1 $2 $3\" in\n  'run worktree release') echo \"worktree release $4 in $(pwd)\" >> '{log}'; echo '{err}' >&2; exit {code} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n"
             ),
         );
     }
@@ -243,11 +243,11 @@ impl Project {
         std::fs::read_to_string(&self.log).unwrap()
     }
 
-    /// The `worktree close` lines of the log.
+    /// The `worktree release` lines of the log.
     fn closes(&self) -> String {
         self.log()
             .lines()
-            .filter(|l| l.starts_with("worktree close"))
+            .filter(|l| l.starts_with("worktree release"))
             .flat_map(|l| [l, "\n"])
             .collect()
     }
@@ -258,7 +258,7 @@ impl Project {
 
     fn closed_at(&self, ws: &Path) -> String {
         format!(
-            "worktree close {} in {}\n",
+            "worktree release {} in {}\n",
             ws.display(),
             self.repo.display()
         )
@@ -342,7 +342,7 @@ fn a_session_deaf_to_sighup_keeps_the_worktree() {
     assert_eq!(code, Some(1));
     assert!(err.contains("session s1 still runs after 10 s"), "{err}");
     assert!(alive(pid));
-    assert_eq!(p.log(), "", "no worktree close");
+    assert_eq!(p.log(), "", "no worktree release");
 }
 
 // spec: SUE-4
@@ -355,7 +355,7 @@ fn a_failed_worktree_close_names_what_was_done() {
     let (code, _, err) = p.end(&p.repo, "foo", true);
     assert_eq!(code, Some(1));
     assert!(
-        err.contains("closed tab foo; ended session s1; worktree close: exit 1: the branch foo is not merged into trunk"),
+        err.contains("closed tab foo; ended session s1; worktree release: exit 1: the branch foo is not merged into trunk"),
         "{err}"
     );
 }
@@ -574,7 +574,7 @@ fn a_branch_with_commits_the_trunk_lacks_keeps_its_session() {
         err.contains("foo has commits trunk lacks: merge them first"),
         "{err}"
     );
-    assert_eq!(p.log(), "", "no tab closed, no worktree close");
+    assert_eq!(p.log(), "", "no tab closed, no worktree release");
     assert!(alive(pid), "the session still runs");
     let (code, out, _) = p.end_merged(&p.repo);
     assert_eq!(code, Some(1));
@@ -658,7 +658,7 @@ fn a_locked_worktree_is_refused_before_its_tab_or_session_ends() {
             )),
             "{err}"
         );
-        assert_eq!(p.log(), "", "no tab closed, no worktree close");
+        assert_eq!(p.log(), "", "no tab closed, no worktree release");
         assert!(alive(pid), "the session still runs");
     };
     refused(&p);
@@ -697,7 +697,7 @@ fn a_worktree_holding_another_is_refused_before_its_tab_or_session_ends() {
         )),
         "{err}"
     );
-    assert_eq!(p.log(), "", "no tab closed, no worktree close");
+    assert_eq!(p.log(), "", "no tab closed, no worktree release");
     assert!(alive(pid), "the session still runs");
 }
 

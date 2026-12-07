@@ -1,6 +1,6 @@
 # 0040. The steering UI reuses a bounded pool of worktrees
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-07
 
 ## Context

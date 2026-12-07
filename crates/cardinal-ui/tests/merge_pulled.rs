@@ -123,12 +123,12 @@ impl Project {
 
     /// The fake `cardinal`: `foo` merge pending while the trunk lacks its close (CLM-6), the field `merge_back` of
     /// its document `merge_back` (with its comma, or empty); `check` logs its directory then runs `check`;
-    /// `worktree close` logs its path.
+    /// `worktree release` logs its path.
     fn cardinal_merging(&self, check: &str, merge_back: &str) {
         executable(
             &self.path("cardinal"),
             &format!(
-                "#!/bin/sh\ncase \"$1 $2\" in\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",{merge_back}\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",{merge_back}\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run worktree') echo \"worktree close $4\" >> '{log}'; exit 0 ;;\n  'check ') echo \"check in $(pwd)\" >> '{log}'; {check} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
+                "#!/bin/sh\ncase \"$1 $2\" in\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",{merge_back}\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",{merge_back}\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run worktree') echo \"worktree $3 $4\" >> '{log}'; exit 0 ;;\n  'check ') echo \"check in $(pwd)\" >> '{log}'; {check} ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
                 log = self.log.display()
             ),
         );
@@ -200,7 +200,7 @@ fn a_pull_request_merged_on_the_host_pulls_the_trunk_then_the_end_closes_the_wor
     assert_eq!(code, Some(0), "{out}{err}");
     assert!(
         p.log()
-            .ends_with(&format!("worktree close {}\n", p.ws.display())),
+            .ends_with(&format!("worktree release {}\n", p.ws.display())),
         "{}",
         p.log()
     );

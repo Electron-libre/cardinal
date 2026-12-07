@@ -66,7 +66,7 @@ starts with `lend` and ends with `release`. Out of scope: the sessions already i
 ## Plan
 1. [x] `worktree lend` and the setting `worktree_pool`: the pool, the free worktree, the next one opened, the refusals, its line in the seeded `cardinal.toml`; verified by `crates/cardinal/tests/worktree_pool.rs` (new file, `worktree.rs` is near the file-size limit); makes true PAR-22, PAR-24, PAR-H3 (lend part). (autonomous)
 2. [x] `worktree release`: a worktree of the pool detached at the trunk with its merged branch deleted under the refusals of `close`, any other worktree closed; verified by `worktree_pool.rs`; makes true PAR-23, PAR-H3. (autonomous)
-3. [ ] The UI starts with `lend` and ends with `release`, its test fakes and docs (`docs/architecture.md`, `README.md`, `issue-workflow/details.md`) updated; verified by the tests of `crates/cardinal-ui/tests/` (start, end, merge, rebase, background) on the new commands; makes true SUA-1, SUA-5, SUE-1, SUE-4 as amended, and accepts the three specs and ADR 0040.
+3. [x] The UI starts with `lend` and ends with `release`, its test fakes and docs (`docs/architecture.md`, `README.md`, `issue-workflow/details.md`) updated; verified by the tests of `crates/cardinal-ui/tests/` (start, end, merge, rebase, background) on the new commands; makes true SUA-1, SUA-5, SUE-1, SUE-4 as amended, and accepts the three specs and ADR 0040. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -88,4 +88,12 @@ starts with `lend` and ends with `release`. Out of scope: the sessions already i
   branch; any other worktree, or a gone one of the pool, is closed; the refusals of `close` moved into `vet`, shared.
 - red: PAR-23, PAR-H3: `usage: cardinal run worktree open ... | lend <branch>` (no `release`).
 - checks: tests ok, lint ok, specs ok (draft), docs deferred to deliverable 3, code review ok.
+- Code review: no findings
+
+## Deliverable 3: the UI on the pool
+- done: `cardinal-ui` starts an issue with `worktree lend <stem>` and ends it with `worktree release <path>`; the test
+  fakes log the subcommand; docs (`architecture.md`, `steering-ui.md`, `README.md`, `issue-workflow/details.md`, ADR
+  index) describe the pool; PAR, SUA and SUE `accepted`, ADR 0040 `Accepted`.
+- red: SUA-1, SUA-5, SUE-1, SUE-4: `claude stop s1\nworktree close` logged where `worktree release` was expected.
+- checks: tests ok, lint ok, specs ok, docs ok, code review ok.
 - Code review: no findings

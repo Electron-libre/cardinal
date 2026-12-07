@@ -217,6 +217,13 @@ object store ([ADR 0003](adr/0003-one-worktree-per-issue.md),
 
 - **Tool**: `cardinal run worktree` (`cardinal run worktree open`, `cardinal run worktree close`), `issue-claim`, `workspace-lock`,
   `next-issue`, `close-issue` and `rebase-issue`.
+- **Pool**: `cardinal-ui` lends its issues the worktrees `<repo>-1` to `<repo>-<n>` (`worktree_pool`, 3 by default, the
+  personal configuration first) with `cardinal run worktree lend <stem>`: the first free one (detached, clean, its
+  session stale) is switched to a branch cut from the trunk, else the next one opened; its end hands it back with
+  `cardinal run worktree release <path>`, which detaches it at the trunk and deletes the merged branch under the
+  refusals of `close` (`tools/worktree/pool.rs`, PAR-22 to PAR-24,
+  [ADR 0040](adr/0040-the-steering-ui-reuses-a-bounded-pool-of-worktrees.md)). Claude Code files the history of a
+  session under its directory: the pool keeps the history of a repository in a few projects, and each worktree its build.
 - **Taken** is the worktree itself, or a branch holding commits not on the main branch (PAR-3): `next-issue` reads
   `git for-each-ref` and `git worktree list`, so every worktree sees it and no file needs cleaning. Whether a branch
   is merged is one rule, `merge_state` of `cardinal-state` (`merge-base --is-ancestor`, `git cherry`, `git merge-tree
@@ -334,7 +341,7 @@ flowchart LR
 | `panics.rs` | the named threads of a task, a measure and a notification, run under `catch_unwind`, a panic of one given as its failed line, and the panic hook that passes over them so the screen stays drawn (SUS-7, SUS-8) |
 | `palette.rs` | the command palette `:` opens: the commands of the help line then those that always act, the text typed that filters them, the highlight, the keys while it is open, drawn over the panels |
 | `keys.rs` | the action of each key, the selection in the queue (an issue or the heading of a milestone `roadmap` lists) or the worktrees it moves, the task a key runs on what is selected |
-| `start.rs` | starts an issue session: checks the issue is ready and free, `cardinal run worktree open`, then `zellij action new-tab` running `claude` ([ADR 0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md)) |
+| `start.rs` | starts an issue session: checks the issue is ready and free, `cardinal run worktree lend` (a worktree of the pool), then `zellij action new-tab` running `claude` ([ADR 0031](adr/0031-the-steering-ui-drives-zellij-from-outside.md)) |
 | `merge.rs` | merges an issue `merge pending`: refuses a detached, dirty or locked main worktree; ends the session of a diverged branch that waits in a clean worktree (`end::end_waiting`), then rebases the branch with `cardinal run rebase-issue` and checks it with `project-check` in its worktree, the main worktree checked again; then `git merge --ff-only <branch>` and `cardinal check` in the main worktree; in pull-request mode, pulls the trunk once the pull request is merged on the host, or starts its merge (`review::start_merge`) once it is ready to merge |
 | `release.rs` | starts a release session: refuses outside zellij, a detached, dirty or locked main worktree (`source::free_main_worktree`), nothing to release (no milestone listed, no release `prepared`), a project without `skill:release`, a `release` tab still running `claude /release`, then `zellij action new-tab` running `claude /release` in the main worktree (`skill_tab.rs`) |
 | `cut.rs` | starts the cut of a milestone into issues: refuses outside zellij, a detached, dirty or locked main worktree (`source::free_main_worktree`), a milestone `roadmap --open` does not list or neither `shaped` nor `idea`, a project without `skill:create-issue`, a tab of the milestone still running its `claude`, then opens a tab named after it in the main worktree running `claude "/create-issue cut the milestone <name> into issues"` (`skill_tab.rs`) |
@@ -346,7 +353,7 @@ flowchart LR
 | `rebase_pr.rs` | rebases a pull request in conflict with its base (`--rebase`): refuses a local `merge_back`, a pull request not read or not `conflicting`, a missing worktree, a trunk with no upstream, a session at work; ends a waiting one (`end::end_waiting`), fetches the base (`merge::remote_git`), runs `rebase-issue --onto <remote>/<base> --push` in the worktree of the branch and hands a refusal to `/merge-pull-request` |
 | `open_pr.rs` | opens the pull request of a `merge pending` issue that has none: refuses a branch without the close, a detached main worktree, a trunk with no upstream (`merge::upstream`), a branch that upstream is not an ancestor of, a pull request open or merged or a `gh` that cannot list them (`pulls::list`); then `git push -u` with no prompt (`merge::remote_git`) and `gh pr create`, its title and body read from the closed issue on the branch |
 | `skill_tab.rs` | the start of a skill session in the main worktree (`start`), shared by the four launchers above: the guards of zellij and of the main worktree, the launcher's own check, the skill's `SKILL.md`, whether a pane of its tab still runs its `claude` (`zellij action list-panes`), then `zellij action new-tab` running it; each launcher gives its own refusal lines |
-| `end.rs` | ends what a merged issue left: refuses a session at work, a dirty or locked worktree, one holding another (a worktree whose directory is gone skips the checks run in it), a trunk without the close; closes the tab (or the pane) of the session and the `review-<stem>` and `merge-<stem>` tabs, or stops those background sessions (`sessions.rs`), else sends it `SIGHUP`, waits for it, then `cardinal run worktree close` in the main worktree; `E` and `--end-merged` run it on every merged worktree in turn |
+| `end.rs` | ends what a merged issue left: refuses a session at work, a dirty or locked worktree, one holding another (a worktree whose directory is gone skips the checks run in it), a trunk without the close; closes the tab (or the pane) of the session and the `review-<stem>` and `merge-<stem>` tabs, or stops those background sessions (`sessions.rs`), else sends it `SIGHUP`, waits for it, then `cardinal run worktree release` (a worktree of the pool detached at the trunk, any other removed) in the main worktree; `E` and `--end-merged` run it on every merged worktree in turn |
 
 ## The cost of a turn
 

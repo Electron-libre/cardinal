@@ -82,7 +82,8 @@ An issue usually runs in the main worktree, on the trunk. For parallel work the 
 branch they pick, with `git worktree add` or `cardinal run worktree open <name>` (creates `../<repo>-<name>` on a branch
 `<name>`), and launches a plain `claude` there or opens it as an editor project. Not `claude --worktree`, nor `EnterWorktree` from another
 session: Claude Code then isolates the session and refuses every command it cannot prove stays in the worktree.
-Several issues may share a worktree, one after the other; the worktree outlives them.
+Several issues may share a worktree, one after the other; the worktree outlives them. `cardinal-ui` starts an issue in a worktree of its pool
+(`<repo>-1`…, `cardinal run worktree lend`) and hands it back at its end (`worktree release`).
 
 - **Claim**: `issue-claim` writes the ref `refs/cardinal/claims/<stem>` for the session (`CLAUDE_CODE_SESSION_ID`);
   `cardinal run next-issue` then skips the issue in every worktree. It takes back a claim of the same session, or of the same

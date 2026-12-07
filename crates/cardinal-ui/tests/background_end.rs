@@ -120,7 +120,7 @@ impl Setup {
 }
 
 const LIST: &str = "claude agents --json --all\n";
-const CLOSE: &str = "worktree close\n";
+const CLOSE: &str = "worktree release\n";
 
 // spec: SUB-14
 #[test]

@@ -50,8 +50,10 @@ flowchart LR
 Tell the agent `issues/<name>.md` (or "the next issue"); it prepares a plan, stops once for your validation, then
 delivers. Details: [docs/workflow.md](docs/workflow.md).
 
-Two issues at once: open a worktree per issue (`cardinal run worktree open <name>`) and run `claude` in each; each
-session claims its issue, so the others skip it.
+Two issues at once: open a worktree per line of work (`cardinal run worktree open <name>`) and run `claude` in each;
+each session claims its issue, so the others skip it. `cardinal-ui` starts an issue in a worktree of a small pool
+(`<repo>-1`, `<repo>-2`…, `worktree_pool` in `.claude/cardinal.toml`) and hands it back at its end, so the history of
+Claude Code keeps a few projects per repository.
 
 ## What a project gets
 

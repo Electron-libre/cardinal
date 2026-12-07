@@ -1,7 +1,7 @@
 ---
 id: SUA
-status: accepted
-adrs: [0022, 0023, 0030, 0031]
+status: draft
+adrs: [0022, 0023, 0030, 0031, 0040]
 ---
 
 # Steering UI actions
@@ -16,7 +16,7 @@ issues, in a zellij tab of its own, each refused with its reason when the projec
 
 ### Behaviour
 
-- **SUA-1** (deterministic) In a zellij session, the key `s` on the issue selected in the queue (moved with the arrow keys, `j` and `k`), when its state is `ready` and nothing takes it, must open a worktree for it with `cardinal run worktree open <stem>` and start in it, in a new zellij tab named after its stem, an interactive `claude` whose first message hands `issues/<stem>.md` to `issue-workflow`; when its state is `ready` and it is taken only by a claim in the state `working` whose session ended (CLM-5), it resumes it: open no worktree and start that tab in the worktree of the claim, so the new session takes the claim back (CLM-2); on another issue it starts nothing and says why on the status line.
+- **SUA-1** (deterministic) In a zellij session, the key `s` on the issue selected in the queue (moved with the arrow keys, `j` and `k`), when its state is `ready` and nothing takes it, must take a worktree for it with `cardinal run worktree lend <stem>` (a worktree of the pool, PAR-22) and start in it, in a new zellij tab named after its stem, an interactive `claude` whose first message hands `issues/<stem>.md` to `issue-workflow`; when its state is `ready` and it is taken only by a claim in the state `working` whose session ended (CLM-5), it resumes it: open no worktree and start that tab in the worktree of the claim, so the new session takes the claim back (CLM-2); on another issue it starts nothing and says why on the status line.
 - **SUA-2** (deterministic) withdrawn: moved to SUM-1.
 - **SUA-3** (deterministic) withdrawn: moved to SUE-1.
 - **SUA-13** (deterministic) withdrawn: moved to SUE-2.
@@ -48,7 +48,7 @@ issues, in a zellij tab of its own, each refused with its reason when the projec
 ## Scenarios
 
 - **SUA-H1** (happy; SUA-1, SUA-5, SUA-10) Given the UI in a zellij session and a ready issue `foo` nothing
-  takes, when the user selects it and presses `s`, then the worktree `<main worktree>-foo` is opened and a tab `foo`
+  takes, when the user selects it and presses `s`, then a free worktree of the pool, such as `<main worktree>-1`, is switched to a branch `foo` and a tab `foo`
   runs `claude` on `issues/foo.md` there; the next read shows `foo` taken with `tab`.
 - **SUA-H5** (happy; SUA-4, SUA-11, SUA-12) Given the UI in a zellij session in a linked worktree, a milestone that
   reads `awaits release v0.3.0`, and a clean main worktree on `trunk` with no live session, when the user presses
@@ -68,15 +68,15 @@ issues, in a zellij tab of its own, each refused with its reason when the projec
   select  tab panel  q quit  i summary  f merge`; when they press `Tab` and select the worktree of `bar`, it reads `…
   q quit  e end`.
 - (SUA-5) Given no `ZELLIJ` variable, when `cardinal-ui --start foo` runs, then it prints `start needs zellij` on
-  stderr, exits 1 and runs neither `cardinal run worktree open` nor `zellij`.
+  stderr, exits 1 and runs neither `cardinal run worktree lend` nor `zellij`.
 - (SUA-5) Given an issue `foo` claimed by a live session, when `cardinal-ui --start foo` runs, then it exits 1 saying
   `foo` is taken, and opens nothing.
-- (SUA-1) Given an issue `foo` claimed in the worktree `w` by a session whose process ended, when `cardinal-ui --start foo` runs in a zellij session, then it runs no `worktree open`, opens the tab `foo` in `w` with `claude "/issue-workflow issues/foo.md"`, prints `resumed foo in w` and exits 0.
+- (SUA-1) Given an issue `foo` claimed in the worktree `w` by a session whose process ended, when `cardinal-ui --start foo` runs in a zellij session, then it runs no `worktree lend`, opens the tab `foo` in `w` with `claude "/issue-workflow issues/foo.md"`, prints `resumed foo in w` and exits 0.
 - (SUA-5) Given an issue `foo` claimed by a session whose process ended in a worktree `w` that was removed, when `cardinal-ui --start foo` runs, then it exits 1 with `foo: worktree w gone: cardinal run issue-claim --release foo` and opens nothing.
 - (SUA-5) Given an issue `foo` claimed by a session whose process ended in a directory `w` that is no worktree of the repository, when `cardinal-ui --start foo` runs, then it exits 1 with `foo: worktree w gone`.
 - (SUA-5) Given an issue `foo` claimed by a session whose process ended in the worktree `w`, whose lock names the session `s` that runs, when `cardinal-ui --start foo` runs, then it exits 1 with `foo: session s works in w` and opens no tab.
 - (SUA-5) Given an issue `foo` in the state `merge pending`, when `cardinal-ui --start foo` runs, then it exits 1 saying `foo` is taken.
-- (SUA-5) Given a `worktree open` that exits 1 with `branch foo is already checked out`, when `cardinal-ui --start
+- (SUA-5) Given a `worktree lend` that exits 1 with `branch foo is already checked out`, when `cardinal-ui --start
   foo` runs, then it exits 1 with that line and runs no `zellij`.
 - (SUA-5) Given a `zellij` that fails, when `cardinal-ui --start foo` runs, then it exits 1 naming `zellij` and the
   worktree stays open.

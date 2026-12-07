@@ -10,11 +10,14 @@
 //! worktree the former `start-issue` left under `<main worktree>/.claude/worktrees/`, then the worktree of the branch
 //! `<name>`, then that branch checked out nowhere. `open` runs from any worktree; `close` too, except from inside the
 //! worktree it would remove (it refuses and names the main worktree, `--force` or not).
+//! `lend <branch>` hands out a worktree of the pool the steering UI reuses (ADR 0040, `pool`).
 //! Usage: `cardinal run worktree open foo`, `cardinal run worktree close foo` (`... --force`).
 
 use std::path::{Path, PathBuf};
 
 use crate::git::{run as git, run_ok as git_ok};
+
+mod pool;
 
 /// The main worktree and the branch it has checked out (`None` when detached).
 fn main_worktree(cwd: &Path) -> Result<(PathBuf, Option<String>), String> {
@@ -315,8 +318,7 @@ fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
     Ok(format!("removed {}", removed.join(" and ")))
 }
 
-const USAGE: &str =
-    "usage: cardinal run worktree open <name> [--path <dir>] [--branch <branch>] | close <name|path> [--force]";
+const USAGE: &str = "usage: cardinal run worktree open <name> [--path <dir>] [--branch <branch>] | close <name|path> [--force] | lend <branch>";
 
 pub(super) fn main(args: &[String]) -> u8 {
     let args: Vec<String> = args.to_vec();
@@ -349,6 +351,7 @@ pub(super) fn main(args: &[String]) -> u8 {
                 _ => Err(USAGE.to_string()),
             }
         }
+        ["lend", branch] => pool::lend(Path::new("."), branch),
         ["close", target] => close(Path::new("."), target, false),
         ["close", target, "--force"] | ["close", "--force", target] => {
             close(Path::new("."), target, true)

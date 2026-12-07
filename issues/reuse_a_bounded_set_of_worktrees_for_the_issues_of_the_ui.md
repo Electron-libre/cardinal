@@ -53,3 +53,32 @@ history of a repository stays in a few projects of stable names and each worktre
 * The background mode (SUB-1) starts its sessions in the same directory as the zellij tab: the reuse applies to both.
 * The resume of SUA-1 opens the worktree of the claim: a reused worktree must not lose the claim it holds.
 * The sessions already filed under removed worktrees are a matter of the user's own history, not of this issue.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-07
+
+## Understanding
+`cardinal run worktree` gets `lend <branch>` (the first free worktree of a pool `<repo>-1..n`, else the next one opened)
+and `release <path>` (a worktree of the pool detached at the trunk, its merged branch deleted; any other closed); the UI
+starts with `lend` and ends with `release`. Out of scope: the sessions already in Claude's history, `open`/`close`.
+
+## Plan
+1. [x] `worktree lend` and the setting `worktree_pool`: the pool, the free worktree, the next one opened, the refusals, its line in the seeded `cardinal.toml`; verified by `crates/cardinal/tests/worktree_pool.rs` (new file, `worktree.rs` is near the file-size limit); makes true PAR-22, PAR-24, PAR-H3 (lend part). (autonomous)
+2. [ ] `worktree release`: a worktree of the pool detached at the trunk with its merged branch deleted under the refusals of `close`, any other worktree closed; verified by `worktree_pool.rs`; makes true PAR-23, PAR-H3.
+3. [ ] The UI starts with `lend` and ends with `release`, its test fakes and docs (`docs/architecture.md`, `README.md`, `issue-workflow/details.md`) updated; verified by the tests of `crates/cardinal-ui/tests/` (start, end, merge, rebase, background) on the new commands; makes true SUA-1, SUA-5, SUE-1, SUE-4 as amended, and accepts the three specs and ADR 0040.
+
+## Decisions
+- Mode: autonomous
+- Base commit: 3cda6434520215bc79035f21b9aa435d9231c69b
+- Pool size: 3 by default, 0 for a worktree per branch (Q1 a).
+- `worktree_pool` read from the `[project]` of `.claude/cardinal.local.toml` of the main worktree, else of its `.claude/cardinal.toml` (Q2 a).
+- A full pool refuses the start with its reason (Q3 a).
+- The worktrees of the pool are named `<repo>-1` to `<repo>-<n>` (Q4 a).
+
+## Deliverable 1: `worktree lend`
+- done: `cardinal run worktree lend <branch>` lends the first free worktree of the pool `<repo>-1..n` or opens the next
+  one, `worktree_pool` read personal-first (default 3, 0 = a worktree per branch); the module `tools/worktree/pool.rs`.
+- red: PAR-22, PAR-24, PAR-H3: `usage: cardinal run worktree open <name> ... | close <name|path> [--force]` (no `lend`).
+- checks: tests ok, lint ok, specs ok (draft), docs deferred to deliverable 3 (architecture, README), code review ok.
+- Code review: no findings

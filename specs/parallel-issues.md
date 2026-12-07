@@ -1,7 +1,7 @@
 ---
 id: PAR
-status: accepted
-adrs: [0003, 0008, 0009, 0011, 0018, 0022, 0023]
+status: draft
+adrs: [0003, 0008, 0009, 0011, 0018, 0022, 0023, 0040]
 ---
 
 # Parallel issue isolation
@@ -18,6 +18,8 @@ deliberate step run from the main branch.
 ### Behaviour
 
 - **PAR-1** (deterministic) `open-worktree <name>` must create a worktree at `<main worktree>-<name>`, next to the main worktree, or at the path given by `--path` (relative to the current directory), on a new branch `<name>`, or the one given by `--branch`, cut from the branch of the main worktree, and print its path; an existing branch checked out in no worktree is checked out as it is.
+- **PAR-22** (deterministic) `cardinal run worktree lend <branch>` must hand out a worktree of the pool `<main worktree>-1` to `<main worktree>-<n>`, `<n>` the `worktree_pool` of the `[project]` table of the `.claude/cardinal.local.toml` of the main worktree, else of its `.claude/cardinal.toml` (3 when neither file has the key), and print its path as its last line: the first of them, in the order of their numbers, that `git worktree list` lists detached, whose `git status --porcelain` is empty and whose session (`cardinal-session` of its git directory) is stale as `workspace-lock` reads it (WSL-1), switched to a new branch `<branch>` cut from the branch of the main worktree, or to `<branch>` as it is when it exists and no worktree has it checked out; when none is free, the first `<main worktree>-<k>` (`k` ≤ `n`) that does not exist, opened on that branch as `open` does (PAR-1, PAR-17); a path of the pool that exists and that git does not list is passed over. A `worktree_pool` of 0 makes `lend <branch>` do what `open <branch>` does.
+- **PAR-23** (deterministic) `cardinal run worktree release <path>` must, on a worktree of the pool of PAR-22 whose directory exists, under the refusals and the `--force` of `close` (PAR-6, PAR-7, PAR-10, PAR-11, PAR-21), leave the worktree in place, detach it at the tip of the branch of the main worktree and delete the branch it had checked out, printing `released <path>`; on any other worktree, or on a worktree of the pool whose directory is gone, the same as `close <path>`.
 - **PAR-4** (deterministic) `next-issue` must skip the taken issues, print the first free issue of the order among the ready ones (NXT-1, NXT-7), and list the taken ones with the worktree path when there is one; when every entry is taken it must say so. A branch named after an open issue that takes no issue (no worktree, nothing off the main branch) must be listed on a `Stale:` line that names `close-worktree`, so that nothing hides an issue without a visible reason.
 - **PAR-6** (deterministic) `close-worktree` must remove the worktree it designates (PAR-19) and delete the branch that worktree has checked out only when that branch is merged into the main branch, that is its tip is an ancestor of it or every commit of the branch has a patch-equivalent on it (`git cherry`), or merging it into the main branch would change no file (a squash of any number of commits, found by comparing trees), and must otherwise fail, keeping both, with a message that names `--force`; a detached worktree has no branch to delete.
 - **PAR-10** (deterministic) `close-worktree <target> --force` must remove the worktree and delete its branch even when the branch is not detected as merged (its content is not all on the main branch), yet still refuse a worktree with uncommitted changes; without `--force`, work that is not on the main branch is never deleted.
@@ -27,6 +29,7 @@ deliberate step run from the main branch.
 
 ### Contract
 
+- **PAR-24** (deterministic) `lend` must fail, changing nothing, with a message naming the pool and its size, when every worktree of the pool exists and none is free (`no free worktree among the <n> of the pool <main worktree>-1..<n>: end a merged one first`), when `worktree_pool` is not a whole number (`worktree_pool must be a whole number`), and with the refusals of `open` (PAR-2) on the branch name, on a main worktree with no branch checked out and on a branch checked out in another worktree; a worktree of the pool that a refusal of `git switch` stops leaves its branch unchanged and is reported with that refusal.
 - **PAR-2** (deterministic) `open-worktree` must fail, changing nothing, when the name is not made of ASCII letters, digits, `.`, `_` and `-` or starts with `-` or `.`, when a new branch is to be cut and the main worktree is detached, when the branch is already checked out in a worktree, when the path already exists, or when the path is inside the main worktree (git would list it there).
 - **PAR-11** (deterministic) `close-worktree`, with or without `--force`, must fail, removing nothing, when its working directory is the worktree to remove or inside it, with a message that names the main worktree to run it from.
 - **PAR-7** (deterministic) `close-worktree` must refuse, removing nothing, a worktree with uncommitted changes, a worktree holding another worktree (one nested in it, which `git status` there does not show), and the main worktree.
@@ -49,6 +52,10 @@ deliberate step run from the main branch.
 - **PAR-H2** (happy; PAR-6) Given a worktree whose branch was merged into the main branch, when the user runs
   `close-worktree`, then the worktree and its branch are removed; before the merge, both are kept.
 
+- **PAR-H3** (happy; PAR-22, PAR-23) Given a pool of 2 and no worktree yet, when the UI lends a worktree to `foo` then to `bar`, then
+  `../repo-1` is on `foo` and `../repo-2` on `bar`; once `foo` is merged, `release ../repo-1` leaves `../repo-1` detached
+  at the trunk with `foo` deleted, and the next `lend baz` puts `../repo-1` on `baz` with its build kept.
+
 - (PAR-3) Given a branch `foo` with a commit that is not on the main branch and no worktree, when `next-issue` runs, then `foo` is skipped and reported as taken without a path.
 - (PAR-4) Given the issues `a`, `b` in that order with `a` taken, when `next-issue` runs, then it prints `b` as next and reports `a` as taken.
 - (PAR-6) Given a branch merged by fast-forward or by rebase, when `close-worktree` runs, then it counts as merged since its tip is an ancestor of the main branch.
@@ -70,10 +77,21 @@ deliberate step run from the main branch.
 - (PAR-20) Given the directories of the merged worktrees `../repo-a` and `../repo-b` removed by hand, when `close-worktree a` runs, then `a` and its branch are removed and `../repo-b` is still listed by `git worktree list`.
 - (PAR-21) Given a merged worktree `../repo-a` locked by `git worktree lock`, its directory gone or not, when `close-worktree a` runs, then it fails naming `git worktree unlock` and the worktree and its branch are kept.
 
+- (PAR-22) Given a pool of 2 whose `../repo-1` is detached with an untracked file and `../repo-2` absent, when `lend foo` runs, then `../repo-2` is created on `foo` and `../repo-1` is unchanged.
+- (PAR-22) Given a directory `../repo-1` that is not a worktree, when `lend foo` runs with a pool of 2, then `../repo-2` is created on `foo`.
+- (PAR-22) Given a detached `../repo-1` whose session runs, when `lend foo` runs with a pool of 1, then it fails as PAR-24 says.
+- (PAR-22) Given `worktree_pool = 0`, when `lend foo` runs, then `../repo-foo` is created on `foo` as `open foo` does.
+- (PAR-24) Given a pool of 2 whose two worktrees are on unmerged branches, when `lend foo` runs, then it fails naming the pool `../repo-1..2` and creates no branch.
+- (PAR-23) Given `../repo-1` of the pool on a merged branch `foo`, when `release ../repo-1` runs, then the directory stays, `git worktree list` shows it detached at the trunk and `foo` is deleted.
+- (PAR-23) Given `../repo-1` of the pool on an unmerged branch `foo`, when `release ../repo-1` runs without `--force`, then it fails and keeps the worktree on `foo`.
+- (PAR-23) Given the worktree `../repo-foo` outside the pool on a merged branch `foo`, when `release ../repo-foo` runs, then the worktree and `foo` are removed as `close` removes them.
+- (PAR-23) Given the directory of `../repo-1` of the pool removed by hand and its branch merged, when `release ../repo-1` runs, then git no longer lists it and its branch is deleted.
+
 - (PAR-12) Given a session opened in the main worktree that entered the issue worktree, when the agent edits a Rust file there, then `cargo fmt` runs in the issue worktree and the main worktree is untouched.
 
 ## Non-goals
 
 - Pushing, opening pull requests or merging: the merge back is the user's decision.
 - More than one agent on the same issue, and sharing uncommitted files between worktrees.
-- Sharing `target/` between worktrees: each has its own.
+- Sharing `target/` between worktrees: each has its own; a worktree of the pool keeps its own from one issue to the next.
+- Growing or shrinking an existing pool: a worktree of the pool past a lowered `worktree_pool` is left to the user.

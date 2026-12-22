@@ -250,6 +250,11 @@ ask rules `Bash(cardinal run release *.*)` and `Bash(just release *.*)`, auto mo
 | `cardinal run release <version>` | refuses a version lower than the proposed one, or any when no commit follows the last tag; writes its section of `CHANGELOG.md` (Milestones, Breaking, Added, Fixed; `First numbered release.` with no tag yet), adds `- Released: v<version>` to the `done` milestones of the `roadmap` documents that had none, moves every released milestone to the end of the `roadmap_archive` when the project names one, runs `release_version_command` with the version as last argument. Reread and edit the section, then commit it. |
 | `cardinal run release <version> --tag` | once the release is committed, creates the annotated tag `v<version>` on `HEAD`, the section as its message, and prints `git push origin v<version>`: the push is the user's |
 
+A project whose changelog is read by people some commits don't concern (its showcase site, its hosting) names their
+scopes in `changelog_hidden_scopes = ["site", "host"]`: `release <version>` leaves them out of Added and Fixed. They still
+count for the version, and a breaking one stays under Breaking. A scope neither built in nor in `commit_scopes` is
+warned of on stderr. A project seeded before adds the key by hand.
+
 Every form warns on stderr of a milestone left `in issues` with every issue closed, which `close-issue --relink` sets
 `done`.
 

@@ -40,6 +40,8 @@ Use one of:
 
 - The crate or area touched, from the `commit_scopes` list of `.claude/cardinal.toml`. Two scopes always exist:
   `docs` (the `docs/` folder, README, CLAUDE.md) and `cardinal` (`.claude/`, `justfile`, CI).
+- `cardinal run release` leaves the commits of the scopes listed in `changelog_hidden_scopes` of `.claude/cardinal.toml`
+  out of the changelog, the breaking ones excepted.
 - Omit the scope (`fix: …`) when the change spans the whole workspace.
 
 ## Body (optional)

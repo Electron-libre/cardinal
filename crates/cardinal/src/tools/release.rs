@@ -75,6 +75,8 @@ enum Kind {
 
 struct Commit {
     kind: Kind,
+    /// The scope of the subject, `None` when it has none or is read without the convention (REL-18).
+    scope: Option<String>,
     description: String,
     /// Read with Conventional Commits, the feature `conventional-commits` on in its revision (REL-11).
     convention: bool,
@@ -181,6 +183,7 @@ fn document(root: &Path) -> Result<serde_json::Value, String> {
 /// Write the section of `version`, mark the milestones it delivers, move the released ones to the archive and run the
 /// version command (REL-3 to REL-6, REL-9, REL-13); on a failure, the files written are put back.
 fn prepare(root: &Path, version: Version) -> Result<(), String> {
+    let hidden = hidden_scopes(root)?;
     let (proposal, last, commits) = proposed(root)?;
     let path = root.join(CHANGELOG);
     let before = match std::fs::read_to_string(&path) {
@@ -217,7 +220,12 @@ fn prepare(root: &Path, version: Version) -> Result<(), String> {
             (Kind::Changed, "Changed"),
         ] {
             let mut lines = String::new();
-            for c in commits.iter().filter(|c| c.kind == kind) {
+            let listed = |c: &&Commit| {
+                c.kind == kind
+                    && (kind == Kind::Breaking
+                        || !c.scope.as_ref().is_some_and(|s| hidden.contains(s)))
+            };
+            for c in commits.iter().filter(listed) {
                 let _ = writeln!(lines, "- {}", c.description);
             }
             if !lines.is_empty() {
@@ -256,6 +264,20 @@ fn prepare(root: &Path, version: Version) -> Result<(), String> {
          Next: reread and edit it, commit the release, then `cardinal run release {version} --tag`."
     );
     Ok(())
+}
+
+/// The `changelog_hidden_scopes` of the project (REL-18, REL-20), with a warning on stderr for each one the commit
+/// convention does not know (REL-19).
+fn hidden_scopes(root: &Path) -> Result<Vec<String>, String> {
+    let hidden = ProjectTable::read(root)?.list("changelog_hidden_scopes")?;
+    if !hidden.is_empty() {
+        if let Some(known) = super::commit_check::scopes()? {
+            for scope in hidden.iter().filter(|s| !known.contains(s)) {
+                eprintln!("release: changelog_hidden_scopes names the unknown scope {scope}");
+            }
+        }
+    }
+    Ok(hidden)
 }
 
 /// The new texts of the `roadmap` documents once the milestones `version` delivers are marked (REL-9) and the released
@@ -472,7 +494,7 @@ fn commits(root: &Path, last: Version, breaking_files: &[String]) -> Result<Vec<
         .collect())
 }
 
-/// The kind and description of a commit message; `touches_listed` when it changes a `release_breaking_files` file;
+/// The kind, scope and description of a commit message; `touches_listed` when it changes a `release_breaking_files` file;
 /// without the `convention`, only that file counts and the description is the whole subject (REL-11, REL-12).
 fn classify(message: &str, touches_listed: bool, convention: bool) -> Commit {
     let subject = message.lines().next().unwrap_or("").trim();
@@ -483,6 +505,7 @@ fn classify(message: &str, touches_listed: bool, convention: bool) -> Commit {
             } else {
                 Kind::Changed
             },
+            scope: None,
             description: subject.into(),
             convention,
         };
@@ -500,8 +523,14 @@ fn classify(message: &str, touches_listed: bool, convention: bool) -> Commit {
             _ => Kind::Unlisted,
         }
     };
+    let scope = head
+        .trim_end_matches('!')
+        .strip_suffix(')')
+        .and_then(|h| h.split_once('('))
+        .map(|(_, scope)| scope.to_string());
     Commit {
         kind,
+        scope,
         description: description.trim().into(),
         convention,
     }

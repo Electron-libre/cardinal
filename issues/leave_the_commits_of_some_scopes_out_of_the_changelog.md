@@ -29,3 +29,39 @@ expected outcome is a changelog that only holds what its readers use, while the 
 
 # Resources
 * `crates/cardinal/src/tools/release.rs`, `crates/cardinal/src/tools/commit_check.rs`, `specs/release.md`.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-22
+
+## Understanding
+A key `changelog_hidden_scopes` names the scopes whose commits `release <version>` leaves out of Added and Fixed; the
+version and Breaking still follow them. Out of scope: hiding by type, path or commit. Differs from the approach:
+Changed is not filtered, it only holds commits read without the convention, which have no scope (REL-12).
+
+## Plan
+1. [x] Hidden scopes: `release.rs` reads the key, filters the section and warns of an unknown scope (through
+   `commit_check::scopes`); the key documented in `seed/.claude/cardinal.toml`, `conventional-commits.md` (`files/`,
+   then `just sync`), `docs/usage.md`, `docs/architecture.md` and `docs/tutorial.md`; about 250 lines; verified by a
+   new `crates/cardinal/tests/release_scopes.rs` (`release.rs` there is near the file size limit); makes true REL-18,
+   REL-19, REL-20 and REL-H3. (autonomous)
+
+## Decisions
+- Mode: autonomous
+- Base commit: 7f93e110db7685b2b8dd5de4ed5da0d0f9ff8629
+- A hidden commit still counts for the proposed version (REL-1 unchanged), a breaking one stays under Breaking, and
+  Changed is not filtered.
+- `docs/tutorial.md` is left as is: its table holds only the keys a first adoption sets.
+
+## Summary of deliverable 1
+done: `release <version>` leaves the scopes of `changelog_hidden_scopes` out of Added and Fixed.
+
+| check | result |
+|---|---|
+| `cardinal run project-check` | green |
+| specs | `release.md` accepted, REL-18 to REL-20 and REL-H3 traced |
+| size | about 230 changed lines, no file over the limit |
+
+red: REL-18, REL-H3: left `["### Added", "- add a page", "### Fixed", "- repair a menu", "- repair a save"]`, right
+`["### Fixed", "- repair a save"]`; REL-19: no warning; REL-20: exit 0.
+not verified: none. decisions needed: none.

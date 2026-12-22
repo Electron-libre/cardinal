@@ -7,7 +7,7 @@ ef6a69d39e2eb88055a355ee79925f3f80e42e1c75532f7ddcce91616909f136  .claude/rules/
 e60e545f4cebed0edefba5b9a0ddaba33c2998d2e6d2dfa3b39f651231dbb794  .claude/skills/audit-code/SKILL.md
 c99d044e7f4a777bb6cdb1ca8f84e559cfec3b669cac5d7c6eb9f4062f8e8bb3  .claude/skills/audit-instructions/SKILL.md
 fdb77fd8baac0adda0d3b6a13d158abafa43211569b45e82b4f1882096ae2aa4  .claude/skills/commit-message/SKILL.md
-7e5a9d5d2e3e6358230170d04068c50868901a9ff36571fe0c8883c428d3459f  .claude/skills/commit-message/conventional-commits.md
+2aca3d1c63b4ca4d1c5f37202219fb14b500d2330a4fb6c2d81fbde221cba5f7  .claude/skills/commit-message/conventional-commits.md
 ddf92f6064e24f3b353c5e62ac06210af97e6d0e64600116346640020a8e1080  .claude/skills/create-issue/SKILL.md
 7a3087685cd42fcfca633d36ccfaff1ba2efb91542a5c129e31624309839b110  .claude/skills/evaluate-harness/SKILL.md
 3a1f254c06f4f460dbf8487bc5cb73cbbe06d25ca631f27a6795f8a1162970a9  .claude/skills/issue-workflow/SKILL.md

@@ -78,7 +78,7 @@ mode, the slimming of `issue-workflow`, the review of a pull request beyond how 
    `tests/review_gate.rs` and `tests/rule_breaches.rs`; makes true REV-10, REV-23, REV-26, REV-27, BRE-5. (autonomous)
 2. [x] Move the check to the close of the issue: `native` lets the commits of a claimed issue through, `close-issue`
    refuses an issue not reviewed. ~450 lines; verified by `tests/review_gate_native.rs`, `tests/close_issue.rs` (over
-   its size limit: the new tests go to `tests/review_gate_issue.rs`); makes true REV-9, REV-24, REV-25, REV-28, REV-H1, REV-H2. (autonomous)
+   its size limit: the new tests go to `tests/review_gate_issue.rs`); makes true REV-9, REV-24, REV-25, REV-28, REV-29, REV-H1, REV-H2. (autonomous)
 3. [x] Rewrite the skills and the docs: `issue-workflow`, `release`, `review-pull-request` and `merge-pull-request`
    launch the review from an agent, no `low` review per deliverable; `docs/gates.md`, `docs/workflow.md`,
    `docs/usage.md`, `docs/tutorial.md`, `docs/architecture.md`, `README.md`, the synced copies. ~400 lines; verified by
@@ -111,3 +111,15 @@ mode, the slimming of `issue-workflow`, the review of a pull request beyond how 
    review from the base of its first issue. Not verified: a run of the workflow from the terminal.
    red: none traced (the content of skills): `tests/skills_review.rs` failed on the former texts.
    Code review: left to the one of the whole issue.
+
+Code review: 6 findings, `high` on the whole issue by a separate agent (8 min 35 s), all fixed with a test, two of them
+reproduced by the reviewer:
+* a review that closed an issue let the next one close: it is spent by the close (REV-29);
+* the roadmap rewritten by a close blocked the next issue of the queue: what a close rewrites counts as seen (REV-29);
+* a validated plan with no readable base closed in silence: refused (REV-25), and the other cases are said (REV-28);
+* the commits made after the close on a branch had no review: only an open claim lets a commit through (REV-24);
+* a commit reviewed alone was taken as the base of all that follows: the base is read in the form of `review-target`
+  only (REV-26);
+* a waiver left by a commit of a claimed issue waived its close later: that commit spends it (REV-24).
+4. Fix the findings. `project-check` and `cardinal check` green. A second review of the whole issue follows, since the
+   fixes changed the rules of the gate and not only their code.

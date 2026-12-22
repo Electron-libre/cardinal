@@ -47,7 +47,7 @@ fn an_issue_is_reviewed_once_not_per_deliverable() {
         assert!(workflow.contains(passage), "missing: {passage}");
     }
     assert!(
-        !workflow.contains("`low` review"),
+        !text("issue-workflow", "SKILL.md").contains("`low`"),
         "a review per deliverable is back"
     );
 }

@@ -25,7 +25,7 @@ whatever the remote is named); when the base tracks nothing here, `<remote>` is 
 the local `HEAD` means someone pushed meanwhile: stop.
 
 - `MERGEABLE`: when the feature `review-gate` is on (not in the `disabled` of `[cardinal]` in
-  `.claude/cardinal.toml`), the issue was reviewed before its close, or each commit before it was made: **no review**, go to step 3. With it
+  `.claude/cardinal.toml`), the issue was reviewed before its close and each commit made since had its own review: **no review**, go to step 3. With it
   off, run step 2 of `skill:review-pull-request` first.
 - `CONFLICTING`: keep `headRefOid` as `<old head>`, fetch the base alone (`git fetch <remote> <baseRefName>`, which
   leaves the remote branch of the pull request as read), then run `cardinal run rebase-issue <stem> --onto

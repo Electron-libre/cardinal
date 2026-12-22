@@ -25,6 +25,7 @@ user may want a review in the conversation, which simply does not count.
 ## Consequences
 A defect of the first deliverable is found at the end of the issue, so its fix may touch what was built on it; the
 tests and `project-check` stay per deliverable. The commits of an issue are unreviewed until it closes: pushing them
-before that publishes unreviewed code. ADR 0026 said that a subagent may not start the reviewers of `/code-review`:
+before that publishes unreviewed code. A review that closed an issue is spent: it still covers the issues of its queue
+done when it ran, and nothing written since; a commit made on the branch after the close has its own review. ADR 0026 said that a subagent may not start the reviewers of `/code-review`:
 no longer true. The gate rests on the fields of an undocumented event: if Claude Code changes them, no review counts
 and the user's waiver is the way out. Not checked from the terminal, where the nested call is expected to behave alike.

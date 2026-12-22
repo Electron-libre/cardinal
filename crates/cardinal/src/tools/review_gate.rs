@@ -29,7 +29,7 @@
 mod issue;
 mod marker;
 
-pub(super) use issue::unreviewed_close;
+pub(super) use issue::{record_close, review_of_close, Close};
 
 use marker::{marker_path, names, record, review_of, snapshot, Review};
 
@@ -480,10 +480,6 @@ fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
         if records_issues_only(&staged) || records_close_only(cwd, index, &staged) {
             return None;
         }
-        // the review of a claimed issue is checked when it closes (REV-24, REV-25)
-        if issue::holds_claim(cwd) {
-            return None;
-        }
     }
     // a waiver the hook cannot use waives nothing: the review alone judges the commit
     let broken_waiver = match waived(cwd, &snap.head) {
@@ -491,6 +487,11 @@ fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
         Ok(false) => None,
         Err(broken) => Some(broken),
     };
+    // the review of a claimed issue is checked when it closes (REV-24, REV-25); a waiver is spent all the same, so none
+    // is left for a later commit or for that close
+    if issue_files && issue::holds_claim(cwd) {
+        return None;
+    }
     let refused = |why| {
         Some(Refusal {
             why,

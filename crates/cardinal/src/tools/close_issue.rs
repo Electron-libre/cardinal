@@ -23,6 +23,7 @@ use milestones::set_milestones_done;
 pub(super) use milestones::{is_closed, listed_issues, milestones_done, roadmap_documents};
 use relink::{components, RepoPath};
 pub(super) use relink::{relink_links, resolve, rewritten};
+use review_gate::Close;
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -290,16 +291,25 @@ fn refuse_other_worktree(dir: &Path) {
     }
 }
 
-/// Exit with an error when no finished review covers the changes of `issue`, a file of the issues `dir` (REV-25).
-fn refuse_unreviewed(issue: &Path, dir: &Path) {
+/// Exit with an error when no finished review covers the changes of `issue`, a file of the issues `dir` (REV-25); else
+/// whether a review covers them.
+fn check_review(issue: &Path, dir: &Path) -> bool {
     let Some(root) = repo_root(dir) else {
-        return;
+        return false;
     };
     let text = std::fs::read_to_string(issue).unwrap_or_default();
-    let issues = under(&root, dir).join("/");
-    if let Some(why) = review_gate::unreviewed_close(&root, &issues, &text) {
-        eprintln!("{} is not closed: {why}", issue.display());
-        std::process::exit(1);
+    match review_gate::review_of_close(&root, &under(&root, dir).join("/"), &text) {
+        Close::Reviewed => true,
+        Close::Unchecked(note) => {
+            if let Some(note) = note {
+                println!("{}: {note}", issue.display());
+            }
+            false
+        }
+        Close::Refused(why) => {
+            eprintln!("{} is not closed: {why}", issue.display());
+            std::process::exit(1);
+        }
     }
 }
 
@@ -399,7 +409,7 @@ pub(super) fn main(args: &[String]) -> u8 {
         eprintln!("{} already exists", target.display());
         std::process::exit(1);
     }
-    refuse_unreviewed(issue, dir);
+    let reviewed = check_review(issue, dir);
     std::fs::create_dir_all(&done).expect("done dir is creatable");
     // Run git in the issue's directory with paths relative to it, so the caller's directory does not matter.
     let git = |args: &[&OsStr]| {
@@ -451,6 +461,9 @@ pub(super) fn main(args: &[String]) -> u8 {
                 Some(stem),
             );
             written.extend(set_milestones_done(&root, &issues, before.is_some()));
+            if reviewed {
+                review_gate::record_close(&root, &written);
+            }
             if let Some(before) = &before {
                 let old = format!("{}/{}", issues.join("/"), name.display());
                 if !stage_close(&root, (&old, &issue_path, &target), &written, before) {

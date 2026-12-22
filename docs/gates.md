@@ -44,11 +44,11 @@ sequenceDiagram
   any of the milestones it sets `done`, recomputed from the index (REV-20). With the feature `issue-files` off, `issues/` passes unreviewed in no
   case: a project tracking its issues elsewhere may hold its own code there (FEA-36).
 - **close-issue** refuses an issue while the files changed since its `Base commit:`, outside `issues/`, hold one the last
-  review never saw, or that review started after that base (REV-25). An issue with no base, or nothing changed, needs
-  none (REV-28).
+  review never saw, or that review started after that base or ended before it (REV-25). A review that closed an issue covers the others
+  of its queue, and nothing written since (REV-29). An issue with no validated plan, or nothing changed, needs none (REV-28).
 - **check** reads a command only for what would skip the git hook (REV-12): a native hook does not run under
   `--no-verify` or `-n`, nor once `core.hooksPath` points elsewhere. A commit made by another tool is out of reach.
-- **Waiver**: only the user waives the next commit, with `cardinal run waive-review` or its alias `just waive-review`
+- **Waiver**: only the user waives the next commit, or the close made before it, with `cardinal run waive-review` or its alias `just waive-review`
   (it creates `claude-review-waived` at `git rev-parse --git-path`, REV-17; it refuses with `review-gate` off,
   REV-22). The managed deny rules make Claude Code refuse the agent both forms, which the allow rule
   `Bash(cardinal run *)` would otherwise approve, and an edit of the file (REV-19); they match the command the agent

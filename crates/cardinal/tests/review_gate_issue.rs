@@ -63,6 +63,16 @@ fn deliver(dir: &Path, name: &str) {
     sh(dir, &["commit", "-qm", name]);
 }
 
+/// Records a finished review of everything since `base`.
+fn review_from(dir: &Path, base: &str) {
+    let args = format!("high '{base}' -- ':/'");
+    review_of(hook(), dir, "code-review", &args);
+}
+
+fn close(dir: &Path, stem: &str) -> (i32, String) {
+    tool(dir, &["close-issue", &format!("issues/{stem}.md")])
+}
+
 fn waiver(dir: &Path) -> PathBuf {
     git_dir_of(dir).join(["claude-review", "waived"].join("-"))
 }
@@ -84,7 +94,7 @@ fn an_issue_is_reviewed_once_as_a_whole_before_it_closes() {
         deliver(dir, name);
     }
 
-    let (code, text) = tool(dir, &["close-issue", "issues/foo.md"]);
+    let (code, text) = close(dir, "foo");
     assert_eq!(code, 1, "{text}");
     assert!(text.contains(&format!("review-target {base}")), "{text}");
     assert!(text.contains("separate agent"), "{text}");
@@ -97,7 +107,7 @@ fn an_issue_is_reviewed_once_as_a_whole_before_it_closes() {
         "code-review",
         &format!("high '{base}' -- ':/'"),
     );
-    let (code, text) = tool(dir, &["close-issue", "issues/foo.md"]);
+    let (code, text) = close(dir, "foo");
     assert_eq!(code, 0, "{text}");
     assert!(!is_open(dir, "foo"));
 }
@@ -131,13 +141,14 @@ fn only_a_claim_of_this_worktree_lets_a_commit_through() {
     assert_eq!(native_run(hook(), &linked, &[]).0, 0);
     assert_eq!(native_run(hook(), dir, &[]).0, 2);
 
-    // closed on its branch, the claim is `merge pending`: the commits before the merge still go through
+    // closed on its branch, the claim is `merge pending`: the review of the issue is past, a new commit needs its own
     sh(&linked, &["checkout", "-q", "a.txt"]);
-    let (code, text) = tool(&linked, &["close-issue", "issues/foo.md"]);
+    let (code, text) = close(&linked, "foo");
     assert_eq!(code, 0, "{text}");
     assert!(text.contains("merge pending"), "{text}");
+    sh(&linked, &["commit", "-qam", "close foo"]);
     fs::write(linked.join("a.txt"), "two\n").unwrap();
-    assert_eq!(native_run(hook(), &linked, &[]).0, 0);
+    assert_eq!(native_run(hook(), &linked, &[]).0, 2);
 }
 
 // spec: REV-25
@@ -150,19 +161,19 @@ fn the_close_is_refused_for_what_the_review_never_saw() {
     deliver(dir, "c.txt");
 
     // a review of the last commit only
-    review_of(hook(), dir, "code-review", &format!("high {last}"));
-    let (code, text) = tool(dir, &["close-issue", "issues/foo.md"]);
+    review_from(dir, &last);
+    let (code, text) = close(dir, "foo");
     assert_eq!(code, 1, "{text}");
     assert!(text.contains("base of the issue"), "{text}");
 
     // a file added after the review, untracked or committed
-    review_of(hook(), dir, "code-review", &format!("high {base}"));
+    review_from(dir, &base);
     fs::write(dir.join("d.txt"), "late\n").unwrap();
     for committed in [false, true] {
         if committed {
             deliver(dir, "d.txt");
         }
-        let (code, text) = tool(dir, &["close-issue", "issues/foo.md"]);
+        let (code, text) = close(dir, "foo");
         assert_eq!(code, 1, "{text}");
         assert!(text.contains("never saw d.txt"), "{text}");
         assert!(is_open(dir, "foo"));
@@ -170,47 +181,114 @@ fn the_close_is_refused_for_what_the_review_never_saw() {
 
     // a base git does not know
     issue(dir, "bar", "- Base commit: 0123456789abcdef\n");
-    let (code, text) = tool(dir, &["close-issue", "issues/bar.md"]);
+    let (code, text) = close(dir, "bar");
     assert_eq!(code, 1, "{text}");
     assert!(text.contains("0123456789abcdef"), "{text}");
 }
 
-// spec: REV-25
+// spec: REV-25, REV-29
 #[test]
-fn a_fix_in_a_reviewed_file_and_the_next_issue_of_a_queue_stay_covered() {
+fn one_review_covers_a_fix_and_every_issue_of_its_queue() {
     let (tmp, base) = project();
     let dir = tmp.path();
+    fs::create_dir_all(dir.join(".claude")).unwrap();
+    let config = "[project]\nroadmap = [\"ROADMAP.md\"]\n";
+    fs::write(dir.join(".claude/cardinal.toml"), config).unwrap();
+    let roadmap = "# Roadmap\n\n## M\n\n- State: in issues\n- Issues:\n  - [foo](issues/foo.md)\n\n  - [bar](issues/bar.md)\n";
+    fs::write(dir.join("ROADMAP.md"), roadmap).unwrap();
+    sh(dir, &["add", ".claude", "ROADMAP.md"]);
     deliver(dir, "b.txt");
     let second = git(dir, &["rev-parse", "HEAD"]);
     issue(dir, "bar", &format!("- Base commit: `{second}`\n"));
     deliver(dir, "c.txt");
-    review_of(hook(), dir, "code-review", &format!("high {base}"));
+    sh(dir, &["add", "issues"]);
+    review_from(dir, &base);
     fs::write(dir.join("b.txt"), "fixed\n").unwrap();
+    sh(dir, &["commit", "-qam", "fix"]);
+    // the first close rewrites the roadmap, which no review needs to see again
     for stem in ["foo", "bar"] {
-        let (code, text) = tool(dir, &["close-issue", &format!("issues/{stem}.md")]);
+        let (code, text) = close(dir, stem);
         assert_eq!(code, 0, "{text}");
+        let roadmap = fs::read_to_string(dir.join("ROADMAP.md")).unwrap();
+        assert!(roadmap.contains(&format!("issues/done/{stem}.md")));
+        sh(dir, &["commit", "-qam", stem]);
     }
+}
+
+// spec: REV-29
+#[test]
+fn a_review_that_closed_an_issue_covers_no_later_work() {
+    // the next issue, planned after the review or with the reviewed one, changes a file that review saw
+    for planned_together in [false, true] {
+        let (tmp, base) = project();
+        let dir = tmp.path();
+        fs::write(dir.join("a.txt"), "foo\n").unwrap();
+        sh(dir, &["commit", "-qam", "foo work"]);
+        review_from(dir, &base);
+        assert_eq!(close(dir, "foo").0, 0);
+        sh(dir, &["commit", "-qam", "close foo"]);
+        let start = if planned_together {
+            base
+        } else {
+            git(dir, &["rev-parse", "HEAD"])
+        };
+        issue(dir, "bar", &format!("- Base commit: {start}\n"));
+        fs::write(dir.join("a.txt"), "bar\n").unwrap();
+        sh(dir, &["commit", "-qam", "bar work"]);
+        let (code, text) = close(dir, "bar");
+        assert_eq!(code, 1, "planned together {planned_together}: {text}");
+        review_from(dir, &start);
+        assert_eq!(close(dir, "bar").0, 0);
+    }
+}
+
+// spec: REV-25
+#[test]
+fn a_validated_plan_with_no_readable_base_does_not_close() {
+    let (tmp, _) = project();
+    let dir = tmp.path();
+    deliver(dir, "b.txt");
+    let text = "# foo\n\n# Tracking\n\nPlan: validated by x <x@y> on 2026-01-01\n\n## Decisions\n* Base commit: abc\n";
+    fs::write(dir.join("issues/foo.md"), text).unwrap();
+    let (code, text) = close(dir, "foo");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("- Base commit: <commit>"), "{text}");
+}
+
+// spec: REV-24, REV-28
+#[test]
+fn a_waiver_given_for_a_commit_of_a_claimed_issue_is_spent_by_it() {
+    let (tmp, _) = project();
+    let dir = tmp.path();
+    assert_eq!(tool(dir, &["issue-claim", "issues/foo.md"]).0, 0);
+    fs::write(waiver(dir), "").unwrap();
+    fs::write(dir.join("b.txt"), "work\n").unwrap();
+    assert_eq!(native_run(hook(), dir, &[]).0, 0);
+    deliver(dir, "b.txt");
+    let (code, text) = close(dir, "foo");
+    assert_eq!(code, 1, "{text}");
 }
 
 // spec: REV-28
 #[test]
 fn an_issue_with_nothing_to_review_closes() {
-    let close = |prepare: &dyn Fn(&Path)| {
+    let closed = |prepare: &dyn Fn(&Path)| {
         let (tmp, _) = project();
         deliver(tmp.path(), "b.txt");
         prepare(tmp.path());
-        tool(tmp.path(), &["close-issue", "issues/foo.md"])
+        close(tmp.path(), "foo")
     };
-    let (code, text) = close(&|_| {});
+    let (code, text) = closed(&|_| {});
     assert_eq!(code, 1, "{text}");
-    let (code, text) = close(&|dir| issue(dir, "foo", ""));
-    assert_eq!(code, 0, "no base: {text}");
-    let (code, text) = close(&|dir| {
+    let (code, text) = closed(&|dir| issue(dir, "foo", ""));
+    assert_eq!(code, 0, "no plan: {text}");
+    assert!(text.contains("not checked"), "{text}");
+    let (code, text) = closed(&|dir| {
         let head = git(dir, &["rev-parse", "HEAD"]);
         issue(dir, "foo", &format!("- Base commit: {head}\n"));
     });
     assert_eq!(code, 0, "nothing changed outside issues/: {text}");
-    let (code, text) = close(&|dir| {
+    let (code, text) = closed(&|dir| {
         fs::create_dir_all(dir.join(".claude")).unwrap();
         let off = "[cardinal]\ndisabled = [\"review-gate\"]\n";
         fs::write(dir.join(".claude/cardinal.toml"), off).unwrap();
@@ -222,8 +300,9 @@ fn an_issue_with_nothing_to_review_closes() {
     let dir = tmp.path();
     deliver(dir, "b.txt");
     fs::write(waiver(dir), "").unwrap();
-    let (code, text) = tool(dir, &["close-issue", "issues/foo.md"]);
+    let (code, text) = close(dir, "foo");
     assert_eq!(code, 0, "waived: {text}");
+    assert!(text.contains("waived its review"), "{text}");
     let stamp = fs::read_to_string(waiver(dir)).unwrap();
     assert_eq!(stamp, git(dir, &["rev-parse", "HEAD"]));
 }

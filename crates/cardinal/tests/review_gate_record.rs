@@ -95,9 +95,19 @@ fn the_marker_holds_the_base_of_the_review_and_the_files_since() {
             &first,
             vec!["b.txt", "c.txt"],
         ),
-        (format!("high {first}"), &first, vec!["b.txt", "c.txt"]),
+        (
+            format!("high --fix {first} -- :/"),
+            &first,
+            vec!["b.txt", "c.txt"],
+        ),
+        // a commit alone is not the base of what follows it
+        (format!("high {first}"), &head, vec!["c.txt"]),
         ("low".to_string(), &head, vec!["c.txt"]),
-        ("low no-such-revision".to_string(), &head, vec!["c.txt"]),
+        (
+            "low no-such-revision -- :/".to_string(),
+            &head,
+            vec!["c.txt"],
+        ),
         (String::new(), &head, vec!["c.txt"]),
     ];
     for (args, base, seen) in cases {

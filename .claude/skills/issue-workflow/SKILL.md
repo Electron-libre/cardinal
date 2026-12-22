@@ -104,7 +104,7 @@ is the record of the requirements; `## Decisions` doesn't copy them.
 5. **Check (mandatory)**: run `cardinal run project-check`; when `cardinal run deliverable-size` exits 1, cut the
    deliverable first; when `cardinal run file-size` lists a file, split it in this deliverable or say why not in the
    summary of step 6. Reread the docs you changed. No code review here: the whole issue gets one before it closes
-   (step 4), and the `pre-commit` hook lets the commits of a claimed issue through.
+   (step 4), and the `pre-commit` hook lets the commits of an issue claimed and still open through.
 6. **Human review (STOP, except in autonomous mode)**: show one line `done` (what changed, not the diff), a table
    `check | result` (tests, lint, specs, docs), one line `red:` opening with the ids its tests trace,
    then the failure message the test of step 3.2 gave before the code (`red: ABC-3, ABC-4: <failure>`; `none` for a

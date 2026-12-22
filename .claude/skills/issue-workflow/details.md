@@ -115,9 +115,9 @@ On a branch other than the trunk, once the user agreed to close the issue:
    agreement to close is the go for it. It prints `already holds` when the trunk is an ancestor of the branch; it
    rebases an unpushed branch another merged issue left behind, settling the lines both sides only added (the lists
    of the roadmap). When it rebased, run `cardinal run close-issue --relink`: a milestone whose last issues closed on
-   this branch and on the merged one is set `done` (`milestone <name> done in <document>`); commit it on its own. Then
-   run `cardinal run project-check` and `cardinal check` again, and fix what fails in a
-   commit of its own before going on. When it refuses (a pushed branch, a conflict it names, aborted), stop and
+   this branch and on the merged one is set `done` (`milestone <name> done in <document>`); commit it on its own,
+   after a `low` review by a separate agent, as every commit made once the issue is closed. Then run `cardinal run
+   project-check` and `cardinal check` again, and fix what fails in a commit of its own before going on. When it refuses (a pushed branch, a conflict it names, aborted), stop and
    report its line: the conflict is settled with the user. Then stop and print the merge for the user to run in the
    main worktree, `git merge --ff-only <branch>` (or the key `f` of `cardinal-ui` on the issue); never run it yourself
    from the linked worktree.

@@ -5,8 +5,6 @@ use super::git_file;
 use std::path::{Path, PathBuf};
 
 const REVIEW_SKILL: &str = "code-review";
-/// The levels of `/code-review`, the first word of its arguments when it names one.
-const LEVELS: [&str; 6] = ["low", "medium", "high", "xhigh", "max", "ultra"];
 
 /// What the working tree holds relative to `HEAD`.
 #[derive(Debug, PartialEq)]
@@ -161,13 +159,12 @@ pub(super) fn review_of(event: &serde_json::Value) -> Review {
     }
 }
 
-/// The commit the review of `args` started from: the one its first word after the level names, quoted or not, `None`
-/// when that word names none.
+/// The commit the review of `args` started from, when its target is a line of `review-target`: the word before `--`,
+/// quoted or not. Any other target (a commit reviewed alone, a pull request, a path) names no base.
 fn base_of(cwd: &Path, args: &str) -> Option<String> {
-    let word = args
-        .split_whitespace()
-        .find(|w| !LEVELS.contains(w))?
-        .trim_matches(['\'', '"']);
+    let words: Vec<&str> = args.split_whitespace().collect();
+    let end = words.iter().position(|w| *w == "--")?;
+    let word = words[..end].last()?.trim_matches(['\'', '"']);
     commit_of(cwd, word)
 }
 

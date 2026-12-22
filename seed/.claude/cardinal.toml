@@ -37,6 +37,10 @@ skipped_dirs = []
 # How a closed issue branch reaches the trunk (issue-workflow, "Merge back"): "pull-request" pushes the branch and
 # opens its pull request; "local" stops on the `git merge --ff-only <branch>` the user runs in the main worktree.
 # merge_back = "pull-request"
+# The worktrees `cardinal-ui` lends its issues (`cardinal run worktree lend`): `<repo>-1` to `<repo>-<n>`, reused from one
+# issue to the next so the history of Claude Code keeps a few projects; 0 opens a worktree per issue. Each person may
+# set their own in the `[project]` table of `.claude/cardinal.local.toml`.
+# worktree_pool = 3
 # The size limit `deliverable-size` checks, in changed lines (issue-workflow): of a deliverable, and of a whole issue.
 # deliverable_size_limit = 1000
 # issue_size_limit = 3000

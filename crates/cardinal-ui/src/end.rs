@@ -1,7 +1,8 @@
 //! The end of what a merged issue left (SUE-1, SUE-3, SUE-4): once the trunk holds the close of the issue `<stem>`,
 //! the session of the linked worktree on the branch `<stem>` ends, the zellij tabs the UI opened for it close (its
 //! issue tab, its review tab `review-<stem>` and its merge tab `merge-<stem>`, only the session's pane when a tab holds others; its background sessions stop in that mode, SUB-14), then `cardinal run
-//! worktree close <stem>` removes the worktree and the branch from the main worktree. Closing a tab sends `SIGHUP` to its process, on which `claude` runs its
+//! worktree release <path>` hands the worktree back from the main worktree: a worktree of the pool is detached at the
+//! trunk and its branch deleted, any other removed with its branch (PAR-23). Closing a tab sends `SIGHUP` to its process, on which `claude` runs its
 //! `SessionEnd` hooks; a session with no pane of the UI gets that signal directly. Nothing is ended while the session
 //! is at work (no wait mark names it), nor from a dirty or locked worktree, nor one holding another; one whose
 //! directory is gone skips the checks that run in it, its session read from the lock its git directory keeps.
@@ -58,7 +59,7 @@ fn refuse_in(root: &Path, path: &Path, worktrees: &[source::Worktree]) -> Result
             path.display()
         ));
     }
-    // ignored by `git status` (`.claude/worktrees/`), refused by `worktree close` after the tab and the session
+    // ignored by `git status` (`.claude/worktrees/`), refused by `worktree release` after the tab and the session
     let nested = worktrees
         .iter()
         .map(|w| Path::new(&w.path))
@@ -78,7 +79,7 @@ fn running(target: &source::Worktree) -> Option<&source::Session> {
     target.session.as_ref().filter(|s| s.alive)
 }
 
-/// The steps of SUE-4 before the `worktree close`: the tab or the pane of the session of `stem` closed, or its
+/// The steps of SUE-4 before the `worktree release`: the tab or the pane of the session of `stem` closed, or its
 /// background session stopped (SUB-14), else the `SIGHUP` of `session`, then the wait for it to end; what they did, or the step that
 /// failed after them.
 fn end_steps(
@@ -142,7 +143,7 @@ pub fn end_on(root: &Path, stem: &str, branch: &str) -> Result<String, String> {
         format!("refs/heads/{branch}"),
         format!("refs/heads/{trunk}"),
     );
-    // a squash or a rebase merged on the host is merged too, as `worktree close` judges it (PAR-6)
+    // a squash or a rebase merged on the host is merged too, as `worktree release` judges it (PAR-6)
     match source::merge_state(&main, &head, &trunk_head) {
         Merge::Merged => {}
         Merge::NotMerged => {
@@ -156,14 +157,14 @@ pub fn end_on(root: &Path, stem: &str, branch: &str) -> Result<String, String> {
             ))
         }
     }
-    // `worktree close` refuses it too, but only once the tab and the session are ended (SUE-3)
+    // `worktree release` refuses it too, but only once the tab and the session are ended (SUE-3)
     if target.locked {
         return Err(format!(
             "{0} is locked: run `git worktree unlock '{0}'` first",
             path.display()
         ));
     }
-    // a directory removed by hand: nothing to check in it, `worktree close` removes that worktree alone (SUE-3)
+    // a directory removed by hand: nothing to check in it, `worktree release` removes that worktree alone (SUE-3)
     // only a confirmed missing directory: one that cannot be reached keeps its checks
     let gone = !path.try_exists().unwrap_or(true);
     if !gone {
@@ -174,11 +175,11 @@ pub fn end_on(root: &Path, stem: &str, branch: &str) -> Result<String, String> {
         return Err(format!("session {} is at work in {}", s.id, path.display()));
     }
     let done = end_steps(root, path, stem, session)?;
-    let name = "worktree close";
+    let name = "worktree release";
     let (_, err, code) = source::run(
         name,
         &source::cardinal(),
-        &["run", "worktree", "close", &target.path],
+        &["run", "worktree", "release", &target.path],
         &main,
     )
     .map_err(|e| failed(&done, e))?;
@@ -257,12 +258,12 @@ mod tests {
         assert_eq!(
             merged_status(
                 &[
-                    ended("kept foo: closed tab foo; worktree close: exit 1: no"),
+                    ended("kept foo: closed tab foo; worktree release: exit 1: no"),
                     ended("ended bar")
                 ],
                 false
             ),
-            Err("kept foo: closed tab foo; worktree close: exit 1: no | ended bar".to_string())
+            Err("kept foo: closed tab foo; worktree release: exit 1: no | ended bar".to_string())
         );
         assert_eq!(
             merged_status(&[], true),

@@ -9,7 +9,7 @@
 //! claim of the issue (`issue_claim.rs`): deleted on the trunk, `merge pending` on another branch until the merge
 //! brings the close to the trunk. Sets `done` every `in issues` milestone of the roadmap whose listed issues are all
 //! closed (CLS-8, `milestones.rs`). Ends on the issue `next-issue` then offers. Refuses, before writing any file, a
-//! `.claude/cardinal.toml` it cannot read (CLS-10).
+//! `.claude/cardinal.toml` it cannot read (CLS-10), and an issue whose changes no finished review covers (REV-25).
 //! Usage: `cardinal run close-issue issues/foo.md`; `cardinal run close-issue --relink` fixes the references to
 //! every issue already in `issues/done/` (run it once to repair old dangling paths) and sets `done` the completed
 //! milestones (CLS-11).
@@ -17,12 +17,13 @@
 mod milestones;
 mod relink;
 
-use super::{issue_claim, repo_files};
+use super::{issue_claim, repo_files, review_gate};
 use crate::project_table::ProjectTable;
 use milestones::set_milestones_done;
 pub(super) use milestones::{is_closed, listed_issues, milestones_done, roadmap_documents};
 use relink::{components, RepoPath};
 pub(super) use relink::{relink_links, resolve, rewritten};
+use review_gate::Close;
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
@@ -290,6 +291,28 @@ fn refuse_other_worktree(dir: &Path) {
     }
 }
 
+/// Exit with an error when no finished review covers the changes of `issue`, a file of the issues `dir` (REV-25); else
+/// whether a review covers them.
+fn check_review(issue: &Path, dir: &Path) -> bool {
+    let Some(root) = repo_root(dir) else {
+        return false;
+    };
+    let text = std::fs::read_to_string(issue).unwrap_or_default();
+    match review_gate::review_of_close(&root, &under(&root, dir).join("/"), &text) {
+        Close::Reviewed => true,
+        Close::Unchecked(note) => {
+            if let Some(note) = note {
+                println!("{}: {note}", issue.display());
+            }
+            false
+        }
+        Close::Refused(why) => {
+            eprintln!("{} is not closed: {why}", issue.display());
+            std::process::exit(1);
+        }
+    }
+}
+
 /// Free the claim of `stem` made in the worktree of `dir` (CLM-7): delete it on the trunk, else mark it `merge
 /// pending` on the current branch; the claim of another existing worktree is left to it.
 fn free_claim(dir: &Path, stem: &str) {
@@ -386,6 +409,7 @@ pub(super) fn main(args: &[String]) -> u8 {
         eprintln!("{} already exists", target.display());
         std::process::exit(1);
     }
+    let reviewed = check_review(issue, dir);
     std::fs::create_dir_all(&done).expect("done dir is creatable");
     // Run git in the issue's directory with paths relative to it, so the caller's directory does not matter.
     let git = |args: &[&OsStr]| {
@@ -437,6 +461,9 @@ pub(super) fn main(args: &[String]) -> u8 {
                 Some(stem),
             );
             written.extend(set_milestones_done(&root, &issues, before.is_some()));
+            if reviewed {
+                review_gate::record_close(&root, &issues.join("/"), &written);
+            }
             if let Some(before) = &before {
                 let old = format!("{}/{}", issues.join("/"), name.display());
                 if !stage_close(&root, (&old, &issue_path, &target), &written, before) {

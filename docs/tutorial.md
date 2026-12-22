@@ -95,8 +95,8 @@ git add .github specs  # unless step 3 turned off `github-ci` and `specs`
 git commit -m "chore: adopt cardinal"
 ```
 
-The review gate refuses it: `Refused: no code review has run in this project.` Every commit needs a code review of
-its diff. Either launch `claude` and ask it to commit (it runs `/code-review low` first), or, for this commit of
+The review gate refuses it: `Refused: no code review has run in this project.` A commit outside an issue needs a code
+review of its diff. Either launch `claude` and ask it to commit (a separate agent runs `/code-review low` first), or, for this commit of
 copied files, waive the review yourself, then commit again:
 
 ```sh
@@ -130,10 +130,10 @@ or name it: `issues/<name>.md`. `skill:issue-workflow` then:
    issue.
 2. **Stops once**: shows the plan and its questions as a numbered table. Answer in one line: `ok` (the recommended
    answers), or `1 a, 2 c`, and the mode. Your answers go to `## Decisions` of the issue.
-3. **Delivers** each deliverable: a failing test first, the code, the docs, `cardinal run project-check`, a code review, a commit. In
+3. **Delivers** each deliverable: a failing test first, the code, the docs, `cardinal run project-check`, a commit. In
    autonomous mode (the default) it chains them and writes each summary in the issue; it stops only on a question, a
    finding or a check it cannot settle. Otherwise it stops after each deliverable for your validation.
-4. **Closes**: after a `high` review of the whole issue, it asks whether to close it; on your agreement,
+4. **Closes**: after a separate agent reviewed the whole issue (`high`), it asks whether to close it; on your agreement,
    `cardinal run close-issue` moves it to `issues/done/` and prints the next one.
 
 A session cut off midway resumes where it stopped: hand the same issue again, the plan in its `# Tracking` section
@@ -145,7 +145,7 @@ Hooks guard the agent's mistakes, not your own actions ([gates.md](gates.md)):
 
 | You see | Because | Do |
 |---|---|---|
-| a commit refused for a missing review | its diff holds a file the last review never saw | let the agent review, or `cardinal run waive-review` yourself |
+| a commit or a close refused for a missing review | the diff, or the issue, holds a file the last review never saw | let the agent review, or `cardinal run waive-review` yourself |
 | `git add -A`, `git add .` or `--no-verify` refused | each file is staged by name, no hook skipped | nothing: the agent stages its files by name |
 | the agent goes on after it meant to stop | the lint warns, or the reply was not in `user_language` | nothing: it fixes the warning or replies again |
 | edits refused in a worktree | another live Claude Code session holds it | use one session per worktree |

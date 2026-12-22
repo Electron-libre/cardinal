@@ -8,9 +8,9 @@ adrs: []
 
 ## Intent
 
-`review-target` prints the target `skill:issue-workflow` hands to `/code-review`: the diff of a deliverable, or of a
-whole issue, without the tracking of the issues nor the copies `cardinal sync` manages, so the reviewers read the code,
-tests, specs and docs once, and not the 18 KB per session of `oversized-result-review` that tracking and copies cost.
+`review-target` prints the target `skill:issue-workflow` hands to `/code-review`: the diff of a whole issue, or of a
+change before its commit, without the tracking of the issues nor the copies `cardinal sync` manages, so the reviewers
+read the code, tests, specs and docs once, and not the 18 KB per session of `oversized-result-review` that tracking and copies cost.
 
 ## Requirements
 

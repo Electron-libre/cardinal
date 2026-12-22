@@ -10,11 +10,14 @@
 //! worktree the former `start-issue` left under `<main worktree>/.claude/worktrees/`, then the worktree of the branch
 //! `<name>`, then that branch checked out nowhere. `open` runs from any worktree; `close` too, except from inside the
 //! worktree it would remove (it refuses and names the main worktree, `--force` or not).
+//! `lend <branch>` hands out a worktree of the pool the steering UI reuses, `release <path>` hands it back (ADR 0040, `pool`).
 //! Usage: `cardinal run worktree open foo`, `cardinal run worktree close foo` (`... --force`).
 
 use std::path::{Path, PathBuf};
 
 use crate::git::{run as git, run_ok as git_ok};
+
+mod pool;
 
 /// The main worktree and the branch it has checked out (`None` when detached).
 fn main_worktree(cwd: &Path) -> Result<(PathBuf, Option<String>), String> {
@@ -225,7 +228,15 @@ pub(super) fn merge_state(dir: &Path, head: &str, trunk: &str) -> Merge {
     cardinal_state::merge::merge_state(run, head, trunk)
 }
 
-fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
+/// What `close` and `release` act on once every refusal passed: the main worktree and the target.
+struct Vetted {
+    main: PathBuf,
+    target: Target,
+}
+
+/// The target `arg` designates once the refusals of `close` passed (PAR-6, PAR-7, PAR-10, PAR-11, PAR-21): its work merged
+/// or forced, and, when its directory exists, clean and holding no other worktree.
+fn vet(cwd: &Path, arg: &str, force: bool) -> Result<Vetted, String> {
     let (main, trunk) = main_worktree(cwd)?;
     let all = worktrees(&main)?;
     let target = designate(cwd, &main, &all, arg)?;
@@ -279,29 +290,38 @@ fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
             return Err(format!("git cannot tell whether {} is merged into {trunk} (a revision it cannot resolve, or a git before 2.38 without `merge-tree --write-tree`): pass --force to drop it if its work is on {trunk}; nothing was removed", what()));
         }
     }
-    match &target.dir {
-        // the target alone: a bare `prune` would also drop every other worktree whose directory is gone; a directory
-        // it cannot read (`Err`) is not gone and goes through the checks below, which fail on it
-        Some(dir) if matches!(dir.try_exists(), Ok(false)) => {
-            git(&main, &["worktree", "remove", &dir.to_string_lossy()])?;
+    if let Some(dir) = target.dir.as_ref().filter(|d| !gone(d)) {
+        if !git(dir, &["status", "--porcelain"])?.is_empty() {
+            return Err(format!(
+                "{} has uncommitted changes: nothing was removed",
+                dir.display()
+            ));
         }
-        Some(dir) => {
-            if !git(dir, &["status", "--porcelain"])?.is_empty() {
-                return Err(format!(
-                    "{} has uncommitted changes: nothing was removed",
-                    dir.display()
-                ));
-            }
-            if let Some(inner) = worktrees_inside(&all, dir) {
-                return Err(format!(
-                    "{} holds the worktree {}: remove that one first; nothing was removed",
-                    dir.display(),
-                    inner.display()
-                ));
-            }
-            git(&main, &["worktree", "remove", &dir.to_string_lossy()])?;
+        if let Some(inner) = worktrees_inside(&all, dir) {
+            return Err(format!(
+                "{} holds the worktree {}: remove that one first; nothing was removed",
+                dir.display(),
+                inner.display()
+            ));
         }
-        None => {}
+    }
+    Ok(Vetted { main, target })
+}
+
+/// Whether the directory `dir` is gone; one it cannot read (`Err`) is not, and goes through the checks, which fail on it.
+fn gone(dir: &Path) -> bool {
+    matches!(dir.try_exists(), Ok(false))
+}
+
+fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
+    remove(vet(cwd, arg, force)?)
+}
+
+/// Removes the worktree and the branch `close` vetted.
+fn remove(Vetted { main, target }: Vetted) -> Result<String, String> {
+    if let Some(dir) = &target.dir {
+        // the target alone: a bare `prune` would also drop every other worktree whose directory is gone
+        git(&main, &["worktree", "remove", &dir.to_string_lossy()])?;
     }
     let mut removed = Vec::new();
     if let Some(dir) = &target.dir {
@@ -315,8 +335,7 @@ fn close(cwd: &Path, arg: &str, force: bool) -> Result<String, String> {
     Ok(format!("removed {}", removed.join(" and ")))
 }
 
-const USAGE: &str =
-    "usage: cardinal run worktree open <name> [--path <dir>] [--branch <branch>] | close <name|path> [--force]";
+const USAGE: &str = "usage: cardinal run worktree open <name> [--path <dir>] [--branch <branch>] | close <name|path> [--force] | lend <branch> | release <path> [--force]";
 
 pub(super) fn main(args: &[String]) -> u8 {
     let args: Vec<String> = args.to_vec();
@@ -348,6 +367,11 @@ pub(super) fn main(args: &[String]) -> u8 {
                 Some(n) if !bad => open(Path::new("."), n, path, branch),
                 _ => Err(USAGE.to_string()),
             }
+        }
+        ["lend", branch] => pool::lend(Path::new("."), branch),
+        ["release", target] => pool::release(Path::new("."), target, false),
+        ["release", target, "--force"] | ["release", "--force", target] => {
+            pool::release(Path::new("."), target, true)
         }
         ["close", target] => close(Path::new("."), target, false),
         ["close", target, "--force"] | ["close", "--force", target] => {

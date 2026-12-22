@@ -35,7 +35,7 @@ fn script(path: &Path, body: &str) {
 }
 
 impl Setup {
-    /// The fake `cardinal`: the queue of `QUEUE`; `worktree open <stem>` logs its call, then runs `open`.
+    /// The fake `cardinal`: the queue of `QUEUE`; `worktree lend <stem>` logs its call, then runs `open`.
     fn cardinal(&self, open: &str) -> PathBuf {
         self.cardinal_with(open, QUEUE)
     }
@@ -51,7 +51,7 @@ impl Setup {
         path
     }
 
-    /// A `worktree open` that prints the path of the new worktree.
+    /// A `worktree lend` that prints the path of the new worktree.
     fn opened(&self) -> String {
         let wt = self.root.path().join("repo-b");
         format!(
@@ -112,7 +112,7 @@ fn a_ready_issue_starts_in_a_tab_of_its_worktree() {
     assert_eq!(code, Some(0), "{out}{err}");
     let wt = s.root.path().join("repo-b");
     let expected = format!(
-        "cardinal run worktree open b\nzellij\naction\nnew-tab\n--cwd\n{}\n--name\nb\n--\nclaude\n/issue-workflow issues/b.md\n",
+        "cardinal run worktree lend b\nzellij\naction\nnew-tab\n--cwd\n{}\n--name\nb\n--\nclaude\n/issue-workflow issues/b.md\n",
         wt.display()
     );
     assert_eq!(s.log(), expected);
@@ -159,10 +159,10 @@ fn a_failed_worktree_open_runs_no_zellij() {
     let (code, _, err) = s.ui(&cardinal, Some(&zellij), &["--start", "b"]);
     assert_eq!(code, Some(1));
     assert!(
-        err.contains("worktree open b: exit 1: branch b is already checked out"),
+        err.contains("worktree lend b: exit 1: branch b is already checked out"),
         "{err}"
     );
-    assert_eq!(s.log(), "cardinal run worktree open b\n");
+    assert_eq!(s.log(), "cardinal run worktree lend b\n");
 }
 
 // spec: SUA-5
@@ -242,7 +242,7 @@ fn an_issue_whose_session_ended_resumes_in_the_worktree_of_its_claim() {
         "zellij\naction\nnew-tab\n--cwd\n{}\n--name\nd\n--\nclaude\n/issue-workflow issues/d.md\n",
         wt.display()
     );
-    assert_eq!(s.log(), expected, "no worktree open");
+    assert_eq!(s.log(), expected, "no worktree lend");
     assert!(
         out.contains(&format!("resumed d in {}", wt.display())),
         "{out}"

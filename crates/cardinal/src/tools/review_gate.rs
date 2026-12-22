@@ -1,5 +1,5 @@
-//! `review-gate <mode>`: the code review gate of a commit. Three modes: `record` (`PostToolUse` on `Skill`) stores a marker when the
-//! `code-review` skill ends; `native`, run by the git `pre-commit` hook that `cardinal sync` installs, compares the diff
+//! `review-gate <mode>`: the code review gate of a commit. Three modes: `record` (`PostToolUse` on `Skill`) stores a marker once the
+//! `code-review` skill returned its findings; `native`, run by the git `pre-commit` hook that `cardinal sync` installs, compares the diff
 //! with the marker and fails the commit when the review is missing; `check` (`PreToolUse` on `Bash`) refuses what would
 //! skip that native hook, and a `git add` of every file, which stages personal and unrelated files with the
 //! deliverable (`specs/review-gate.md`, ADR 0005).
@@ -7,10 +7,12 @@
 //! The marker, `claude-code-review.json` in the git directory of the repository (so it is never a file of the
 //! work tree, whatever the ignore rules), holds the `HEAD`, a hash of the diff against `HEAD` (tracked
 //! changes and untracked files, the state an add of everything followed by a commit commits) and the files it covers.
-//! A commit moves `HEAD`, which retires the marker. `code-review` runs forked, so its `PostToolUse` fires when
-//! the review is over, not when the skill loads. Changes made afterwards (the fixes of the review) pass as long
+//! A commit moves `HEAD`, which retires the marker. The `PostToolUse` of `code-review` fires at its launch when it is
+//! loaded in the conversation or runs in the background, and with its findings when an agent called it: only that one
+//! is recorded (ADR 0041). Changes made afterwards (the fixes of the review) pass as long
 //! as they stay in files the review saw. A commit with nothing to commit, an amend of a clean tree
-//! included, one that only touches `issues/` (the work tree, or the index it records), one whose index changes nothing
+//! included, one made while the worktree holds the claim of an issue (`close-issue` then checks the review of the
+//! whole issue, `issue.rs`), one that only touches `issues/` (the work tree, or the index it records), one whose index changes nothing
 //! outside `issues/` but the references `close-issue` rewrote for the issues it moves to `issues/done/` and the
 //! milestones it set `done` (recomputed from the index), and a machine without `git` are not gated; with the feature
 //! `issue-files` off, `issues/` is gated as any other directory (FEA-36). The user waives the
@@ -24,6 +26,13 @@
 //! `core.hooksPath`, so `check` refuses a commit carrying either and any command that sets `core.hooksPath` (`--get`
 //! and the words of a message excepted). It reads the text only: the gate catches mistakes, not deliberate bypasses.
 
+mod issue;
+mod marker;
+
+pub(super) use issue::{record_close, review_of_close, Close};
+
+use marker::{marker_path, names, record, review_of, snapshot, Review};
+
 use super::close_issue;
 use super::shell::{self, GIT_VALUE_OPTIONS};
 
@@ -33,129 +42,15 @@ use std::collections::HashSet;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const REVIEW_SKILL: &str = "code-review";
 /// A commit of files under this directory only (the issues) needs no review, unless the issue files are off.
 const ISSUES_DIR: &str = "issues/";
 /// Created by the user, in the git directory, to waive the review of the next commit; the hook removes it.
 const WAIVER: &str = "claude-review-waived";
+/// How to run a review that counts: the call returns with the findings only from an agent (ADR 0041).
+const SEPARATE_AGENT: &str = "Run it from a separate agent: with the Agent tool, ask one to invoke the code-review skill with that level \
+and target and to return the findings unchanged. Change no file until it returns.";
 /// Stamp of a waiver used in a repository without commit.
 const NO_HEAD: &str = "no-head";
-
-/// What the working tree holds relative to `HEAD`.
-#[derive(Debug, PartialEq)]
-struct Snapshot {
-    head: String,
-    hash: String,
-    files: Vec<String>,
-}
-
-/// The stdout of `git args` in `cwd` fed `stdin`, empty when it fails.
-fn git(cwd: &Path, args: &[&str], stdin: &[u8]) -> Vec<u8> {
-    crate::git::run_stdin(cwd, args, stdin).unwrap_or_default()
-}
-
-/// Names from `-z` output (NUL separated, never quoted by git).
-fn names(bytes: &[u8]) -> Vec<String> {
-    bytes
-        .split(|b| *b == 0)
-        .filter(|n| !n.is_empty())
-        .map(|n| String::from_utf8_lossy(n).into_owned())
-        .collect()
-}
-
-/// The object id `git` gives the content of each untracked file, which it reads itself (`--stdin-paths`: the content
-/// of a large file never goes through this process). `-` stands for what is not a readable file (a directory such as a
-/// nested repository, a dangling link); a name `--stdin-paths` cannot carry (it holds a line break) is hashed on its own.
-fn untracked_hashes(cwd: &Path, names: &[String]) -> Vec<String> {
-    let hash_one = |name: &str| {
-        let out = git(cwd, &["hash-object", "--no-filters", "--", name], b"");
-        String::from_utf8_lossy(&out).trim().to_string()
-    };
-    let hashable = |name: &String| cwd.join(name).metadata().is_ok_and(|m| m.is_file());
-    let batch: Vec<&String> = names
-        .iter()
-        .filter(|n| hashable(n) && !n.contains(['\n', '\r']))
-        .collect();
-    if batch.is_empty() {
-        return names.iter().map(|_| "-".to_string()).collect();
-    }
-    let mut listing = String::new();
-    for name in &batch {
-        listing.push_str(name);
-        listing.push('\n');
-    }
-    let out = git(
-        cwd,
-        &["hash-object", "--no-filters", "--stdin-paths"],
-        listing.as_bytes(),
-    );
-    let mut batched: Vec<String> = String::from_utf8_lossy(&out)
-        .lines()
-        .map(str::to_string)
-        .collect();
-    // a file git could not read stops the batch: hash each one on its own
-    if batched.len() != batch.len() {
-        batched = batch.iter().map(|n| hash_one(n)).collect();
-    }
-    let mut batched = batch
-        .into_iter()
-        .zip(batched)
-        .collect::<std::collections::HashMap<_, _>>();
-    names
-        .iter()
-        .map(|n| {
-            batched
-                .remove(n)
-                .or_else(|| hashable(n).then(|| hash_one(n)))
-                .filter(|h| !h.is_empty())
-                .unwrap_or_else(|| "-".into())
-        })
-        .collect()
-}
-
-fn snapshot(cwd: &Path) -> Snapshot {
-    let head = String::from_utf8_lossy(&git(cwd, &["rev-parse", "-q", "--verify", "HEAD"], b""))
-        .trim()
-        .to_string();
-    // the empty tree stands for HEAD in a repository without commit
-    let base = if head.is_empty() {
-        "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-    } else {
-        "HEAD"
-    };
-    let mut content = git(
-        cwd,
-        &[
-            "diff",
-            base,
-            "--binary",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-        ],
-        b"",
-    );
-    let mut files = names(&git(
-        cwd,
-        &["diff", base, "--name-only", "--no-renames", "-z"],
-        b"",
-    ));
-    let untracked = names(&git(
-        cwd,
-        &["ls-files", "--others", "--exclude-standard", "-z"],
-        b"",
-    ));
-    let hashes = untracked_hashes(cwd, &untracked);
-    for (name, hash) in untracked.iter().zip(hashes) {
-        content.extend(format!("\0{name}\0{hash}\0").into_bytes());
-    }
-    files.extend(untracked);
-    files.sort();
-    let hash = String::from_utf8_lossy(&git(cwd, &["hash-object", "--stdin"], &content))
-        .trim()
-        .to_string();
-    Snapshot { head, hash, files }
-}
 
 /// Global options of `git` that do not take the next word as value.
 const SKIPPED_OPTIONS: [&str; 8] = [
@@ -360,26 +255,11 @@ fn git_file(cwd: &Path, name: &str) -> Option<PathBuf> {
         .map(|path| cwd.join(path))
 }
 
-fn marker_path(cwd: &Path) -> Option<PathBuf> {
-    git_file(cwd, "claude-code-review.json")
-}
-
-fn record(cwd: &Path) -> std::io::Result<()> {
-    let Some(path) = marker_path(cwd) else {
-        return Ok(());
-    };
-    let snap = snapshot(cwd);
-    std::fs::write(
-        path,
-        serde_json::json!({"head": snap.head, "hash": snap.hash, "files": snap.files}).to_string(),
-    )
-}
-
 /// Why the commit must wait for a review, and the waiver the hook could not use, if any.
 struct Refusal {
     why: &'static str,
     /// A waiver that waives nothing because the hook could not use it: its path and what failed (`read`, `stamped`).
-    broken_waiver: Option<(PathBuf, &'static str)>,
+    broken_waiver: Option<BrokenWaiver>,
 }
 
 /// The waiver of the repository as the hook finds it.
@@ -542,25 +422,53 @@ fn waiver(cwd: &Path) -> Waiver {
     }
 }
 
+/// A waiver the hook could not use: its path and what failed (`read`, `stamped`).
+type BrokenWaiver = (PathBuf, &'static str);
+
+/// What stamps a waiver used at `head`.
+fn stamp_of(head: &str) -> &str {
+    if head.is_empty() {
+        NO_HEAD
+    } else {
+        head
+    }
+}
+
+/// Removes the waiver of `cwd` once `HEAD` moved from the commit it was stamped with.
+fn drop_spent_waiver(cwd: &Path, head: &str) {
+    if let Waiver::Text(path, used) = waiver(cwd) {
+        if !used.is_empty() && used != stamp_of(head) {
+            std::fs::remove_file(path).ok();
+        }
+    }
+}
+
+/// Whether the waiver of `cwd` lets the work at `head` through, or the waiver that waives nothing because it cannot be
+/// used. It is spent by a commit, not by a command that may not commit (`--dry-run`, a refusal of another hook or of
+/// git): it is stamped with `HEAD` when it lets one through and dropped once `HEAD` moved.
+fn waived(cwd: &Path, head: &str) -> Result<bool, BrokenWaiver> {
+    drop_spent_waiver(cwd, head);
+    let stamp = stamp_of(head);
+    let broken = |path: PathBuf, failed| (path.canonicalize().unwrap_or(path), failed);
+    match waiver(cwd) {
+        Waiver::Absent => Ok(false),
+        // fail closed: a waiver that cannot be read or stamped could never be spent
+        Waiver::Unreadable(path) => Err(broken(path, "read")),
+        Waiver::Text(_, used) if used == stamp => Ok(true),
+        Waiver::Text(_, used) if !used.is_empty() => Ok(false),
+        Waiver::Text(path, _) => match std::fs::write(&path, stamp) {
+            Ok(()) => Ok(true),
+            Err(_) => Err(broken(path, "stamped")),
+        },
+    }
+}
+
 /// Why the commit must wait for a review, or `None` when the review covers it; `index` is the one git commits, when it
 /// is not the index of the repository.
 fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
     let snap = snapshot(cwd);
     let path = marker_path(cwd)?;
-    // the waiver is spent by a commit, not by a command that may not commit (`--dry-run`, a refusal of another hook
-    // or of git): it is stamped with `HEAD` when it lets a commit through and dropped once `HEAD` moved
-    let stamp = if snap.head.is_empty() {
-        NO_HEAD
-    } else {
-        snap.head.as_str()
-    };
-    let mut waiver = waiver(cwd);
-    if let Waiver::Text(path, used) = &waiver {
-        if !used.is_empty() && used != stamp {
-            std::fs::remove_file(path).ok();
-            waiver = Waiver::Absent;
-        }
-    }
+    drop_spent_waiver(cwd, &snap.head);
     // with the issue files off, `issues/` is a directory like any other (FEA-36)
     let issue_files = !features::is_off(cwd, features::ISSUE_FILES);
     if snap.files.is_empty() || issue_files && snap.files.iter().all(|f| f.starts_with(ISSUES_DIR))
@@ -573,19 +481,17 @@ fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
             return None;
         }
     }
-    // fail closed: a waiver that cannot be read or stamped could never be spent, so the review alone judges the commit
-    let broken_waiver = match waiver {
-        Waiver::Absent => None,
-        Waiver::Unreadable(path) => Some((path, "read")),
-        Waiver::Text(_, used) if used == stamp => return None,
-        Waiver::Text(path, _) => {
-            if std::fs::write(&path, stamp).is_ok() {
-                return None;
-            }
-            Some((path, "stamped"))
-        }
+    // a waiver the hook cannot use waives nothing: the review alone judges the commit
+    let broken_waiver = match waived(cwd, &snap.head) {
+        Ok(true) => return None,
+        Ok(false) => None,
+        Err(broken) => Some(broken),
+    };
+    // the review of a claimed issue is checked when it closes (REV-24, REV-25); a waiver is spent all the same, so none
+    // is left for a later commit or for that close
+    if issue_files && issue::holds_claim(cwd) {
+        return None;
     }
-    .map(|(path, failed)| (path.canonicalize().unwrap_or(path), failed));
     let refused = |why| {
         Some(Refusal {
             why,
@@ -617,12 +523,21 @@ fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
     refused("the diff holds files the last code review never saw")
 }
 
+/// Has the user fix a waiver the gate could not use.
+fn fix_waiver((waiver, failed): &BrokenWaiver) -> String {
+    format!(
+        "The review waiver {} could not be {failed}, so it waives nothing: ask the user to fix that file.",
+        waiver.display()
+    )
+}
+
 /// Tells the agent the commit waits for a review, and to have the user fix a waiver the hook could not use, then exits 2.
 fn refuse(refusal: Refusal) -> ! {
     eprintln!("Refused: {}.", refusal.why);
-    eprintln!("Run /code-review low on the current diff with the Skill tool, fix what it finds, then commit.");
-    if let Some((waiver, failed)) = refusal.broken_waiver {
-        eprintln!("The review waiver {} could not be {failed}, so it waives nothing: ask the user to fix that file.", waiver.display());
+    eprintln!("Run /code-review low on the current diff, fix what it finds, then commit.");
+    eprintln!("{SEPARATE_AGENT}");
+    if let Some(broken) = refusal.broken_waiver {
+        eprintln!("{}", fix_waiver(&broken));
     }
     std::process::exit(2);
 }
@@ -661,19 +576,25 @@ pub(super) fn main(args: &[String]) -> u8 {
     let event: serde_json::Value = serde_json::from_str(&input).unwrap_or_default();
     match mode.as_str() {
         "record" => {
-            let skill = event["tool_input"]["skill"].as_str().unwrap_or_default();
-            let succeeded = event["tool_response"]["success"].as_bool() == Some(true);
-            if skill.rsplit(':').next() == Some(REVIEW_SKILL) && succeeded {
-                let project = std::env::var("CLAUDE_PROJECT_DIR").ok().map(PathBuf::from);
-                let shell_dir = event["cwd"]
-                    .as_str()
-                    .map(PathBuf::from)
-                    .or(project)
-                    .unwrap_or_else(|| ".".into());
-                if let Err(e) = record(&toplevel(&shell_dir)) {
-                    eprintln!("Could not record the code review marker: {e}");
-                    return 1;
+            match review_of(&event) {
+                Review::None => return 0,
+                Review::Unfinished => {
+                    eprintln!("This review does not count for the commit gate: its findings are not returned yet.");
+                    eprintln!("{SEPARATE_AGENT}");
+                    return 2;
                 }
+                Review::Finished => {}
+            }
+            let project = std::env::var("CLAUDE_PROJECT_DIR").ok().map(PathBuf::from);
+            let shell_dir = event["cwd"]
+                .as_str()
+                .map(PathBuf::from)
+                .or(project)
+                .unwrap_or_else(|| ".".into());
+            let args = event["tool_input"]["args"].as_str().unwrap_or_default();
+            if let Err(e) = record(&toplevel(&shell_dir), args) {
+                eprintln!("Could not record the code review marker: {e}");
+                return 1;
             }
         }
         "check" => {

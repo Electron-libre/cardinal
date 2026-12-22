@@ -101,23 +101,14 @@ is the record of the requirements; `## Decisions` doesn't copy them.
 4. **Docs**: run `skill:update-docs` (it covers the specs). An architectural decision also gets its ADR in
    `docs/adr/` (template in `docs/adr/README.md`), and the diagrams of the `architecture` document of
    `.claude/cardinal.toml` follow a changed flow.
-5. **Review (mandatory)**: run `cardinal run project-check`; when `cardinal run deliverable-size` exits 1, cut the
+5. **Check (mandatory)**: run `cardinal run project-check`; when `cardinal run deliverable-size` exits 1, cut the
    deliverable first; when `cardinal run file-size` lists a file, split it in this deliverable or say why not in the
-   summary of step 6. Then **invoke `/code-review low <target>` with the Skill tool**, `<target>` the line
-   `cardinal run review-target` prints (always name the level; it refuses an untracked file: mark it with the
-   `git add -N` it prints), and wait for its findings; reread the docs you changed. Fix the findings on the
-   deliverable's own change, or say why one is not fixed. A finding outside the requirements of the deliverable
-   is not fixed in this deliverable: it becomes an issue (`skill:create-issue`) only when a real case shows it (a real input, a run, a report of the user)
-   or its cost is measured; otherwise it is listed `not filed: <why>` with the findings of step 6. Re-run
-   `cardinal run project-check` after the fixes. The `pre-commit` hook refuses a commit whose diff holds a file the
-   last review never saw, so write the tracking and the summary of steps 6 and 7 in the issue **before** the review,
-   all but the signature of step 7 (a diff under `issues/` only, or a close by `close-issue`, needs no review). Only
-   the user can waive the review: "Review waiver".
+   summary of step 6. Reread the docs you changed. No code review here: the whole issue gets one before it closes
+   (step 4), and the `pre-commit` hook lets the commits of an issue claimed and still open through.
 6. **Human review (STOP, except in autonomous mode)**: show one line `done` (what changed, not the diff), a table
-   `check | result` (tests, lint, specs, docs, code review), one line `red:` opening with the ids its tests trace,
+   `check | result` (tests, lint, specs, docs), one line `red:` opening with the ids its tests trace,
    then the failure message the test of step 3.2 gave before the code (`red: ABC-3, ABC-4: <failure>`; `none` for a
-   deliverable with no test), then the line `Code review: <n> findings` (`Code review: no findings` if clean) with
-   what was done about each, then the lists `not verified` and `decisions needed`, empty when nothing applies. Wait for the user's validation; don't commit
+   deliverable with no test), then the lists `not verified` and `decisions needed`, empty when nothing applies. Wait for the user's validation; don't commit
    before it. In autonomous mode, write this summary in the issue and go on.
 7. **Track**: tick the deliverable in `# Tracking`, ending its line with `(validated by <name> <<email>> on
    <YYYY-MM-DD>)` for the person who validated it at step 6, or `(autonomous)`, and note decisions or follow-ups.
@@ -126,11 +117,24 @@ is the record of the requirements; `## Decisions` doesn't copy them.
    unrelated or personal files such as `settings.local.json`) and report the hash. If the user wants to commit
    themselves, output just the message.
 
-Then move to the next deliverable (autonomous mode: chain into it), never without saying so if the user asked to stop. After the last deliverable, run
-`skill:update-docs` on `<base>..HEAD` (the base commit of `## Decisions`), then invoke `/code-review high <target>`
-once, `<target>` the line `cardinal run review-target <base>` prints; the docs edits and the review fixes are one
-more deliverable, steps 3.2 to 3.8 with their own `low` review; a `high` finding outside the requirements of the
-issue follows the rule of step 3.5.
+Then move to the next deliverable (autonomous mode: chain into it), never without saying so if the user asked to stop.
+
+## 4. Review the issue
+
+After the last deliverable, run `skill:update-docs` on `<base>..HEAD` (the base commit of `## Decisions`) and commit its
+edits, then have the whole issue reviewed **once, by an agent that did not write it**: called by this session,
+`/code-review` returns before the review is over, and the gate does not count it (ADR 0041).
+
+1. `<target>` is the line `cardinal run review-target <base>` prints (it refuses an untracked file: mark it with the
+   `git add -N` it prints).
+2. Start one agent with the Agent tool; its prompt asks it to invoke the `code-review` skill with the Skill tool and
+   the args `high <target>`, to edit nothing and to return the findings unchanged. Change no file until it returns.
+3. Fix the findings on the change of the issue, or say why one is not fixed. A finding outside the requirements of the
+   issue is not fixed here: it becomes an issue (`skill:create-issue`) only when a real case shows it (a real input, a
+   run, a report of the user) or its cost is measured; otherwise it is listed `not filed: <why>`.
+4. Write in the issue the line `Code review: <n> findings` (`Code review: no findings` if clean) with what was done
+   about each. The fixes are one more deliverable, steps 3.2 to 3.8, with no second review unless they add a file the
+   review never saw (`close-issue` names it). Only the user can waive the review: "Review waiver".
 
 ## Autonomous mode
 
@@ -139,7 +143,7 @@ in `## Decisions`, so it survives a `/clear`. The user can switch it at any time
 
 - **Lifted**: step 3.6 stops and the wait before step 3.8: write the 3.6 summary in the issue, commit locally and
   chain into the next deliverable.
-- **Never lifted**: the reviews and their checks, the stop of step 2; no push, deletion or history rewrite unasked
+- **Never lifted**: the checks of step 3.5, the review of step 4, the stop of step 2; no push, deletion or history rewrite unasked
   (the `rebase-issue` of "Merge back" is asked by the agreement to close).
 - **Stops the chain**: a blocking question, a decision the summary needs from the user, a review finding you can't
   settle, a failing check you can't fix (never commit or build on a red base). After the last deliverable, give a

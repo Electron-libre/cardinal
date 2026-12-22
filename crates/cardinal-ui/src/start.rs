@@ -1,5 +1,5 @@
 //! The start of an issue session (SUA-1, SUA-5, SUA-10; a background session in that mode, SUB-1): in a zellij session, a ready issue nothing takes gets its
-//! worktree (`cardinal run worktree open <stem>`) and a zellij tab named after its stem, running an interactive
+//! worktree of the pool (`cardinal run worktree lend <stem>`, PAR-22) and a zellij tab named after its stem, running an interactive
 //! `claude` that hands `issues/<stem>.md` to `issue-workflow`. An issue whose `working` claim names a session that
 //! ended is resumed instead: the tab opens in the worktree of the claim, and the new session takes the claim back
 //! (CLM-2). Each step runs only once the one before succeeded.
@@ -62,10 +62,10 @@ fn resumable(root: &Path, stem: &str, w: String) -> Result<String, String> {
     Ok(w)
 }
 
-/// Opens the worktree of `stem` with `cardinal run worktree open`: its path.
+/// Takes a worktree of the pool for `stem` with `cardinal run worktree lend`: its path.
 fn open_worktree(root: &Path, stem: &str) -> Result<String, String> {
-    let open = format!("worktree open {stem}");
-    let args = ["run", "worktree", "open", stem];
+    let open = format!("worktree lend {stem}");
+    let args = ["run", "worktree", "lend", stem];
     let (out, err, code) = source::run(&open, &source::cardinal(), &args, root)?;
     if code != 0 {
         return Err(source::failure(&open, code, &err));

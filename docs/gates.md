@@ -16,32 +16,39 @@ sequenceDiagram
   participant A as agent
   participant CC as Claude Code
   participant G as git
-  A->>CC: /code-review low (Skill)
-  CC->>CC: PostToolUse: review-gate record<br/>marker = HEAD, tree hash, files seen
+  A->>CC: a separate agent runs /code-review low (Skill)
+  CC->>CC: PostToolUse, once the findings are back:<br/>review-gate record, marker = HEAD, tree hash, files seen
   A->>CC: Bash: git commit
   CC->>CC: PreToolUse: review-gate check<br/>refuses --no-verify, -n, core.hooksPath, git add -A
   CC->>G: git commit
   G->>G: pre-commit: review-gate native
-  alt a file of the diff the review never saw
+  alt no claimed issue, and a file of the diff the review never saw
     G-->>A: exit 2: run /code-review low
-  else reviewed, waived, issues/ only, or a close
+  else a claimed issue (reviewed at its close), reviewed, waived, issues/ only, or a close
     G-->>A: commit made
   end
 ```
 
 - **record** writes `claude-code-review.json` in the git directory, never in the work tree: the `HEAD`, a hash of the
-  working tree against `HEAD` (tracked changes and untracked files) and the files it covers. It does not parse the
-  review text. `code-review` runs forked, so the hook fires when the review ends.
+  working tree against `HEAD` (tracked changes and untracked files) and the files it covers. It also
+  holds the commit the review started from and the files changed since (REV-26). It does not parse the review text. The
+  call of `code-review` returns before the review is over when the skill is loaded in the conversation or runs in the
+  background: such a review does not count, and the hook tells the agent to run it from a separate agent, where the
+  call returns with the findings (REV-23, REV-27, [ADR 0041](adr/0041-an-issue-is-reviewed-once-by-a-separate-agent.md)).
 - **native** recomputes that snapshot and refuses when the marker is missing, older than the last commit, or the diff
-  holds a file the review never saw (REV-9, REV-10); a fix to a reviewed file passes, documentation is reviewed like
+  holds a file the review never saw (REV-9, REV-10). While the worktree holds the claim of an issue, a commit waits for
+  no review: `close-issue` checks the one of the whole issue (REV-24), once its `Base commit` is set and on the branch of its claim; a fix to a reviewed file passes, documentation is reviewed like
   code, and the temporary index of `git commit -a` (`GIT_INDEX_FILE`) is ignored so the snapshot is the one `record`
   took. Each linked worktree has its own marker and waiver (REV-11, REV-15). The commit of a close passes unreviewed
   when, outside `issues/`, its index holds only the references `close-issue` rewrites for the moves it records and
   any of the milestones it sets `done`, recomputed from the index (REV-20). With the feature `issue-files` off, `issues/` passes unreviewed in no
   case: a project tracking its issues elsewhere may hold its own code there (FEA-36).
+- **close-issue** refuses an issue while the files changed since its `Base commit:`, outside `issues/`, hold one the last
+  review never saw, or that review started after that base or ended before it (REV-25). A review that closed an issue covers the others
+  of its queue, and nothing written since (REV-29). An issue with no validated plan, or nothing changed, needs none (REV-28).
 - **check** reads a command only for what would skip the git hook (REV-12): a native hook does not run under
   `--no-verify` or `-n`, nor once `core.hooksPath` points elsewhere. A commit made by another tool is out of reach.
-- **Waiver**: only the user waives the next commit, with `cardinal run waive-review` or its alias `just waive-review`
+- **Waiver**: only the user waives the next commit, or the close made before it, with `cardinal run waive-review` or its alias `just waive-review`
   (it creates `claude-review-waived` at `git rev-parse --git-path`, REV-17; it refuses with `review-gate` off,
   REV-22). The managed deny rules make Claude Code refuse the agent both forms, which the allow rule
   `Bash(cardinal run *)` would otherwise approve, and an edit of the file (REV-19); they match the command the agent

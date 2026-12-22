@@ -116,7 +116,7 @@ impl Project {
 
     /// The fake `zellij`, listing the panes of the file `panes`, a close sending `SIGHUP` to the session; the fake
     /// `cardinal`, whose `rebase-issue` refuses a dirty worktree or a live lock (RBI-4), then rebases or meets a
-    /// conflict, and whose `project-check`, `check` and `worktree close` pass.
+    /// conflict, and whose `project-check`, `check` and `worktree release` pass.
     fn fakes(&self, conflict: bool) {
         let log = self.log.display();
         executable(
@@ -139,7 +139,7 @@ impl Project {
         executable(
             &self.path("cardinal"),
             &format!(
-                "#!/bin/sh\ncase \"$1 $2\" in\n  'run rebase-issue') echo \"rebase-issue $3\" >> '{log}'\n    [ -n \"$(git -C '{ws}' status --porcelain)\" ] && {{ echo 'worktree {ws} has uncommitted changes or untracked files' >&2; exit 1; }}\n    pid=$(sed -n 's/^pid //p' '{lock}' 2>/dev/null); [ -n \"$pid\" ] && kill -0 \"$pid\" 2>/dev/null && {{ echo 'session s1 works in {ws}' >&2; exit 1; }}\n    {rebase} ;;\n  'run project-check') exit 0 ;;\n  'run worktree') echo \"worktree close $4\" >> '{log}'; exit 0 ;;\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"local\",\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"local\",\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run roadmap') echo '{{\"version\":1,\"milestones\":[]}}'; exit 0 ;;\n  'check ') echo check >> '{log}'; [ -f '{failing}' ] && {{ echo 'check failed' >&2; exit 1; }}; exit 0 ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
+                "#!/bin/sh\ncase \"$1 $2\" in\n  'run rebase-issue') echo \"rebase-issue $3\" >> '{log}'\n    [ -n \"$(git -C '{ws}' status --porcelain)\" ] && {{ echo 'worktree {ws} has uncommitted changes or untracked files' >&2; exit 1; }}\n    pid=$(sed -n 's/^pid //p' '{lock}' 2>/dev/null); [ -n \"$pid\" ] && kill -0 \"$pid\" 2>/dev/null && {{ echo 'session s1 works in {ws}' >&2; exit 1; }}\n    {rebase} ;;\n  'run project-check') exit 0 ;;\n  'run worktree') echo \"worktree $3 $4\" >> '{log}'; exit 0 ;;\n  'run next-issue') if git cat-file -e trunk:issues/done/foo.md 2>/dev/null; then printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"local\",\"issues\":[{BAR}]}}'; else printf '%s\\n' '{{\"version\":1,\"next\":\"bar\",\"merge_back\":\"local\",\"issues\":[{BAR},{FOO}]}}'; fi; exit 0 ;;\n  'run roadmap') echo '{{\"version\":1,\"milestones\":[]}}'; exit 0 ;;\n  'check ') echo check >> '{log}'; [ -f '{failing}' ] && {{ echo 'check failed' >&2; exit 1; }}; exit 0 ;;\nesac\necho \"bad call: $*\" >&2; exit 9\n",
                 lock = lock.display(),
                 failing = self.path("check-fails").display(),
             ),
@@ -254,7 +254,7 @@ fn a_waiting_session_ends_with_its_tab_before_the_rebase_then_the_end_closes_the
     assert!(out.contains("ended foo"), "{out}");
     assert!(
         p.log()
-            .ends_with(&format!("worktree close {}\n", p.ws.display())),
+            .ends_with(&format!("worktree release {}\n", p.ws.display())),
         "{}",
         p.log()
     );

@@ -90,8 +90,8 @@ screen comes back when the program exits.
 
 ### 3. Start an issue
 
-Select a `ready` issue nothing takes and press `s`. The screen opens a worktree for it next to the main one (`cardinal
-run worktree open <stem>`, on a branch `<stem>`), then a zellij tab named after it running
+Select a `ready` issue nothing takes and press `s`. The screen takes a worktree of its pool for it, next to the main one
+(`cardinal run worktree lend <stem>`: `<main worktree>-1`…, on a branch `<stem>`), then a zellij tab named after it running
 `claude "/issue-workflow issues/<stem>.md"`. The status line says `started <stem> in <worktree>`, and the issue now
 shows its branch and `tab`.
 
@@ -227,7 +227,7 @@ Each action runs from a shell too, the project of the current directory, exit 1 
 |---|---|
 | `start needs zellij: run cardinal-ui in a zellij session` (or `release`, `prioritize`, `audit`, `cut`) | run the screen inside zellij |
 | `.claude/cardinal.local.toml: …` and exit 1 | fix the `ui_sessions` or the syntax of that file in the main worktree |
-| `claude --bg: exit 1: Workspace not trusted…` | run `claude` once in the main worktree and accept the prompt; the worktree just opened stays, remove it (`cardinal run worktree close <path>`) before `s` again |
+| `claude --bg: exit 1: Workspace not trusted…` | run `claude` once in the main worktree and accept the prompt; the worktree just lent stays on its branch: hand it back (`cardinal run worktree release <path>`) before `s` again |
 | `<stem>: session asleep: claude attach <id>` | run that command: the session goes on there |
 | a panel holds the error of a tool, or a `version` other than 1 | the project is pinned to a revision without `--json`: `cardinal update` |
 | `limits unknown` on the worktrees | set the `statusLine` of the user settings ([Install](#install)), then let a session answer once |
@@ -308,11 +308,12 @@ rests on the heading of a milestone `roadmap` lists, where `s` and `f` act on no
 `next-issue` offers, and `n` selects it again from anywhere, the worktrees panel included (`n: no issue is ready to
 start` when it offers none).
 
-A ready issue nothing takes gets its worktree (`cardinal run worktree open <stem>`, at `<main worktree>-<stem>` on a
-branch `<stem>`) and a zellij tab named after it, running `claude "/issue-workflow issues/<stem>.md"`; the session
+A ready issue nothing takes gets a worktree of the pool (`cardinal run worktree lend <stem>`: the first free one of
+`<main worktree>-1` to `<main worktree>-<n>`, `n` the `worktree_pool` of `[project]`, 3 by default, else the next one
+opened; on a branch `<stem>` cut from the trunk, ADR 0040) and a zellij tab named after it, running `claude "/issue-workflow issues/<stem>.md"`; the session
 claims the issue at step 0 of `issue-workflow` and its validation stops stay in Claude Code. A ready issue whose claim
 names a session that ended (quit, crashed) is resumed instead: the tab opens in the worktree of the claim, with no
-`worktree open`, and the new session takes the claim back; when `git worktree list` no longer lists that worktree,
+`worktree lend`, and the new session takes the claim back; when `git worktree list` no longer lists that worktree,
 nothing starts and the status line names `cardinal run issue-claim --release <stem>`, which frees the claim; nor does
 it start while a live session holds the lock of that worktree. The status line says what started or why nothing did
 (outside zellij, an issue taken or not ready, the failed step). `cardinal-ui --start <stem>` does the same from a shell
@@ -399,8 +400,9 @@ the issue is never ended: the rebase is refused while it runs. `--print` rebases
 Once the trunk holds the close of an issue, the UI ends what the issue left: `f` does it right after a merge whose
 `cardinal check` passed; for an issue merged by hand, `e` on its worktree (`Tab` moves the selection to the worktrees
 panel, the arrows within it; `s` and `f` act on the queue), or `cardinal-ui --end <stem>`, does it alone. From any
-other worktree of the project, it ends the session of the linked worktree on the branch `<stem>` and its tab, then the
-worktree and the branch (`cardinal run worktree close <path>`, run in the main worktree); after `f`, the worktree of
+other worktree of the project, it ends the session of the linked worktree on the branch `<stem>` and its tab, then hands the
+worktree back (`cardinal run worktree release <path>`, run in the main worktree): a worktree of the pool is detached
+at the trunk for the next issue and its branch deleted, any other removed with its branch; after `f`, the worktree of
 the branch of the claim.
 
 In a zellij session, the tab named `<stem>` whose pane runs `claude /issue-workflow issues/<stem>.md` (the one `s`
@@ -416,7 +418,7 @@ merged, by the rule of `worktree close`), git cannot tell whether it is merged, 
 worktree is locked by `git worktree lock` (its directory gone or not), has uncommitted changes or untracked files,
 holds another worktree (one under an ignored directory, which `git status` does not list), the UI runs inside it, or
 its session is at work (it runs and does not wait for the user). A worktree whose directory was removed by hand skips
-the checks that run in it (its session is still read from the lock its git directory keeps), and `worktree close`
+the checks that run in it (its session is still read from the lock its git directory keeps), and `worktree release`
 removes it and its branch, leaving the other worktrees whose directory is gone. A step that fails stops the end and
 names what the steps before it did.
 

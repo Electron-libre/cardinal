@@ -160,7 +160,7 @@ pub struct Worktree {
     pub session: Option<Session>,
     /// Whether it is a linked worktree whose branch has its close on the trunk (STU-23).
     pub merged: bool,
-    /// Locked by `git worktree lock`, which `worktree close` refuses (SUE-3).
+    /// Locked by `git worktree lock`, which `worktree release` refuses (SUE-3).
     pub locked: bool,
 }
 
@@ -267,7 +267,7 @@ pub fn is_ancestor(dir: &Path, ancestor: &str, descendant: &str) -> Result<bool,
 }
 
 /// Whether the revision `head` is merged into the revision `trunk` in the repository of `dir`, by the rule of
-/// `worktree close` (PAR-6): an ancestor, a rebase or a squash (SUE-3).
+/// `worktree release` (PAR-6): an ancestor, a rebase or a squash (SUE-3).
 pub fn merge_state(dir: &Path, head: &str, trunk: &str) -> cardinal_state::merge::Merge {
     let answer = |args: &[&str]| {
         git_run(dir, args).map_or((None, String::new()), |(out, _, code)| (Some(code), out))

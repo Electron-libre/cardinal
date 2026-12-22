@@ -210,6 +210,17 @@ fn writes_commit_message(call: &Call, worktree: Option<&Path>) -> bool {
     false
 }
 
+/// Whether `call` runs a code review: the skill itself, or an agent asked to run it, whose `Skill` call is in the
+/// transcript of that agent (BRE-5).
+fn runs_review(call: &Call) -> bool {
+    let text = |key: &str| call.input[key].as_str().unwrap_or_default();
+    match call.name.as_str() {
+        "Skill" => text("skill").ends_with("code-review"),
+        "Agent" => text("prompt").contains("code-review"),
+        _ => false,
+    }
+}
+
 /// Whether an `Edit` or `Write` call proposes a plan: it puts `Plan: proposed` in a file under `issues/` (BRE-8).
 fn proposes_plan(call: &Call, relative: Option<&str>) -> bool {
     relative.is_some_and(|r| r.starts_with("issues/"))
@@ -423,13 +434,7 @@ impl Verdict {
                     let before = self.findings.len();
                     match call.name.as_str() {
                         "Bash" => self.check_shell(call, blocked, context, &mut refused),
-                        "Skill"
-                            if call.input["skill"]
-                                .as_str()
-                                .is_some_and(|s| s.ends_with("code-review")) =>
-                        {
-                            refused = false;
-                        }
+                        _ if runs_review(call) => refused = false,
                         _ => {
                             self.check_edit(call, blocked, context, main, &mut plan_proposed);
                         }

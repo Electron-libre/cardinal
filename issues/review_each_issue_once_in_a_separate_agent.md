@@ -61,3 +61,45 @@ ask the user first.
 * The refusals of `review-gate check` (`--no-verify`, `git add -A`) prove useful and stay: `git add -A` was refused 104
   times in the desktop sessions.
 * Never create the waiver of the review to test the gate.
+
+# Tracking
+
+Plan: validated by Cedric Brancourt <cedric.brancourt@gmail.com> on 2026-12-22
+
+## Understanding
+One `high` review of the whole issue, run by a separate agent, replaces the `low` ones of the deliverables; the gate
+counts it only when it returned its findings, and checks it at the close of the issue. Out of scope: the milestone
+mode, the slimming of `issue-workflow`, the review of a pull request beyond how it is launched.
+
+## Plan
+1. [x] Record a finished review only: `record` reads the result in the event, keeps the base of the review, and tells
+   the agent how to review when it does not count; the marker moves to `review_gate/marker.rs`, since
+   `review_gate.rs` is near its size limit; `rule-breaches` accepts a review run from an agent. ~400 lines; verified by
+   `tests/review_gate.rs` and `tests/rule_breaches.rs`; makes true REV-10, REV-23, REV-26, REV-27, BRE-5. (autonomous)
+2. [ ] Move the check to the close of the issue: `native` lets the commits of a claimed issue through, `close-issue`
+   refuses an issue not reviewed. ~450 lines; verified by `tests/review_gate_native.rs`, `tests/close_issue.rs` (over
+   its size limit: the new tests go to `tests/review_gate_issue.rs`); makes true REV-9, REV-24, REV-25, REV-28, REV-H1, REV-H2.
+3. [ ] Rewrite the skills and the docs: `issue-workflow`, `release`, `review-pull-request` and `merge-pull-request`
+   launch the review from an agent, no `low` review per deliverable; `docs/gates.md`, `docs/workflow.md`,
+   `docs/usage.md`, `docs/tutorial.md`, `docs/architecture.md`, `README.md`, the synced copies. ~400 lines; verified by
+   `tests/skills.rs` and `cardinal check`, then by the review of this issue, run the new way in the desktop app.
+
+## Decisions
+- Mode: autonomous
+- Question 1: a. An issue is checked at its close, any other commit at the commit
+- Base commit: ff97140c097c337d681830e99dff7deb6caef914
+- Measured on 2026-12-22 in the desktop app (2.1.354): a `Skill` call of `code-review` in the main session returns in
+  about 50 ms with no `status`; from the terminal (2.1.332, 2.1.335) it returns `forked` with `background: true`. The
+  marker is then written before the review.
+- Measured the same day: an agent asked for `/code-review high` on a past commit got a fork of its own, 42 tool calls,
+  5 min 22 s, one finding. The marker was written when the findings came back, not at the launch.
+- The finding of that test (an idle pool worktree no longer lent once the trunk is rewritten) is not filed: no real
+  case, it fails safe and follows PAR-22.
+
+## Reviews
+1. Record a finished review only. `project-check` green, REV-24, REV-25 and REV-28 left to the second deliverable.
+   red: REV-23, REV-27, REV-10, REV-26, BRE-5: the inline call exited 0 instead of 2, the refusal named no separate
+   agent, the marker had no base, the commit after an agent's review was a breach.
+   Code review: 1 finding, run by a separate agent: a file changed while the review runs passes as reviewed. Fixed by
+   the message (change no file until it returns) and a non-goal; a second hook at the launch would cost a call on every
+   skill for a mistake the instruction avoids.

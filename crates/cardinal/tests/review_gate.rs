@@ -373,7 +373,11 @@ fn bash_calls(hook: &Path, command: &str) -> Option<Vec<String>> {
 
 /// A command that is not a commit costs no `git` call: the hook runs on every command of the agent.
 fn cheap_checks(hook: &Path) -> Vec<(&'static str, bool)> {
-    let skill = |name: &str| serde_json::json!({"tool_name": "Skill", "tool_input": {"skill": name}, "tool_response": {"success": true}});
+    let skill = |name: &str| {
+        let mut event = review_event(Path::new("."), name, "low");
+        event.as_object_mut().unwrap().remove("cwd");
+        event
+    };
     vec![
         (
             "a command that is not a commit runs no git",
@@ -421,7 +425,7 @@ fn streaming_checks(hook: &Path) -> Vec<(&'static str, bool)> {
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    let event = serde_json::json!({"tool_name": "Skill", "cwd": root, "tool_input": {"skill": "code-review"}, "tool_response": {"success": true}});
+    let event = review_event(&root, "code-review", "low");
     let mut child = Command::new(hook)
         .args(["tool", "review-gate", "record"])
         .env("PATH", path)
@@ -674,6 +678,7 @@ fn review_gate() {
     fs::write(project.join("f.txt"), "z\n").unwrap();
     run(&hook, "record", &project, &failed_review);
     check("does not record a failed review", judged(&project) == 2);
+    fs::remove_file(project.join("f.txt")).unwrap();
 
     for (name, ok) in issues_only_checks(&hook, &project)
         .into_iter()

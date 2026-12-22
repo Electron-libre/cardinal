@@ -16,8 +16,8 @@ sequenceDiagram
   participant A as agent
   participant CC as Claude Code
   participant G as git
-  A->>CC: /code-review low (Skill)
-  CC->>CC: PostToolUse: review-gate record<br/>marker = HEAD, tree hash, files seen
+  A->>CC: a separate agent runs /code-review low (Skill)
+  CC->>CC: PostToolUse, once the findings are back:<br/>review-gate record, marker = HEAD, tree hash, files seen
   A->>CC: Bash: git commit
   CC->>CC: PreToolUse: review-gate check<br/>refuses --no-verify, -n, core.hooksPath, git add -A
   CC->>G: git commit
@@ -30,8 +30,11 @@ sequenceDiagram
 ```
 
 - **record** writes `claude-code-review.json` in the git directory, never in the work tree: the `HEAD`, a hash of the
-  working tree against `HEAD` (tracked changes and untracked files) and the files it covers. It does not parse the
-  review text. `code-review` runs forked, so the hook fires when the review ends.
+  working tree against `HEAD` (tracked changes and untracked files) and the files it covers. It also
+  holds the commit the review started from and the files changed since (REV-26). It does not parse the review text. The
+  call of `code-review` returns before the review is over when the skill is loaded in the conversation or runs in the
+  background: such a review does not count, and the hook tells the agent to run it from a separate agent, where the
+  call returns with the findings (REV-23, REV-27, [ADR 0041](adr/0041-an-issue-is-reviewed-once-by-a-separate-agent.md)).
 - **native** recomputes that snapshot and refuses when the marker is missing, older than the last commit, or the diff
   holds a file the review never saw (REV-9, REV-10); a fix to a reviewed file passes, documentation is reviewed like
   code, and the temporary index of `git commit -a` (`GIT_INDEX_FILE`) is ignored so the snapshot is the one `record`

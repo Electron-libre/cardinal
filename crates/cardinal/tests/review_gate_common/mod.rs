@@ -30,10 +30,21 @@ pub fn run(hook: &Path, mode: &str, project: &Path, event: &serde_json::Value) -
     )
 }
 
+/// The event of a `Skill` call that returned what `skill` found, as an agent gets it.
+pub fn review_event(project: &Path, skill: &str, args: &str) -> serde_json::Value {
+    serde_json::json!({
+        "tool_name": "Skill", "cwd": project, "tool_input": {"skill": skill, "args": args},
+        "tool_response": {"success": true, "commandName": skill, "status": "forked", "agentId": "a1", "result": "[]"}
+    })
+}
+
 pub fn review_done(hook: &Path, project: &Path, skill: &str) {
-    let event = serde_json::json!({
-        "tool_name": "Skill", "cwd": project, "tool_input": {"skill": skill}, "tool_response": {"success": true}
-    });
+    review_of(hook, project, skill, "low");
+}
+
+/// Records a finished review of `skill` run with `args`.
+pub fn review_of(hook: &Path, project: &Path, skill: &str, args: &str) {
+    let event = review_event(project, skill, args);
     assert_eq!(run(hook, "record", project, &event).0, 0);
 }
 

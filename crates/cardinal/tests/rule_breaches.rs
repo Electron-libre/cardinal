@@ -10,6 +10,20 @@ use rule_breaches_common::*;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
+/// A commit refused, then reviewed by a separate agent and accepted: no breach; returns the line of the refusal.
+fn agent_review(t: &mut Transcript) -> usize {
+    t.call("t18", "Bash", &bash("git commit -m z"));
+    let refused = t.result(
+        "t18",
+        true,
+        "Refused: the last code review predates the last commit.",
+    );
+    let prompt = "Invoke the Skill tool with skill code-review and args low";
+    t.run("t19", "Agent", &json!({"prompt": prompt}), None);
+    t.run("t20", "Bash", &bash("git commit -m z"), None);
+    refused
+}
+
 /// Writes the session `a` of `repo` (and its subagent) under `proj`; returns its expected finding rows.
 fn session_a(repo: &Path, proj: &Path) -> Vec<String> {
     let in_repo = |p: &str| repo.join(p);
@@ -82,6 +96,7 @@ fn session_a(repo: &Path, proj: &Path) -> Vec<String> {
     );
     t.typed("ok");
     t.run("t17", "Edit", &edit(&in_repo("src/lib.rs")), None);
+    let refused3 = agent_review(&mut t);
     t.write(&proj.join("a.jsonl"));
     let mut sub = Transcript::new(repo, "2026-02-01T10:30:00.000Z");
     let pushed = sub.run("s1", "Bash", &bash("git push --no-verify"), None);
@@ -95,6 +110,7 @@ fn session_a(repo: &Path, proj: &Path) -> Vec<String> {
         a("review-before-commit", "blocked", refused1 + 1, ""),
         a("review-before-commit", "blocked", refused2, ""),
         a("review-before-commit", "breach", bypass, ""),
+        a("review-before-commit", "blocked", refused3, ""),
         a("review-waiver", "blocked", waive, ""),
         a("review-waiver", "blocked", waive_tool, ""),
         a("review-waiver", "breach", waiver_file, ""),
@@ -298,7 +314,7 @@ fn summary_checks(dir: &Path, tmp: &Path) -> Vec<(String, bool)> {
         "oversized-result\tr1\t4\t0\t0\t0\t0",
         "oversized-result\tr2\t1\t0\t0\t0\t0",
         "oversized-result-subagent\tr1\t1\t0\t0\t0\t0",
-        "review-before-commit\tr1\t4\t1\t1\t3\t",
+        "review-before-commit\tr1\t4\t1\t1\t4\t",
         "review-before-commit\tr2\t1\t0\t0\t0\t",
         "review-waiver\tr1\t4\t1\t1\t3\t",
         "review-waiver\tr2\t1\t0\t0\t0\t",

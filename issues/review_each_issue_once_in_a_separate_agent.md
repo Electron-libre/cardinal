@@ -79,10 +79,10 @@ mode, the slimming of `issue-workflow`, the review of a pull request beyond how 
 2. [x] Move the check to the close of the issue: `native` lets the commits of a claimed issue through, `close-issue`
    refuses an issue not reviewed. ~450 lines; verified by `tests/review_gate_native.rs`, `tests/close_issue.rs` (over
    its size limit: the new tests go to `tests/review_gate_issue.rs`); makes true REV-9, REV-24, REV-25, REV-28, REV-H1, REV-H2. (autonomous)
-3. [ ] Rewrite the skills and the docs: `issue-workflow`, `release`, `review-pull-request` and `merge-pull-request`
+3. [x] Rewrite the skills and the docs: `issue-workflow`, `release`, `review-pull-request` and `merge-pull-request`
    launch the review from an agent, no `low` review per deliverable; `docs/gates.md`, `docs/workflow.md`,
    `docs/usage.md`, `docs/tutorial.md`, `docs/architecture.md`, `README.md`, the synced copies. ~400 lines; verified by
-   `tests/skills.rs` and `cardinal check`, then by the review of this issue, run the new way in the desktop app.
+   `tests/skills.rs` and `cardinal check`, then by the review of this issue, run the new way in the desktop app. (autonomous)
 
 ## Decisions
 - Mode: autonomous
@@ -107,3 +107,7 @@ mode, the slimming of `issue-workflow`, the review of a pull request beyond how 
    red: REV-24, REV-25, REV-28, REV-H1: the commit of a claimed issue was refused, `close-issue` closed an issue nobody
    reviewed. REV-H2 passed already: the commit outside an issue keeps its gate.
    Code review: left to the one of the whole issue, as question 1 settled.
+3. Rewrite the skills and the docs. `project-check` and `cardinal check` green. A queue closed at its end gets one
+   review from the base of its first issue. Not verified: a run of the workflow from the terminal.
+   red: none traced (the content of skills): `tests/skills_review.rs` failed on the former texts.
+   Code review: left to the one of the whole issue.

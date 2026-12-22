@@ -60,7 +60,7 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "release",
-        "`/code-review low",
+        "`low <target>`",
         "the changelog section is reviewed before its commit, as the gate asks",
     ),
     (
@@ -80,7 +80,7 @@ const REQUIRED_PASSAGES: &[(&str, &str, &str)] = &[
     ),
     (
         "review-pull-request",
-        "`/code-review medium",
+        "`medium <number>`",
         "the pull request is reviewed as a whole (ADR 0038)",
     ),
     (

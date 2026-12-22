@@ -235,7 +235,7 @@ splits the file or says why not, and `prioritize-issues` proposes a restructurin
 `':(top,exclude,literal)<path>'` for `issues/`, `.claude/cardinal.lock` and each managed file it lists, so the
 reviewers diff the code, tests, specs and docs and not the issue tracking nor the managed copies. It refuses an
 untracked file outside those paths, which `git diff` would leave out, printing the `git add -N` that marks it
-intent-to-add. The commit gate still records the whole diff as reviewed.
+intent-to-add. The gate still records the whole diff as reviewed.
 
 ## Releases
 

@@ -1,6 +1,6 @@
 # 0041. An issue is reviewed once, by a separate agent
 
-Status: Proposed
+Status: Accepted
 Date: 2026-12-22
 
 ## Context

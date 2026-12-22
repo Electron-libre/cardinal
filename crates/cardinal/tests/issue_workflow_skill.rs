@@ -60,8 +60,8 @@ const ALWAYS_READ: &[(&str, &str)] = &[
         "a correction outside the questions table is applied too",
     ),
     (
-        "is not fixed in this deliverable",
-        "a finding outside the deliverable does not grow its scope",
+        "is not fixed here",
+        "a finding outside the issue does not grow its scope",
     ),
     (
         "if the user asked to stop",

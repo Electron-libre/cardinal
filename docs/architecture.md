@@ -168,13 +168,13 @@ nothing: it only names a commit a consumer can pin (`cardinal update --rev v0.2.
 | `SessionStart` | | `session-scratch start` | exports as `TMPDIR` to the `Bash` commands of the session (`CLAUDE_ENV_FILE`) the scratchpad Claude Code names in its input (`scratchpad_dir`, made again when missing), else a `<tmp>/claude-scratch-<session id>/` it creates (`claude -p` has no scratchpad), and removes the directories and marked scratchpads of the sessions dead and unchanged for a day | [`session-scratch.md`](../specs/session-scratch.md) |
 | `SessionEnd` | | `workspace-lock release` | releases the lock of the session | [`workspace-lock.md`](../specs/workspace-lock.md) WSL-6 |
 | `SessionEnd` | | `session-scratch end` | removes the scratch directory, or the scratchpad it exported, of the session, unless it holds `cardinal-keep` | [`session-scratch.md`](../specs/session-scratch.md) SCR-2 |
-| `PostToolUse` | `Skill` | `review-gate record` | records what the code review saw | [`review-gate.md`](../specs/review-gate.md) |
+| `PostToolUse` | `Skill` | `review-gate record` | records what the code review saw, once it returned its findings | [`review-gate.md`](../specs/review-gate.md) REV-23 |
 | `PostToolUse` | `Edit\|Write` | `format-code` | formats an edited file with the project's format command, else `cargo fmt` the project of an edited `.rs` file | [`format-hook.md`](../specs/format-hook.md) |
 | `Stop` | | `lint-gate` | blocks the end of a turn while the project's lint (else clippy) reports a problem | [`lint-gate.md`](../specs/lint-gate.md) |
 | `Stop` | | `language-hint` | sends the agent back once when its last reply is not in the `user_language`, judged as rule `user-language` of `rule-breaches` (`tools/language.rs`) | [`language-hint.md`](../specs/language-hint.md) |
 | `Stop`, `Notification` | | `session-wait wait` | marks the worktree as waiting for the user (`cardinal-waiting` of its git directory: session, since, reason), for `cardinal-ui` | [`session-wait.md`](../specs/session-wait.md) |
 | `UserPromptSubmit`, `PostToolUse`, `PostToolUseFailure`, `SessionEnd` | | `session-wait work` | removes the wait mark of the session, but on the event of a subagent | [`session-wait.md`](../specs/session-wait.md) SWT-2 |
-| git `pre-commit` | | `review-gate native` | refuses a commit whose diff the review never saw | [`review-gate.md`](../specs/review-gate.md) REV-9 |
+| git `pre-commit` | | `review-gate native` | refuses a commit outside a claimed issue whose diff the review never saw | [`review-gate.md`](../specs/review-gate.md) REV-9, REV-24 |
 
 How each works: [gates.md](gates.md). `format-code`, `lint-gate`, `language-hint`, `read-hint`, `update-notice`, the `review-gate` hooks, the
 three `workspace-lock` hooks, the two `session-scratch` hooks and the `session-wait` hooks are also features of `features.toml` a project turns off with `disabled` (FEA-16,
@@ -368,8 +368,8 @@ Everything a check prints is read by the agent and billed as tokens, every turn 
 
 The model is the other lever, and the shared settings deliberately do not choose it: it depends on the user's plan
 and the project. The setup that costs least for `issue-workflow` is a strong model where judgment matters (steps 1
-and 2, and the final `high` review) and a cheaper one for the mechanical part (step 3: test, code, docs, the `low`
-review, the commit). Switch with `/model` after the plan is validated; `/model opusplan` does not fit, since plan mode
+and 2, and the review of step 4) and a cheaper one for the mechanical part (step 3: test, code, docs,
+the commit). Switch with `/model` after the plan is validated; `/model opusplan` does not fit, since plan mode
 is read-only and step 1 writes the issue. Forked skills and sub-agents follow the session model unless the user sets
 `CLAUDE_CODE_SUBAGENT_MODEL` in their own settings. An advisor (`/advisor`) is the same split within a turn: a cheaper
 executor consults a stronger model at the moments the skill names (section "Advisor"). `cardinal-report --by setup`

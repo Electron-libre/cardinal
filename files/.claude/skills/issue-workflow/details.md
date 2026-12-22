@@ -60,7 +60,7 @@ the installed `cardinal`, and one it refuses blocks every command, the install i
 
 ## Review waiver
 
-Only the user can waive the review of step 3.5, with `cardinal run waive-review`: it creates the waiver of the current
+Only the user can waive the review of step 4, with `cardinal run waive-review`: it creates the waiver of the current
 worktree (also in a linked worktree, where the waiver is per worktree). Never create that file nor run that tool
 yourself. Deny rules of `.claude/settings.json` refuse it, its `just` alias and an edit of the file; naming them (commit
 message, `grep`) is fine.
@@ -115,8 +115,8 @@ On a branch other than the trunk, once the user agreed to close the issue:
    agreement to close is the go for it. It prints `already holds` when the trunk is an ancestor of the branch; it
    rebases an unpushed branch another merged issue left behind, settling the lines both sides only added (the lists
    of the roadmap). When it rebased, run `cardinal run close-issue --relink`: a milestone whose last issues closed on
-   this branch and on the merged one is set `done` (`milestone <name> done in <document>`); commit it on its own,
-   after its `low` review. Then run `cardinal run project-check` and `cardinal check` again, and fix what fails in a
+   this branch and on the merged one is set `done` (`milestone <name> done in <document>`); commit it on its own. Then
+   run `cardinal run project-check` and `cardinal check` again, and fix what fails in a
    commit of its own before going on. When it refuses (a pushed branch, a conflict it names, aborted), stop and
    report its line: the conflict is settled with the user. Then stop and print the merge for the user to run in the
    main worktree, `git merge --ff-only <branch>` (or the key `f` of `cardinal-ui` on the issue); never run it yourself
@@ -168,13 +168,14 @@ A queue holds 3 issues at most, the number the user gave if smaller.
    reorder). Ask also whether to close each issue as soon as it is done (recommended: `delivered-quality` then counts
    the work of each issue apart; else one close request at the end). The stop is grouped, never lifted. Apply the
    answers and sign each plan as step 2 says; a dropped issue keeps `Plan: proposed`, loses its own `Queue:` line and leaves those of the others.
-   Then commit the issue files and the spec and ADR drafts of the whole queue in one commit, after its `low` review,
-   so no draft of a later issue sits in the diff of an earlier one. That commit is the base of the queue: the last one
+   Then commit the issue files and the spec and ADR drafts of the whole queue in one commit, so
+   no draft of a later issue sits in the diff of an earlier one. That commit is the base of the queue: the last one
    that changed the `Queue:` line (`git log -1 --format=%H -G '^- Queue:' -- issues/<stem>.md`). Free the claim of a dropped issue last: read it (`git cat-file -p
    refs/cardinal/claims/<stem>`) and, only when it names your session, delete it by compare-and-swap (`git
    update-ref -d refs/cardinal/claims/<stem> <value read>`).
-4. **Chain**: steps 3.1 to 3.8 of each issue in the mode recorded for it, its `high` review included; the end of an
-   issue gives no final summary nor close request (step 7 does), and closes it at once when the user agreed to.
+4. **Chain**: steps 3.1 to 3.8 of each issue in the mode recorded for it, then its review (step 4) and
+   its close at once when the user agreed to it; else one review after the last issue, from the base of the first one,
+   covers them all. The end of an issue gives no final summary nor close request (step 7 does).
    Before the next issue, check that `cardinal run project-check` is green, the commits of the issue are in `git log` and its
    `# Tracking` is ticked.
 5. **Stale plan check**, before each issue after the first: cross the files of `git diff --name-only <base of the

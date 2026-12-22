@@ -41,14 +41,14 @@ flowchart TD
   gather --> red["3.2 Test first: it fails<br/>for the right reason"]
   red --> green["3.3 Implement, refactor"]
   green --> docs["3.4 Docs: update-docs"]
-  docs --> review["3.5 cardinal run project-check +<br/>/code-review low"]
+  docs --> review["3.5 Check:<br/>cardinal run project-check"]
   review --> human[["3.6 STOP: the user validates<br/>(lifted in autonomous mode)"]]
   human --> track["3.7 Tick the plan line:<br/>validated by NAME, or autonomous"]
   track --> commit["3.8 Commit: commit-message,<br/>Validated-by trailer if validated"]
   commit -->|next deliverable| gather
   commit -->|last one| issuedocs["update-docs<br/>on base..HEAD"]
-  issuedocs --> high["/code-review high<br/>on base..HEAD"]
-  high -->|"docs edits or findings:<br/>one more deliverable, from 3.2"| red
+  issuedocs --> high["4. A separate agent runs<br/>/code-review high on base..HEAD"]
+  high -->|"findings:<br/>one more deliverable, from 3.2"| red
   high -->|clean| ask[["Ask: close the issue?"]]
 ```
 
@@ -68,7 +68,7 @@ flowchart TD
   or a split first); `cardinal run file-size` lists at step 3.5 the files the deliverable grew over it, split then or
   explained; `skill:prioritize-issues` proposes a restructuring issue for the largest files `file-size --all` lists.
 - **Review target**: `cardinal run review-target` gives `/code-review` its target, the diff without `issues/` nor the
-  managed copies of `.claude/cardinal.lock`, for the `low` review of a deliverable and the `high` one of the issue;
+  managed copies of `.claude/cardinal.lock`, for the `high` review of the issue and the `low` one of a commit outside one;
   `bytes_per_session:oversized-result-review` in `cardinal-report` measures the effect.
 - **Specs**: when the issue changes what a capability does, in a project that has `specs/README.md` (the feature
   `specs` on), `skill:write-spec` writes its requirements at step 1 and the tests of step 3.2 carry their
@@ -81,8 +81,10 @@ flowchart TD
 - **Docs over the issue**: after the last deliverable, `update-docs` reads the user pages and the `architecture`
   document the issue touched whole, so the patches of each deliverable add up to a consistent page;
   `doc_lines_per_spec_line` in `cardinal-report` measures the effect.
-- **Gates**: a commit fails while its diff holds a file the last review never saw; only the user can waive it, with
-  `cardinal run waive-review` ([gates](gates.md#the-review-gate)).
+- **One review per issue**: an agent that did not write the code runs it once, before the close; `close-issue` refuses
+  an issue it does not cover ([ADR 0041](adr/0041-an-issue-is-reviewed-once-by-a-separate-agent.md)).
+- **Gates**: a commit outside an issue fails while its diff holds a file the last review never saw; only the user can
+  waive a review, with `cardinal run waive-review` ([gates](gates.md#the-review-gate)).
 
 ## Parallel issues
 

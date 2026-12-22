@@ -24,14 +24,15 @@ Then `git fetch`. When the host holds commits the local branch lacks (pushed fro
 
 ## 2. Review
 
-Invoke `/code-review medium <number>` with the Skill tool and wait for its findings. For each one on the change of the
+Start one agent with the Agent tool, asked to invoke the `code-review` skill with the args `medium <number>`, to edit
+nothing and to return the findings unchanged; wait for it, changing no file. For each one on the change of the
 pull request: fix it, or say why not. A finding outside the pull request becomes an issue (`skill:create-issue`, or the
 project's tracker when it turned that skill off) only when a real case shows it; otherwise list it `not filed: <why>` in the report. A finding you cannot settle is a stop.
 
-Commit the fixes on the branch as any change of the project: `cardinal run project-check`, then `/code-review low
-<target>` with `<target>` the line `cardinal run review-target` prints (the commit gate refuses an unreviewed diff),
-then a message from `skill:commit-message`. Push with `git push`: never a force push, never a rebase or an amend of
-the pushed branch.
+Commit the fixes on the branch as any change of the project: `cardinal run project-check`, then, when
+the commit gate asks for it (no issue is claimed or awaits its merge here), a review of the fixes by an agent started
+the same way, with the args `low <target>`, `<target>` the line `cardinal run review-target` prints, then a message
+from `skill:commit-message`. Push with `git push`: never a force push, never a rebase or an amend of the pushed branch.
 
 ## 3. Report
 

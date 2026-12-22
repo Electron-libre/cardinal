@@ -21,7 +21,7 @@ fn every_review_a_skill_asks_for_runs_in_a_separate_agent() {
         ("review-pull-request", "`medium <number>`"),
     ] {
         let text = text(skill, "SKILL.md");
-        for passage in ["one agent with the Agent tool", "findings unchanged", args] {
+        for passage in ["one agent with the Agent tool", "unchanged", args] {
             assert!(text.contains(passage), "{skill} lacks {passage}");
         }
         assert!(
@@ -43,6 +43,7 @@ fn an_issue_is_reviewed_once_not_per_deliverable() {
         "Change no file until it returns",
         "No code review here",
         "from the base of the first one",
+        "no review: start the agent again",
     ] {
         assert!(workflow.contains(passage), "missing: {passage}");
     }

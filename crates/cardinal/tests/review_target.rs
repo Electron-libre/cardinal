@@ -54,10 +54,12 @@ fn ex(path: &str) -> String {
     format!("':(top,exclude,literal){path}'")
 }
 
-/// The paths `git diff --name-only <line>` names, run by a shell in `dir`, as the reviewer runs it.
+/// The paths the command `line` shows the changes of, run by a shell in `dir`, as the reviewer runs it.
 fn diffed(dir: &Path, line: &str) -> String {
+    assert!(line.starts_with("git diff "), "{line}");
+    let names = line.replacen("git diff", "git diff --name-only", 1);
     let out = Command::new("sh")
-        .args(["-c", &format!("git diff --name-only {line}")])
+        .args(["-c", &names])
         .current_dir(dir)
         .output()
         .unwrap();
@@ -73,7 +75,7 @@ fn prints_the_base_without_the_issues_the_lock_and_the_managed_files() {
     assert_eq!(
         stdout,
         format!(
-            "'HEAD' -- ':/' {} {} {} {}\n",
+            "git diff 'HEAD' -- ':/' {} {} {} {}\n",
             ex("issues"),
             ex(".claude/cardinal.lock"),
             ex(".claude/rules/a.md"),
@@ -88,7 +90,10 @@ fn prints_the_working_tree_against_head_with_no_argument() {
     let dir = repo(&[]);
     let (code, stdout, _) = target(dir.path(), &[]);
     assert_eq!(code, Some(0));
-    assert_eq!(stdout, format!("'HEAD' -- ':/' {}\n", ex("issues")));
+    assert_eq!(
+        stdout,
+        format!("git diff 'HEAD' -- ':/' {}\n", ex("issues"))
+    );
 }
 
 // spec: RVT-1, RVT-3, RVT-H1
@@ -146,7 +151,10 @@ fn quotes_a_base_a_shell_would_expand() {
     for base in ["b@{0}", "HEAD^{commit}", "HEAD~0"] {
         git(dir.path(), &["branch", "-f", "b"]);
         let (_, stdout, _) = target(dir.path(), &[base]);
-        assert!(stdout.starts_with(&format!("'{base}' -- ")), "{stdout}");
+        assert!(
+            stdout.starts_with(&format!("git diff '{base}' -- ")),
+            "{stdout}"
+        );
     }
 }
 
@@ -191,7 +199,7 @@ fn keeps_the_issues_when_the_issue_files_are_off() {
     assert_eq!(
         stdout,
         format!(
-            "'HEAD' -- ':/' {} {} {}\n",
+            "git diff 'HEAD' -- ':/' {} {} {}\n",
             ex(".claude/cardinal.lock"),
             ex(".claude/rules/a.md"),
             ex("AGENTS.md")

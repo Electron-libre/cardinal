@@ -1,7 +1,7 @@
 //! The target `skill:issue-workflow` hands to `/code-review`: the diff of a deliverable, or of a whole issue, without
 //! the issue files, the lock nor the managed copies of `.claude/cardinal.lock`.
-//! Usage: `cardinal run review-target [<base>]`: the working tree against `<base>` (RVT-1), `HEAD` with no argument
-//! (RVT-2), followed by the exclusions of RVT-3, every word quoted for a shell (RVT-5); exits 3 on an error or when an
+//! Usage: `cardinal run review-target [<base>]`: the command `git diff <base> -- ...`, the working tree against `<base>`
+//! (RVT-1), `HEAD` with no argument (RVT-2), with the exclusions of RVT-3, every word quoted for a shell (RVT-5); exits 3 on an error or when an
 //! untracked file would escape the diff, printing nothing (RVT-4, RVT-6).
 
 use std::path::Path;
@@ -29,7 +29,8 @@ pub fn main(args: &[String]) -> u8 {
     }
 }
 
-/// The line of the target: the revision, then `--` and one quoted pathspec per word.
+/// The line of the target: `git diff`, the revision, then `--` and one quoted pathspec per word. A line that starts with
+/// the revision was read as that commit alone in 14 of 749 reviews, which then read none of the change.
 fn target(base: Option<&str>) -> Result<String, String> {
     if let Some(option) = base.filter(|b| b.starts_with('-')) {
         // git would read it as one of its options (RVT-4)
@@ -74,7 +75,7 @@ fn target(base: Option<&str>) -> Result<String, String> {
     let words = std::iter::once(quoted(base))
         .chain(std::iter::once("--".to_string()))
         .chain(pathspecs.iter().map(|p| quoted(p)));
-    Ok(words.collect::<Vec<_>>().join(" "))
+    Ok(format!("git diff {}", words.collect::<Vec<_>>().join(" ")))
 }
 
 /// `word` in single quotes, a `'` of it written `'\''` (RVT-5).

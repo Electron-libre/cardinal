@@ -26,7 +26,7 @@ native one. The gates catch the mistakes of a cooperative agent, not deliberate 
 
 ### Contract
 
-- **REV-26** (deterministic) The marker must hold the commit the review started from and the files changed since it (the work tree against it, untracked files included): the commit the word before `--` in the `args` of the `Skill` call resolves to (quoted or not, as `review-target` prints it), or `HEAD` when no `--` follows a word that resolves to a commit.
+- **REV-26** (deterministic) The marker must hold the commit the review started from and the files changed since it (the work tree against it, untracked files included): the commit `<base>` resolves to when the `args` of the `Skill` call hold the words `git diff <base> --` (`<base>` quoted or not, as `review-target` prints it), else `HEAD`.
 - **REV-1** (deterministic) withdrawn: the native hook judges the repository git resolved (REV-9); the command text is no longer read for it.
 - **REV-2** (deterministic) withdrawn: see REV-1.
 - **REV-3** (deterministic) withdrawn: see REV-1.
@@ -67,7 +67,7 @@ native one. The gates catch the mistakes of a cooperative agent, not deliberate 
 - (REV-29) Given a document the close of an issue rewrote, when the next issue edits it, then `close-issue` refuses that issue until its own review; given a file of the user left untracked through both closes, then both close.
 - (REV-24) Given a claimed issue with no base yet, or a commit made on another branch of its worktree, then the commit waits for its own review.
 - (REV-24) Given an issue closed on its branch (`merge pending`), when the agent commits a fix there, then the commit waits for its own review.
-- (REV-26) Given the args `high 'abc123' -- ':/'`, then the marker starts from the commit `abc123`; given `low`, or `high abc123` (a review of that commit alone), then from `HEAD`.
+- (REV-26) Given the args `high git diff 'abc123' -- ':/'`, then the marker starts from the commit `abc123`; given `low`, `high abc123` or `high 'abc123' -- ':/'` (both can be read as that commit alone), then from `HEAD`.
 - (REV-9) Given a commit whose repository the command text does not name readably, when that repository holds an unreviewed change, then the native hook refuses it, since git resolved the repository.
 - (REV-9) Given a modified file nobody reviewed, when only an issue file is staged and committed (`git add issues/x.md` then `git commit`, or `git commit -- issues/x.md`), then the native hook lets it through; `git commit -a` is still refused.
 - (REV-20) Given `issues/foo.md` moved to `issues/done/foo.md` by `close-issue` and `ROADMAP.md` rewritten by it, when both are staged and committed with no review, then the native hook lets the commit through; with `ROADMAP.md` also setting `done` the milestone whose last open issue was `foo` (CLS-8), it passes too; with `ROADMAP.md` also setting `done` a milestone that does not list `foo` and whose issues are all closed, it passes too, and with only one of the two put back to `in issues`; with `ROADMAP.md` setting `done` a milestone that still lists an open issue or lists no issue, or one rewritten link next to an edited word, it is refused.

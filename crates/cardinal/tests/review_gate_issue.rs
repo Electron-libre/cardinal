@@ -65,7 +65,7 @@ fn deliver(dir: &Path, name: &str) {
 
 /// Records a finished review of everything since `base`.
 fn review_from(dir: &Path, base: &str) {
-    let args = format!("high '{base}' -- ':/'");
+    let args = format!("high git diff '{base}' -- ':/'");
     review_of(hook(), dir, "code-review", &args);
 }
 
@@ -105,7 +105,7 @@ fn an_issue_is_reviewed_once_as_a_whole_before_it_closes() {
         hook(),
         dir,
         "code-review",
-        &format!("high '{base}' -- ':/'"),
+        &format!("high git diff '{base}' -- ':/'"),
     );
     let (code, text) = close(dir, "foo");
     assert_eq!(code, 0, "{text}");

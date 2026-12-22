@@ -122,13 +122,13 @@ Then move to the next deliverable (autonomous mode: chain into it), never withou
 ## 4. Review the issue
 
 After the last deliverable, run `skill:update-docs` on `<base>..HEAD` (the base commit of `## Decisions`) and commit its
-edits, then have the whole issue reviewed **once, by an agent that did not write it**: called by this session,
-`/code-review` returns before the review is over, and the gate does not count it (ADR 0041).
+edits, then have the whole issue reviewed **once, by an agent that did not write it**: the gate counts no
+`/code-review` this session calls itself (ADR 0041).
 
-1. `<target>` is the line `cardinal run review-target <base>` prints (it refuses an untracked file: mark it with the
-   `git add -N` it prints).
+1. `<target>` is the whole line `cardinal run review-target <base>` prints, `git diff` included.
 2. Start one agent with the Agent tool; its prompt asks it to invoke the `code-review` skill with the Skill tool and
-   the args `high <target>`, to edit nothing and to return the findings unchanged. Change no file until it returns.
+   the args `high <target>`, to edit nothing and to return its answer unchanged. Change no file until it
+   returns. An answer that says its scope is empty, or a commit alone, is no review: start the agent again.
 3. Fix the findings on the change of the issue, or say why one is not fixed. A finding outside the requirements of the
    issue is not fixed here: it becomes an issue (`skill:create-issue`) only when a real case shows it (a real input, a
    run, a report of the user) or its cost is measured; otherwise it is listed `not filed: <why>`.

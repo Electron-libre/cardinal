@@ -41,7 +41,7 @@ the local `HEAD` means someone pushed meanwhile: stop.
   `--skip` a commit. That rebase commits without the review gate: the review below covers each resolution. A conflict
   whose intent you cannot tell is a stop: `git rebase --abort` and report its files. Once rebased, run `cardinal run
   project-check`, then have an agent run `/code-review medium <target>` as step 2 of `skill:review-pull-request` says, `<target>` the
-  line `cardinal run review-target <upstream>` prints; commit its fixes through the review gate as step 2 of `skill:review-pull-request` says. The
+  whole line `cardinal run review-target <upstream>` prints; commit its fixes through the review gate as step 2 of `skill:review-pull-request` says. The
   request to merge, or to rebase, is the go to replace the pushed branch, with no question, when `git rebase` stopped
   on no conflict and the review left nothing to fix. Otherwise (a conflict `git rebase` stopped on and you resolved,
   whatever the file, or a fix of a finding), first ask the user through the question tool to replace the pushed

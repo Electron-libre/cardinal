@@ -91,20 +91,21 @@ fn the_marker_holds_the_base_of_the_review_and_the_files_since() {
     let head = commit_of(project, "HEAD");
     let cases = [
         (
-            format!("high '{first}' -- ':/'"),
+            format!("high git diff '{first}' -- ':/'"),
             &first,
             vec!["b.txt", "c.txt"],
         ),
         (
-            format!("high --fix {first} -- :/"),
+            format!("high --fix the change of: git diff {first} -- :/"),
             &first,
             vec!["b.txt", "c.txt"],
         ),
-        // a commit alone is not the base of what follows it
+        // both can be read as the commit alone, which is not the base of what follows it
         (format!("high {first}"), &head, vec!["c.txt"]),
+        (format!("high '{first}' -- ':/'"), &head, vec!["c.txt"]),
         ("low".to_string(), &head, vec!["c.txt"]),
         (
-            "low no-such-revision -- :/".to_string(),
+            "low git diff no-such-revision -- :/".to_string(),
             &head,
             vec!["c.txt"],
         ),

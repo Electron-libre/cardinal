@@ -48,7 +48,7 @@ then runs the `release_version_command` when the project names one; it commits n
 
 Run `cardinal run review-target`; when it refuses the files `release` created (a first `CHANGELOG.md` or
 `roadmap_archive`), mark them intent-to-add with the `git add -N` it prints and run it again. Start one agent with the Agent tool, asked to
-invoke the `code-review` skill with the args `low <target>`, `<target>` the line it prints, and to return the findings
+invoke the `code-review` skill with the args `low <target>`, `<target>` the whole line it prints, and to return the findings
 unchanged; change no file until it returns (the commit gate counts no other review, and refuses files none saw). Fix the findings on the section, or say why not.
 Then commit the files `release` changed, with the message `skill:commit-message` validates (in a Conventional Commits
 project: `chore: release v<version>`).

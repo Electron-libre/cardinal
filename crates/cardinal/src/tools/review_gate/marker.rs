@@ -153,13 +153,16 @@ pub(super) fn review_of(event: &serde_json::Value) -> Review {
     }
 }
 
-/// The commit the review of `args` started from, when its target is a line of `review-target`: the word before `--`,
-/// quoted or not. Any other target (a commit reviewed alone, a pull request, a path) names no base.
+/// The commit the review of `args` started from, when its target is a line of `review-target`: the `<base>`, quoted or
+/// not, of `git diff <base> --`. Any other target (a pull request, a path, a commit, which `<base> --` alone can be read
+/// as) names no base.
 fn base_of(cwd: &Path, args: &str) -> Option<String> {
     let words: Vec<&str> = args.split_whitespace().collect();
     let end = words.iter().position(|w| *w == "--")?;
-    let word = words[..end].last()?.trim_matches(['\'', '"']);
-    commit_of(cwd, word)
+    let [.., "git", "diff", base] = words[..end] else {
+        return None;
+    };
+    commit_of(cwd, base.trim_matches(['\'', '"']))
 }
 
 /// The commit `revision` names, if any.

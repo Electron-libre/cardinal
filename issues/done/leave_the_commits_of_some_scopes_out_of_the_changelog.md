@@ -65,3 +65,7 @@ done: `release <version>` leaves the scopes of `changelog_hidden_scopes` out of 
 red: REL-18, REL-H3: left `["### Added", "- add a page", "### Fixed", "- repair a menu", "- repair a save"]`, right
 `["### Fixed", "- repair a save"]`; REL-19: no warning; REL-20: exit 0.
 not verified: none. decisions needed: none.
+
+Code review: no findings. Three runs by separate agents: the line of `review-target` was read as the commit `7f93e110`
+itself (empty scope); `7f93e110..HEAD` was reviewed but recorded from `HEAD`; the last one named the command
+`git diff '7f93e110' -- …`, which the marker records from the base. The skill does not print the scope it read.

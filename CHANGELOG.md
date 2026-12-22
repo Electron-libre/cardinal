@@ -4,6 +4,22 @@ The notable changes of each version, newest first ([Keep a Changelog](https://ke
 [Semantic Versioning](https://semver.org/)). Each section is written by `cardinal run release <version>` from the commits,
 then reread before the release is committed.
 
+## [7.1.0] - 2026-12-22
+
+### Added
+
+- lend a worktree of a bounded pool to a branch
+- release a worktree of the pool back to the trunk
+- start and end the issues in the pool of worktrees
+- check the review of an issue when it closes
+- have each issue reviewed once by a separate agent
+- leave the hidden scopes out of the changelog
+
+### Fixed
+
+- count a review only once it returned its findings
+- print the target of a review as a command
+
 ## [7.0.0] - 2026-12-07
 
 ### Breaking

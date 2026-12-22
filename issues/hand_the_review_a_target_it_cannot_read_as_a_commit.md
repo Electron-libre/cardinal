@@ -1,0 +1,62 @@
+---
+priority: medium
+why: 'A review that read nothing passes the gate as a clean one, but it was seen on one issue only and its frequency is not measured.'
+---
+# Hand the review a target it cannot read as a commit
+
+# Goal
+The line `cardinal run review-target <base>` prints (`'<base>' -- ':/' <exclusions>`) means "the work tree against
+`<base>`". Handed to `/code-review` as step 4 of `skill:issue-workflow` asks, it can be read as "the commit `<base>`".
+The review then covers none of the issue and returns no finding, while the gate records it as started from `<base>`
+with every changed file seen, so `close-issue` accepts it. The outcome: the target can only be read as the diff
+against `<base>`, and a review that read another scope, or an empty one, is noticed before the issue closes.
+
+# Findings
+Review of the issue `leave_the_commits_of_some_scopes_out_of_the_changelog` on 2026-12-22 (base `7f93e110`, change
+`9b72fa65`: 10 files, 9 of them outside `issues/`), three runs by separate agents:
+
+| Args of `code-review` | What it reviewed | What the marker recorded |
+|---|---|---|
+| `high '7f93e110' -- ':/' <exclusions>` (the line as printed) | the commit `7f93e110` itself, which only adds a file under the excluded `issues/`: it said the scope was empty and returned no finding | not noted; by REV-26, the base `7f93e110` and every file changed since |
+| `high 7f93e110..HEAD` | the range | the base `HEAD` and no file seen: a range does not resolve to a commit, so `close-issue` would refuse (REV-25) |
+| `high the change shown by the command: git diff '7f93e110' -- ...` | not stated by the review; no finding | the base `7f93e110` and every file seen |
+
+* The first run is the dangerous one: only its text told that it had read nothing. The second fails safe.
+* `record` keeps the base from the `args` and the files from git (`base_of` and `record` in `marker.rs`); it reads of
+  the response only that a `result` text exists (REV-23), never what the review covered.
+* Not measured: how often the printed line is misread, and whether past reviews with no finding were.
+* `skill:review-pull-request`, `skill:merge-pull-request` and `skill:release` hand the same line over. With no
+  argument it starts with `'HEAD'`, which could be read as the last commit; not observed.
+
+# Approach
+Measure first: look in the transcripts for the `code-review` calls whose args are a line of `review-target`, and count
+those that reviewed the commit instead of the diff. Then, candidates (they can be combined):
+
+1. `review-target` prints a line that names the command, such as `the change shown by: git diff '<base>' -- ...`.
+   `base_of` already takes the word before `--`, so the marker needs no change (third run). The line is then no longer
+   the bare arguments of `git diff`: RVT-1, RVT-2, RVT-5 and RVT-H1 change.
+2. The skills keep the printed line as it is and put the wording around it in the prompt of the agent. No code
+   changes, but the four skills must each say it.
+3. The prompt asks the agent to return, with the findings, the scope it read (the command it ran and the number of
+   files); the session compares it with the diff and runs the review again when it is empty or another one. This
+   covers the misreadings the wording does not prevent, but rests on the session, not on the gate.
+
+Recommended: 1 with 3. Check it by a review of an issue whose base commit only touches `issues/`, the case that failed.
+
+# Specs
+* `specs/review-target.md`: amends RVT-1, RVT-2, RVT-5 and the scenarios that quote the line (candidate 1).
+* `specs/review-gate.md`: REV-26 and its scenario quote the args; the rule should hold as it is, to be proved with the
+  new line.
+
+# Resources
+* `crates/cardinal/src/tools/review_target.rs`, `crates/cardinal/tests/review_target.rs`
+* `crates/cardinal/src/tools/review_gate/marker.rs` (`base_of`, `record`), `crates/cardinal/tests/review_gate_issue.rs`
+* `files/.claude/skills/issue-workflow/SKILL.md` (step 4) and the skills `review-pull-request`, `merge-pull-request`
+  and `release`
+* `docs/adr/0041-an-issue-is-reviewed-once-by-a-separate-agent.md`
+
+# Hints
+* Don't hand a range (`<base>..HEAD`): the marker does not record it from the base, and it leaves the uncommitted
+  edits out.
+* The word right before `--` must stay the base, quoted or not: anything between them makes the marker fall back to
+  `HEAD`.

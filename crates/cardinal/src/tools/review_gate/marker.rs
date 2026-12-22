@@ -28,10 +28,10 @@ pub(super) fn names(bytes: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// The object id `git` gives the content of each untracked file, which it reads itself (`--stdin-paths`: the content
+/// The object id `git` gives the content of each file of the work tree, which it reads itself (`--stdin-paths`: the content
 /// of a large file never goes through this process). `-` stands for what is not a readable file (a directory such as a
 /// nested repository, a dangling link); a name `--stdin-paths` cannot carry (it holds a line break) is hashed on its own.
-fn untracked_hashes(cwd: &Path, names: &[String]) -> Vec<String> {
+pub(super) fn content_hashes(cwd: &Path, names: &[String]) -> Vec<String> {
     let hash_one = |name: &str| {
         let out = git(cwd, &["hash-object", "--no-filters", "--", name], b"");
         String::from_utf8_lossy(&out).trim().to_string()
@@ -78,19 +78,13 @@ fn untracked_hashes(cwd: &Path, names: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The files of the work tree that differ from `base`, then the untracked ones.
-pub(super) fn changed_since(cwd: &Path, base: &str) -> (Vec<String>, Vec<String>) {
-    let tracked = names(&git(
-        cwd,
-        &["diff", base, "--name-only", "--no-renames", "-z"],
-        b"",
-    ));
-    let untracked = names(&git(
-        cwd,
-        &["ls-files", "--others", "--exclude-standard", "-z"],
-        b"",
-    ));
-    (tracked, untracked)
+/// The files of the work tree that differ from `base`, then the untracked ones; `None` when git fails, which must not
+/// pass for no change.
+pub(super) fn changed_since(cwd: &Path, base: &str) -> Option<(Vec<String>, Vec<String>)> {
+    let read = |args: &[&str]| crate::git::run_stdin(cwd, args, b"").ok();
+    let tracked = read(&["diff", base, "--name-only", "--no-renames", "-z"])?;
+    let untracked = read(&["ls-files", "--others", "--exclude-standard", "-z"])?;
+    Some((names(&tracked), names(&untracked)))
 }
 
 pub(super) fn snapshot(cwd: &Path) -> Snapshot {
@@ -115,8 +109,8 @@ pub(super) fn snapshot(cwd: &Path) -> Snapshot {
         ],
         b"",
     );
-    let (mut files, untracked) = changed_since(cwd, base);
-    let hashes = untracked_hashes(cwd, &untracked);
+    let (mut files, untracked) = changed_since(cwd, base).unwrap_or_default();
+    let hashes = content_hashes(cwd, &untracked);
     for (name, hash) in untracked.iter().zip(hashes) {
         content.extend(format!("\0{name}\0{hash}\0").into_bytes());
     }
@@ -188,7 +182,7 @@ pub(super) fn record(cwd: &Path, args: &str) -> std::io::Result<()> {
     let seen = if base == snap.head {
         snap.files.clone()
     } else {
-        let (mut files, untracked) = changed_since(cwd, &base);
+        let (mut files, untracked) = changed_since(cwd, &base).unwrap_or_default();
         files.extend(untracked);
         files.sort();
         files

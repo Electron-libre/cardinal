@@ -462,7 +462,7 @@ pub(super) fn main(args: &[String]) -> u8 {
             );
             written.extend(set_milestones_done(&root, &issues, before.is_some()));
             if reviewed {
-                review_gate::record_close(&root, &written);
+                review_gate::record_close(&root, &issues.join("/"), &written);
             }
             if let Some(before) = &before {
                 let old = format!("{}/{}", issues.join("/"), name.display());

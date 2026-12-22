@@ -128,13 +128,14 @@ fn a_change_outside_any_issue_waits_for_its_own_review() {
 // spec: REV-24
 #[test]
 fn only_a_claim_of_this_worktree_lets_a_commit_through() {
-    let (tmp, _) = project();
+    let (tmp, base) = project();
     let dir = tmp.path();
     let linked = tempfile::tempdir().unwrap();
     let linked = linked.path().join("ws");
     let path = linked.to_str().unwrap();
     sh(dir, &["worktree", "add", "-q", "-b", "ws", path]);
     assert_eq!(tool(&linked, &["issue-claim", "issues/foo.md"]).0, 0);
+    issue(&linked, "foo", &format!("- Base commit: {base}\n"));
     for worktree in [dir, &linked] {
         fs::write(worktree.join("a.txt"), "two\n").unwrap();
     }
@@ -179,8 +180,11 @@ fn the_close_is_refused_for_what_the_review_never_saw() {
         assert!(is_open(dir, "foo"));
     }
 
-    // a base git does not know
+    // a base git does not know, of a validated plan
     issue(dir, "bar", "- Base commit: 0123456789abcdef\n");
+    let bar = fs::read_to_string(dir.join("issues/bar.md")).unwrap();
+    let bar = bar.replace("# Tracking\n", "# Tracking\n\nPlan: validated by x\n");
+    fs::write(dir.join("issues/bar.md"), bar).unwrap();
     let (code, text) = close(dir, "bar");
     assert_eq!(code, 1, "{text}");
     assert!(text.contains("0123456789abcdef"), "{text}");
@@ -205,13 +209,17 @@ fn one_review_covers_a_fix_and_every_issue_of_its_queue() {
     review_from(dir, &base);
     fs::write(dir.join("b.txt"), "fixed\n").unwrap();
     sh(dir, &["commit", "-qam", "fix"]);
+    // files of the user, uncommitted, which the closes leave as they are
+    fs::write(dir.join("notes.txt"), "mine\n").unwrap();
+    fs::write(dir.join("a.txt"), "mine\n").unwrap();
+    review_from(dir, &base);
     // the first close rewrites the roadmap, which no review needs to see again
     for stem in ["foo", "bar"] {
         let (code, text) = close(dir, stem);
         assert_eq!(code, 0, "{text}");
         let roadmap = fs::read_to_string(dir.join("ROADMAP.md")).unwrap();
         assert!(roadmap.contains(&format!("issues/done/{stem}.md")));
-        sh(dir, &["commit", "-qam", stem]);
+        sh(dir, &["commit", "-qm", stem]);
     }
 }
 
@@ -240,6 +248,81 @@ fn a_review_that_closed_an_issue_covers_no_later_work() {
         review_from(dir, &start);
         assert_eq!(close(dir, "bar").0, 0);
     }
+}
+
+// spec: REV-29
+#[test]
+fn work_in_a_file_an_earlier_close_rewrote_waits_for_a_review() {
+    let (tmp, base) = project();
+    let dir = tmp.path();
+    issue(dir, "bar", &format!("- Base commit: {base}\n"));
+    fs::write(dir.join("doc.md"), "[foo](issues/foo.md)\n").unwrap();
+    sh(dir, &["add", "doc.md", "issues"]);
+    sh(dir, &["commit", "-qm", "foo work"]);
+    review_from(dir, &base);
+    assert_eq!(close(dir, "foo").0, 0);
+    let doc = fs::read_to_string(dir.join("doc.md")).unwrap();
+    assert!(doc.contains("issues/done/foo.md"), "{doc}");
+    sh(dir, &["commit", "-qam", "close foo"]);
+    fs::write(dir.join("doc.md"), doc + "bar work\n").unwrap();
+    sh(dir, &["commit", "-qam", "bar work"]);
+    let (code, text) = close(dir, "bar");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("doc.md changed since"), "{text}");
+}
+
+// spec: REV-24
+#[test]
+fn a_commit_no_close_will_check_waits_for_its_own_review() {
+    let (tmp, base) = project();
+    let dir = tmp.path();
+    sh(dir, &["add", "issues"]);
+    sh(dir, &["commit", "-qm", "plan"]);
+    assert_eq!(tool(dir, &["issue-claim", "issues/foo.md"]).0, 0);
+    fs::write(dir.join("a.txt"), "two\n").unwrap();
+    assert_eq!(native_run(hook(), dir, &[]).0, 0);
+    // on another branch than the one of the claim
+    sh(dir, &["checkout", "-q", "-b", "hotfix"]);
+    assert_eq!(native_run(hook(), dir, &[]).0, 2);
+    sh(dir, &["checkout", "-q", "trunk"]);
+    // with no base yet, none git resolves, then one
+    let placeholder = "- Base commit: <set at validation>\n";
+    let named = format!("- Base commit: {base}\n");
+    for (decisions, code) in [("", 2), (placeholder, 2), (named.as_str(), 0)] {
+        issue(dir, "foo", decisions);
+        assert_eq!(native_run(hook(), dir, &[]).0, code, "{decisions}");
+    }
+}
+
+// spec: REV-25
+#[test]
+fn the_review_of_another_branch_does_not_close_an_issue() {
+    let (tmp, base) = project();
+    let dir = tmp.path();
+    issue(dir, "bar", &format!("- Base commit: {base}\n"));
+    sh(dir, &["checkout", "-q", "-b", "foo"]);
+    fs::write(dir.join("a.txt"), "foo\n").unwrap();
+    sh(dir, &["commit", "-qam", "foo work"]);
+    review_from(dir, &base);
+    sh(dir, &["checkout", "-q", "-b", "bar", &base]);
+    fs::write(dir.join("a.txt"), "bar\n").unwrap();
+    sh(dir, &["commit", "-qm", "bar work", "--", "a.txt"]);
+    let (code, text) = close(dir, "bar");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("this branch does not hold"), "{text}");
+}
+
+// spec: REV-25
+#[test]
+fn a_change_git_cannot_read_does_not_pass_for_none() {
+    let (tmp, base) = project();
+    let dir = tmp.path();
+    deliver(dir, "b.txt");
+    let tree = git(dir, &["rev-parse", &format!("{base}^{{tree}}")]);
+    fs::remove_file(dir.join(format!(".git/objects/{}/{}", &tree[..2], &tree[2..]))).unwrap();
+    let (code, text) = close(dir, "foo");
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("git cannot tell what changed"), "{text}");
 }
 
 // spec: REV-25
@@ -280,9 +363,11 @@ fn an_issue_with_nothing_to_review_closes() {
     };
     let (code, text) = closed(&|_| {});
     assert_eq!(code, 1, "{text}");
-    let (code, text) = closed(&|dir| issue(dir, "foo", ""));
-    assert_eq!(code, 0, "no plan: {text}");
-    assert!(text.contains("not checked"), "{text}");
+    for decisions in ["", "- Base commit: <set at validation>\n"] {
+        let (code, text) = closed(&|dir| issue(dir, "foo", decisions));
+        assert_eq!(code, 0, "no plan: {text}");
+        assert!(text.contains("not checked"), "{text}");
+    }
     let (code, text) = closed(&|dir| {
         let head = git(dir, &["rev-parse", "HEAD"]);
         issue(dir, "foo", &format!("- Base commit: {head}\n"));

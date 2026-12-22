@@ -37,7 +37,7 @@ sequenceDiagram
   call returns with the findings (REV-23, REV-27, [ADR 0041](adr/0041-an-issue-is-reviewed-once-by-a-separate-agent.md)).
 - **native** recomputes that snapshot and refuses when the marker is missing, older than the last commit, or the diff
   holds a file the review never saw (REV-9, REV-10). While the worktree holds the claim of an issue, a commit waits for
-  no review: `close-issue` checks the one of the whole issue (REV-24); a fix to a reviewed file passes, documentation is reviewed like
+  no review: `close-issue` checks the one of the whole issue (REV-24), once its `Base commit` is set and on the branch of its claim; a fix to a reviewed file passes, documentation is reviewed like
   code, and the temporary index of `git commit -a` (`GIT_INDEX_FILE`) is ignored so the snapshot is the one `record`
   took. Each linked worktree has its own marker and waiver (REV-11, REV-15). The commit of a close passes unreviewed
   when, outside `issues/`, its index holds only the references `close-issue` rewrites for the moves it records and

@@ -1,20 +1,26 @@
 //! The review of a whole issue: the commits of a claimed issue wait for no review, its close does (ADR 0041).
 
-use super::marker::{changed_since, commit_of, marker_path};
-use super::{fix_waiver, waived, SEPARATE_AGENT};
+use super::marker::{changed_since, commit_of, content_hashes, marker_path};
+use super::{fix_waiver, waived, ISSUES_DIR, SEPARATE_AGENT};
 use crate::features;
 use crate::tools::{issue_claim, issue_file};
 
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-/// Whether the worktree `cwd` is the top of holds the claim of an issue at work, whether or not its session still runs
-/// (REV-24). A closed one awaiting its merge does not count: the review of its close is past.
+/// Whether the worktree `cwd` is the top of holds, on the branch checked out, the claim of an issue at work whose close
+/// will check the review: its tracking names a base git resolves (REV-24). A closed one awaiting its merge does not
+/// count: the review of its close is past.
 pub(super) fn holds_claim(cwd: &Path) -> bool {
     let here = std::fs::canonicalize(cwd).ok();
     here.is_some()
-        && issue_claim::all(cwd).iter().any(|(_, _, claim)| {
-            claim.state == "working" && std::fs::canonicalize(&claim.worktree).ok() == here
+        && issue_claim::all(cwd).iter().any(|(stem, _, claim)| {
+            claim.state == "working"
+                && std::fs::canonicalize(&claim.worktree).ok() == here
+                && claim.branch == issue_claim::current_branch(cwd)
+                && std::fs::read_to_string(cwd.join(format!("{ISSUES_DIR}{stem}.md")))
+                    .is_ok_and(|text| base_commit(&text).and_then(|b| commit_of(cwd, b)).is_some())
         })
 }
 
@@ -57,23 +63,21 @@ pub(in crate::tools) fn review_of_close(root: &Path, issues: &str, issue: &str) 
     let base = base_commit(issue);
     let commit = base.and_then(|b| commit_of(root, b));
     let why = match (&base, &commit) {
-        (None, _) if !is_planned(issue) => {
+        (_, None) if !is_planned(issue) => {
             return Close::Unchecked(Some("no plan was validated: its review was not checked"));
         }
         (None, _) => {
             "its plan is validated but no `- Base commit: <commit>` line names its base".into()
         }
         (Some(base), None) => format!("git cannot resolve its base commit `{base}`"),
-        (_, Some(commit)) => {
-            let changed = changed_outside(root, issues, commit);
-            if changed.is_empty() {
-                return Close::Unchecked(None);
-            }
-            match unseen(root, issues, commit, &changed) {
+        (_, Some(commit)) => match changed_outside(root, issues, commit) {
+            None => format!("git cannot tell what changed since its base commit {commit}"),
+            Some(changed) if changed.is_empty() => return Close::Unchecked(None),
+            Some(changed) => match unseen(root, issues, commit, &changed) {
                 None => return Close::Reviewed,
                 Some(why) => why,
-            }
-        }
+            },
+        },
     };
     let head = commit_of(root, "HEAD").unwrap_or_default();
     let broken = match waived(root, &head) {
@@ -94,15 +98,15 @@ pub(in crate::tools) fn review_of_close(root: &Path, issues: &str, issue: &str) 
     ))
 }
 
-/// The files changed since `base`, untracked ones included, outside the directory `issues`.
-fn changed_outside(root: &Path, issues: &str, base: &str) -> Vec<String> {
-    let (mut changed, untracked) = changed_since(root, base);
+/// The files changed since `base`, untracked ones included, outside the directory `issues`; `None` when git fails.
+fn changed_outside(root: &Path, issues: &str, base: &str) -> Option<Vec<String>> {
+    let (mut changed, untracked) = changed_since(root, base)?;
     changed.extend(untracked);
     changed.retain(|f| {
         f.strip_prefix(issues)
             .is_none_or(|rest| !rest.starts_with('/'))
     });
-    changed
+    Some(changed)
 }
 
 /// The recorded marker, if any.
@@ -137,16 +141,26 @@ fn unseen(root: &Path, issues: &str, base: &str, changed: &[String]) -> Option<S
     if !is_ancestor(from, base) {
         return Some("the last code review did not start from the base of the issue".into());
     }
-    // the closes made on this review: what they rewrote is no work to review, anything else since is (`record_close`)
-    let rewritten = paths(&marker["closed"]["rewritten"]);
-    if let Some(at) = marker["closed"]["head"].as_str() {
-        let since = changed_outside(root, issues, at);
-        if let Some(f) = since.iter().find(|f| !rewritten.contains(&f.as_str())) {
+    if !is_ancestor(head, "HEAD") {
+        return Some("the last code review was of commits this branch does not hold".into());
+    }
+    // the closes made on this review: what they left is no work to review, any other content is (`record_close`)
+    let closed = &marker["closed"];
+    if let Some(at) = closed["head"].as_str() {
+        let Some(since) = changed_outside(root, issues, at) else {
+            return Some(format!(
+                "git cannot tell what changed since the close at {at}"
+            ));
+        };
+        let hashes = content_hashes(root, &since);
+        let left = |(f, hash): &(&String, String)| closed["left"][f.as_str()] == hash.as_str();
+        if let Some((f, _)) = since.iter().zip(hashes).find(|f| !left(f)) {
             return Some(format!(
                 "the last code review already closed an issue, and {f} changed since"
             ));
         }
     }
+    let rewritten = paths(&closed["rewritten"]);
     let seen = paths(marker.get("seen").unwrap_or(&marker["files"]));
     changed
         .iter()
@@ -154,9 +168,9 @@ fn unseen(root: &Path, issues: &str, base: &str, changed: &[String]) -> Option<S
         .map(|f| format!("the last code review never saw {f}"))
 }
 
-/// Notes in the marker that an issue closed on its review at `HEAD`, and the files the close rewrote: the review then
-/// covers the other issues of its queue, and nothing written later (REV-29).
-pub(in crate::tools) fn record_close(root: &Path, written: &[PathBuf]) {
+/// Notes in the marker that an issue closed on its review at `HEAD`, the files the close rewrote and the content of each
+/// file it left uncommitted: the review then covers the other issues of its queue, and nothing written later (REV-29).
+pub(in crate::tools) fn record_close(root: &Path, issues: &str, written: &[PathBuf]) {
     let (Some(path), Some(mut marker)) = (marker_path(root), marker(root)) else {
         return;
     };
@@ -169,7 +183,13 @@ pub(in crate::tools) fn record_close(root: &Path, written: &[PathBuf]) {
             .iter()
             .filter_map(|f| Some(f.strip_prefix(root).ok()?.to_string_lossy().into_owned())),
     );
-    marker["closed"] = serde_json::json!({"head": commit_of(root, "HEAD"), "rewritten": rewritten});
+    // a failed read leaves no content: the next close is then refused, never let through
+    let files = changed_outside(root, issues, "HEAD").unwrap_or_default();
+    let hashes = content_hashes(root, &files);
+    let left: BTreeMap<_, _> = files.into_iter().zip(hashes).collect();
+    marker["closed"] = serde_json::json!({
+        "head": commit_of(root, "HEAD"), "rewritten": rewritten, "left": left,
+    });
     if let Err(e) = std::fs::write(path, marker.to_string()) {
         eprintln!("could not note the close in the review marker: {e}");
     }

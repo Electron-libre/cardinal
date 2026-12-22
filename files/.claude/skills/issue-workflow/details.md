@@ -174,7 +174,8 @@ A queue holds 3 issues at most, the number the user gave if smaller.
    refs/cardinal/claims/<stem>`) and, only when it names your session, delete it by compare-and-swap (`git
    update-ref -d refs/cardinal/claims/<stem> <value read>`).
 4. **Chain**: steps 3.1 to 3.8 of each issue in the mode recorded for it, then its review (step 4) and
-   its close at once when the user agreed to it; else one review after the last issue, from the base of the first one,
+   its close at once when the user agreed to it: once that close is committed, set the `Base commit` of the next issue
+   to `HEAD`, so its review does not read the closed one again; else one review after the last issue, from the base of the first one,
    covers them all. The end of an issue gives no final summary nor close request (step 7 does).
    Before the next issue, check that `cardinal run project-check` is green, the commits of the issue are in `git log` and its
    `# Tracking` is ticked.
@@ -187,7 +188,8 @@ A queue holds 3 issues at most, the number the user gave if smaller.
 6. **Stops the chain**: the stops of the Autonomous mode, plus a stale plan.
 7. **Final report**: a table `issue | commits | state` (`done`, `closed`, `stopped: <why>`, `not started`), then,
    unless they are closed already, one request to close the issues done; on the user's agreement, close each as
-   "Close the issue" of `SKILL.md` says, one commit per close.
+   "Close the issue" of `SKILL.md` says, one commit per close. On another branch than the trunk, close and commit them
+   all (step 1 of "Merge back") before its steps 2 and 3, run once: a rebase between two closes voids their review.
 
 **Resume**: an issue whose `## Decisions` holds a `Queue:` line belongs to a queue: after a compaction, a `/clear` or a
 resumed session, take the first issue of that line whose plan is not all ticked, run the stale plan check if another

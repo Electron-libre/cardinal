@@ -123,3 +123,16 @@ reproduced by the reviewer:
 * a waiver left by a commit of a claimed issue waived its close later: that commit spends it (REV-24).
 4. Fix the findings. `project-check` and `cardinal check` green. A second review of the whole issue follows, since the
    fixes changed the rules of the gate and not only their code.
+
+Code review: 11 findings, second `high` review by a separate agent (9 min 21 s) at `f48c8d92`; 10 fixed, all but the
+three of the skills with a test seen red on the former code:
+* a file left uncommitted, or rewritten by a close, was judged by its name: by its content now (REV-29, 2 findings);
+* a claim let a commit through that no close would check (no base yet, another branch of the worktree): it waits for
+  its own review (REV-24, 2 findings);
+* the review of another branch closed an issue, a failed git read passed for no change: refused (REV-25, 2 findings);
+* a dropped issue whose base is still the placeholder could not close: it closes, unchecked (REV-28);
+* skills: a pull request is merged with no review only once the close is on its branch; in a queue the base of an issue
+  moves to the close before it, and every close comes before the rebase.
+not filed: a `low` review of a change then dropped, at the very commit the next issue starts from, passes for the review
+of that issue when it touches the same files only (no case seen); the commits of an issue released before its close.
+5. Fix these findings. No third review: the fixes touch only files the reviews saw, and each has its test.

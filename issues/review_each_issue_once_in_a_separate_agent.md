@@ -76,9 +76,9 @@ mode, the slimming of `issue-workflow`, the review of a pull request beyond how 
    the agent how to review when it does not count; the marker moves to `review_gate/marker.rs`, since
    `review_gate.rs` is near its size limit; `rule-breaches` accepts a review run from an agent. ~400 lines; verified by
    `tests/review_gate.rs` and `tests/rule_breaches.rs`; makes true REV-10, REV-23, REV-26, REV-27, BRE-5. (autonomous)
-2. [ ] Move the check to the close of the issue: `native` lets the commits of a claimed issue through, `close-issue`
+2. [x] Move the check to the close of the issue: `native` lets the commits of a claimed issue through, `close-issue`
    refuses an issue not reviewed. ~450 lines; verified by `tests/review_gate_native.rs`, `tests/close_issue.rs` (over
-   its size limit: the new tests go to `tests/review_gate_issue.rs`); makes true REV-9, REV-24, REV-25, REV-28, REV-H1, REV-H2.
+   its size limit: the new tests go to `tests/review_gate_issue.rs`); makes true REV-9, REV-24, REV-25, REV-28, REV-H1, REV-H2. (autonomous)
 3. [ ] Rewrite the skills and the docs: `issue-workflow`, `release`, `review-pull-request` and `merge-pull-request`
    launch the review from an agent, no `low` review per deliverable; `docs/gates.md`, `docs/workflow.md`,
    `docs/usage.md`, `docs/tutorial.md`, `docs/architecture.md`, `README.md`, the synced copies. ~400 lines; verified by
@@ -103,3 +103,7 @@ mode, the slimming of `issue-workflow`, the review of a pull request beyond how 
    Code review: 1 finding, run by a separate agent: a file changed while the review runs passes as reviewed. Fixed by
    the message (change no file until it returns) and a non-goal; a second hook at the launch would cost a call on every
    skill for a mistake the instruction avoids.
+2. Check the review at the close. `project-check` green.
+   red: REV-24, REV-25, REV-28, REV-H1: the commit of a claimed issue was refused, `close-issue` closed an issue nobody
+   reviewed. REV-H2 passed already: the commit outside an issue keeps its gate.
+   Code review: left to the one of the whole issue, as question 1 settled.

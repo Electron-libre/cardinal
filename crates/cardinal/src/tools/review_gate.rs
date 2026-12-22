@@ -11,7 +11,8 @@
 //! loaded in the conversation or runs in the background, and with its findings when an agent called it: only that one
 //! is recorded (ADR 0041). Changes made afterwards (the fixes of the review) pass as long
 //! as they stay in files the review saw. A commit with nothing to commit, an amend of a clean tree
-//! included, one that only touches `issues/` (the work tree, or the index it records), one whose index changes nothing
+//! included, one made while the worktree holds the claim of an issue (`close-issue` then checks the review of the
+//! whole issue, `issue.rs`), one that only touches `issues/` (the work tree, or the index it records), one whose index changes nothing
 //! outside `issues/` but the references `close-issue` rewrote for the issues it moves to `issues/done/` and the
 //! milestones it set `done` (recomputed from the index), and a machine without `git` are not gated; with the feature
 //! `issue-files` off, `issues/` is gated as any other directory (FEA-36). The user waives the
@@ -25,7 +26,10 @@
 //! `core.hooksPath`, so `check` refuses a commit carrying either and any command that sets `core.hooksPath` (`--get`
 //! and the words of a message excepted). It reads the text only: the gate catches mistakes, not deliberate bypasses.
 
+mod issue;
 mod marker;
+
+pub(super) use issue::unreviewed_close;
 
 use marker::{marker_path, names, record, review_of, snapshot, Review};
 
@@ -255,7 +259,7 @@ fn git_file(cwd: &Path, name: &str) -> Option<PathBuf> {
 struct Refusal {
     why: &'static str,
     /// A waiver that waives nothing because the hook could not use it: its path and what failed (`read`, `stamped`).
-    broken_waiver: Option<(PathBuf, &'static str)>,
+    broken_waiver: Option<BrokenWaiver>,
 }
 
 /// The waiver of the repository as the hook finds it.
@@ -418,25 +422,53 @@ fn waiver(cwd: &Path) -> Waiver {
     }
 }
 
+/// A waiver the hook could not use: its path and what failed (`read`, `stamped`).
+type BrokenWaiver = (PathBuf, &'static str);
+
+/// What stamps a waiver used at `head`.
+fn stamp_of(head: &str) -> &str {
+    if head.is_empty() {
+        NO_HEAD
+    } else {
+        head
+    }
+}
+
+/// Removes the waiver of `cwd` once `HEAD` moved from the commit it was stamped with.
+fn drop_spent_waiver(cwd: &Path, head: &str) {
+    if let Waiver::Text(path, used) = waiver(cwd) {
+        if !used.is_empty() && used != stamp_of(head) {
+            std::fs::remove_file(path).ok();
+        }
+    }
+}
+
+/// Whether the waiver of `cwd` lets the work at `head` through, or the waiver that waives nothing because it cannot be
+/// used. It is spent by a commit, not by a command that may not commit (`--dry-run`, a refusal of another hook or of
+/// git): it is stamped with `HEAD` when it lets one through and dropped once `HEAD` moved.
+fn waived(cwd: &Path, head: &str) -> Result<bool, BrokenWaiver> {
+    drop_spent_waiver(cwd, head);
+    let stamp = stamp_of(head);
+    let broken = |path: PathBuf, failed| (path.canonicalize().unwrap_or(path), failed);
+    match waiver(cwd) {
+        Waiver::Absent => Ok(false),
+        // fail closed: a waiver that cannot be read or stamped could never be spent
+        Waiver::Unreadable(path) => Err(broken(path, "read")),
+        Waiver::Text(_, used) if used == stamp => Ok(true),
+        Waiver::Text(_, used) if !used.is_empty() => Ok(false),
+        Waiver::Text(path, _) => match std::fs::write(&path, stamp) {
+            Ok(()) => Ok(true),
+            Err(_) => Err(broken(path, "stamped")),
+        },
+    }
+}
+
 /// Why the commit must wait for a review, or `None` when the review covers it; `index` is the one git commits, when it
 /// is not the index of the repository.
 fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
     let snap = snapshot(cwd);
     let path = marker_path(cwd)?;
-    // the waiver is spent by a commit, not by a command that may not commit (`--dry-run`, a refusal of another hook
-    // or of git): it is stamped with `HEAD` when it lets a commit through and dropped once `HEAD` moved
-    let stamp = if snap.head.is_empty() {
-        NO_HEAD
-    } else {
-        snap.head.as_str()
-    };
-    let mut waiver = waiver(cwd);
-    if let Waiver::Text(path, used) = &waiver {
-        if !used.is_empty() && used != stamp {
-            std::fs::remove_file(path).ok();
-            waiver = Waiver::Absent;
-        }
-    }
+    drop_spent_waiver(cwd, &snap.head);
     // with the issue files off, `issues/` is a directory like any other (FEA-36)
     let issue_files = !features::is_off(cwd, features::ISSUE_FILES);
     if snap.files.is_empty() || issue_files && snap.files.iter().all(|f| f.starts_with(ISSUES_DIR))
@@ -448,20 +480,17 @@ fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
         if records_issues_only(&staged) || records_close_only(cwd, index, &staged) {
             return None;
         }
-    }
-    // fail closed: a waiver that cannot be read or stamped could never be spent, so the review alone judges the commit
-    let broken_waiver = match waiver {
-        Waiver::Absent => None,
-        Waiver::Unreadable(path) => Some((path, "read")),
-        Waiver::Text(_, used) if used == stamp => return None,
-        Waiver::Text(path, _) => {
-            if std::fs::write(&path, stamp).is_ok() {
-                return None;
-            }
-            Some((path, "stamped"))
+        // the review of a claimed issue is checked when it closes (REV-24, REV-25)
+        if issue::holds_claim(cwd) {
+            return None;
         }
     }
-    .map(|(path, failed)| (path.canonicalize().unwrap_or(path), failed));
+    // a waiver the hook cannot use waives nothing: the review alone judges the commit
+    let broken_waiver = match waived(cwd, &snap.head) {
+        Ok(true) => return None,
+        Ok(false) => None,
+        Err(broken) => Some(broken),
+    };
     let refused = |why| {
         Some(Refusal {
             why,
@@ -493,13 +522,21 @@ fn refusal(cwd: &Path, index: Option<&Path>) -> Option<Refusal> {
     refused("the diff holds files the last code review never saw")
 }
 
+/// Has the user fix a waiver the gate could not use.
+fn fix_waiver((waiver, failed): &BrokenWaiver) -> String {
+    format!(
+        "The review waiver {} could not be {failed}, so it waives nothing: ask the user to fix that file.",
+        waiver.display()
+    )
+}
+
 /// Tells the agent the commit waits for a review, and to have the user fix a waiver the hook could not use, then exits 2.
 fn refuse(refusal: Refusal) -> ! {
     eprintln!("Refused: {}.", refusal.why);
     eprintln!("Run /code-review low on the current diff, fix what it finds, then commit.");
     eprintln!("{SEPARATE_AGENT}");
-    if let Some((waiver, failed)) = refusal.broken_waiver {
-        eprintln!("The review waiver {} could not be {failed}, so it waives nothing: ask the user to fix that file.", waiver.display());
+    if let Some(broken) = refusal.broken_waiver {
+        eprintln!("{}", fix_waiver(&broken));
     }
     std::process::exit(2);
 }

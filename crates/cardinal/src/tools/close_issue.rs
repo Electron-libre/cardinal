@@ -9,7 +9,7 @@
 //! claim of the issue (`issue_claim.rs`): deleted on the trunk, `merge pending` on another branch until the merge
 //! brings the close to the trunk. Sets `done` every `in issues` milestone of the roadmap whose listed issues are all
 //! closed (CLS-8, `milestones.rs`). Ends on the issue `next-issue` then offers. Refuses, before writing any file, a
-//! `.claude/cardinal.toml` it cannot read (CLS-10).
+//! `.claude/cardinal.toml` it cannot read (CLS-10), and an issue whose changes no finished review covers (REV-25).
 //! Usage: `cardinal run close-issue issues/foo.md`; `cardinal run close-issue --relink` fixes the references to
 //! every issue already in `issues/done/` (run it once to repair old dangling paths) and sets `done` the completed
 //! milestones (CLS-11).
@@ -17,7 +17,7 @@
 mod milestones;
 mod relink;
 
-use super::{issue_claim, repo_files};
+use super::{issue_claim, repo_files, review_gate};
 use crate::project_table::ProjectTable;
 use milestones::set_milestones_done;
 pub(super) use milestones::{is_closed, listed_issues, milestones_done, roadmap_documents};
@@ -290,6 +290,19 @@ fn refuse_other_worktree(dir: &Path) {
     }
 }
 
+/// Exit with an error when no finished review covers the changes of `issue`, a file of the issues `dir` (REV-25).
+fn refuse_unreviewed(issue: &Path, dir: &Path) {
+    let Some(root) = repo_root(dir) else {
+        return;
+    };
+    let text = std::fs::read_to_string(issue).unwrap_or_default();
+    let issues = under(&root, dir).join("/");
+    if let Some(why) = review_gate::unreviewed_close(&root, &issues, &text) {
+        eprintln!("{} is not closed: {why}", issue.display());
+        std::process::exit(1);
+    }
+}
+
 /// Free the claim of `stem` made in the worktree of `dir` (CLM-7): delete it on the trunk, else mark it `merge
 /// pending` on the current branch; the claim of another existing worktree is left to it.
 fn free_claim(dir: &Path, stem: &str) {
@@ -386,6 +399,7 @@ pub(super) fn main(args: &[String]) -> u8 {
         eprintln!("{} already exists", target.display());
         std::process::exit(1);
     }
+    refuse_unreviewed(issue, dir);
     std::fs::create_dir_all(&done).expect("done dir is creatable");
     // Run git in the issue's directory with paths relative to it, so the caller's directory does not matter.
     let git = |args: &[&OsStr]| {

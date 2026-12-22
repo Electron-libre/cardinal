@@ -81,7 +81,7 @@ fn untracked_hashes(cwd: &Path, names: &[String]) -> Vec<String> {
 }
 
 /// The files of the work tree that differ from `base`, then the untracked ones.
-fn changed_since(cwd: &Path, base: &str) -> (Vec<String>, Vec<String>) {
+pub(super) fn changed_since(cwd: &Path, base: &str) -> (Vec<String>, Vec<String>) {
     let tracked = names(&git(
         cwd,
         &["diff", base, "--name-only", "--no-renames", "-z"],
@@ -168,7 +168,12 @@ fn base_of(cwd: &Path, args: &str) -> Option<String> {
         .split_whitespace()
         .find(|w| !LEVELS.contains(w))?
         .trim_matches(['\'', '"']);
-    let revision = format!("{word}^{{commit}}");
+    commit_of(cwd, word)
+}
+
+/// The commit `revision` names, if any.
+pub(super) fn commit_of(cwd: &Path, revision: &str) -> Option<String> {
+    let revision = format!("{revision}^{{commit}}");
     crate::git::run(cwd, &["rev-parse", "--verify", "-q", &revision])
         .ok()
         .map(|commit| commit.trim().to_string())

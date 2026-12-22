@@ -22,9 +22,9 @@ sequenceDiagram
   CC->>CC: PreToolUse: review-gate check<br/>refuses --no-verify, -n, core.hooksPath, git add -A
   CC->>G: git commit
   G->>G: pre-commit: review-gate native
-  alt a file of the diff the review never saw
+  alt no claimed issue, and a file of the diff the review never saw
     G-->>A: exit 2: run /code-review low
-  else reviewed, waived, issues/ only, or a close
+  else a claimed issue (reviewed at its close), reviewed, waived, issues/ only, or a close
     G-->>A: commit made
   end
 ```
@@ -36,12 +36,16 @@ sequenceDiagram
   background: such a review does not count, and the hook tells the agent to run it from a separate agent, where the
   call returns with the findings (REV-23, REV-27, [ADR 0041](adr/0041-an-issue-is-reviewed-once-by-a-separate-agent.md)).
 - **native** recomputes that snapshot and refuses when the marker is missing, older than the last commit, or the diff
-  holds a file the review never saw (REV-9, REV-10); a fix to a reviewed file passes, documentation is reviewed like
+  holds a file the review never saw (REV-9, REV-10). While the worktree holds the claim of an issue, a commit waits for
+  no review: `close-issue` checks the one of the whole issue (REV-24); a fix to a reviewed file passes, documentation is reviewed like
   code, and the temporary index of `git commit -a` (`GIT_INDEX_FILE`) is ignored so the snapshot is the one `record`
   took. Each linked worktree has its own marker and waiver (REV-11, REV-15). The commit of a close passes unreviewed
   when, outside `issues/`, its index holds only the references `close-issue` rewrites for the moves it records and
   any of the milestones it sets `done`, recomputed from the index (REV-20). With the feature `issue-files` off, `issues/` passes unreviewed in no
   case: a project tracking its issues elsewhere may hold its own code there (FEA-36).
+- **close-issue** refuses an issue while the files changed since its `Base commit:`, outside `issues/`, hold one the last
+  review never saw, or that review started after that base (REV-25). An issue with no base, or nothing changed, needs
+  none (REV-28).
 - **check** reads a command only for what would skip the git hook (REV-12): a native hook does not run under
   `--no-verify` or `-n`, nor once `core.hooksPath` points elsewhere. A commit made by another tool is out of reach.
 - **Waiver**: only the user waives the next commit, with `cardinal run waive-review` or its alias `just waive-review`

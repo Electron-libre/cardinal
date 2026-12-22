@@ -26,7 +26,7 @@ native one. The gates catch the mistakes of a cooperative agent, not deliberate 
 
 ### Contract
 
-- **REV-26** (deterministic) The marker must hold the commit the review started from and the files changed since it (the work tree against it, untracked files included): the commit `<base>` resolves to when the `args` of the `Skill` call hold the words `git diff <base> --` (`<base>` quoted or not, as `review-target` prints it), else `HEAD`.
+- **REV-26** (deterministic) The marker must hold the commit the review started from and the files changed since it (the work tree against it, untracked files included): the commit `<base>` resolves to when the `args` of the `Skill` call hold the words `git diff <base> --` (`<base>`, or the whole command, in quotes or backticks or not), else `HEAD`.
 - **REV-1** (deterministic) withdrawn: the native hook judges the repository git resolved (REV-9); the command text is no longer read for it.
 - **REV-2** (deterministic) withdrawn: see REV-1.
 - **REV-3** (deterministic) withdrawn: see REV-1.

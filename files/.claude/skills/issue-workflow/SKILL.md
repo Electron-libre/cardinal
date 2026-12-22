@@ -126,9 +126,9 @@ edits, then have the whole issue reviewed **once, by an agent that did not write
 `/code-review` this session calls itself (ADR 0041).
 
 1. `<target>` is the whole line `cardinal run review-target <base>` prints, `git diff` included.
-2. Start one agent with the Agent tool; its prompt asks it to invoke the `code-review` skill with the Skill tool and
-   the args `high <target>`, to edit nothing and to return its answer unchanged. Change no file until it
-   returns. An answer that says its scope is empty, or a commit alone, is no review: start the agent again.
+2. Start one agent with the Agent tool, asked to invoke the `code-review` skill with the args `high <target>`, to edit
+   nothing and to return its answer unchanged. Change no file until it returns. An answer that says its scope is empty,
+   or a commit alone, while that line shows changes, is no review: start the agent again.
 3. Fix the findings on the change of the issue, or say why one is not fixed. A finding outside the requirements of the
    issue is not fixed here: it becomes an issue (`skill:create-issue`) only when a real case shows it (a real input, a
    run, a report of the user) or its cost is measured; otherwise it is listed `not filed: <why>`.

@@ -96,3 +96,11 @@ say; reviewing again the 14 past changes.
 1. The target is a command. `project-check` and `cardinal check` green.
    red: RVT-1, RVT-2, RVT-5, RVT-H1: `left: "'HEAD' -- ':/' ..."`; REV-26: the marker started from the commit of the
    former line instead of `HEAD`.
+
+Code review: 2 findings, `high` on the whole issue by a separate agent (2 min), its reviewer seen running
+`git diff 'becf4a0b' -- ...`; both fixed, with a test seen red:
+* a command wrapped in backticks or quotes named no base, so a good review was refused: accepted (REV-26);
+* an issue whose diff is empty once the exclusions are out had its review started again without end: only when the
+  printed line shows changes.
+2. Fix the findings. `project-check` and `cardinal check` green. No second review: the files are those it saw.
+   A change of managed copies only still needs the user's waiver to close (not filed: no case seen).

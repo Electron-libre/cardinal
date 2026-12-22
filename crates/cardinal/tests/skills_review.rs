@@ -43,7 +43,7 @@ fn an_issue_is_reviewed_once_not_per_deliverable() {
         "Change no file until it returns",
         "No code review here",
         "from the base of the first one",
-        "no review: start the agent again",
+        "while that line shows changes, is no review: start the agent again",
     ] {
         assert!(workflow.contains(passage), "missing: {passage}");
     }

@@ -157,12 +157,16 @@ pub(super) fn review_of(event: &serde_json::Value) -> Review {
 /// not, of `git diff <base> --`. Any other target (a pull request, a path, a commit, which `<base> --` alone can be read
 /// as) names no base.
 fn base_of(cwd: &Path, args: &str) -> Option<String> {
-    let words: Vec<&str> = args.split_whitespace().collect();
+    // an agent may wrap the command, or its base, in quotes or backticks
+    let words: Vec<&str> = args
+        .split_whitespace()
+        .map(|word| word.trim_matches(['\'', '"', '`']))
+        .collect();
     let end = words.iter().position(|w| *w == "--")?;
     let [.., "git", "diff", base] = words[..end] else {
         return None;
     };
-    commit_of(cwd, base.trim_matches(['\'', '"']))
+    commit_of(cwd, base)
 }
 
 /// The commit `revision` names, if any.

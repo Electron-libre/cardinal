@@ -100,6 +100,17 @@ fn the_marker_holds_the_base_of_the_review_and_the_files_since() {
             &first,
             vec!["b.txt", "c.txt"],
         ),
+        // an agent may wrap the command
+        (
+            format!("high `git diff '{first}' -- ':/'`"),
+            &first,
+            vec!["b.txt", "c.txt"],
+        ),
+        (
+            format!("high \"git diff {first} -- :/\""),
+            &first,
+            vec!["b.txt", "c.txt"],
+        ),
         // both can be read as the commit alone, which is not the base of what follows it
         (format!("high {first}"), &head, vec!["c.txt"]),
         (format!("high '{first}' -- ':/'"), &head, vec!["c.txt"]),
